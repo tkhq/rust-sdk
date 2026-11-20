@@ -34,10 +34,10 @@ message UsageControl {
     (google.api.field_behavior) = REQUIRED,
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Describes the budget for the Usage Control - the limit, aggregation function and the window."}
   ];
-  // Scope of the usage control. Defines the boundaries within which the Usage Control operates.
+  // Scope of the Usage Control. Defines the boundaries within which the Usage Control operates.
   optional UsageControlScope applies_to = 9 [
     (google.api.field_behavior) = OPTIONAL,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Scope of the usage control. Defines the boundaries within which the Usage Control operates."}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Scope of the Usage Control. Defines the boundaries within which the Usage Control operates."}
   ];
   // Time when the Usage Control was created.
   Timestamp created_at = 6 [
@@ -195,7 +195,7 @@ enum UsageControlScopeAggregation {
   USAGE_CONTROL_SCOPE_AGGREGATION_PER = 2;
 }
 
-// Scope of the usage control. Defines the boundaries within which the Usage Control operates.
+// Scope of the Usage Control. Defines the boundaries within which the Usage Control operates.
 message UsageControlScope {
   optional UsageControlScopeUser user = 1 [
     (google.api.field_behavior) = OPTIONAL,
