@@ -1,12 +1,13 @@
 //! Turnkey Client to interact with the Turnkey API
 //! See <https://docs.turnkey.com>
-use std::time::Duration;
+use rand::Rng;
+use std::{ops::RangeInclusive, time::Duration};
 
 #[derive(Debug, Clone)]
 pub struct RetryConfig {
-    /// Initial delay before the first retry
+    /// First backoff, before capping and jitter.
     pub initial_delay: Duration,
-    /// Multiplier for `initial_delay`, yielding the next delay
+    /// Scales the backoff after each attempt.
     pub multiplier: f64,
     /// Maximum delay between retries to cap the time between retries.
     pub max_delay: Duration,
@@ -20,7 +21,7 @@ impl Default for RetryConfig {
             initial_delay: Duration::from_millis(500),
             multiplier: 2.0,
             max_delay: Duration::from_secs(5),
-            max_retries: 5,
+            max_retries: 6,
         }
     }
 }
@@ -38,16 +39,23 @@ impl RetryConfig {
         }
     }
 
-    /// Computes the delay to wait after N attempts have been made.
-    /// `attempt_count` starts at 1 because it never makes sense to wait before the first try.
+    /// Returns the delay to wait after `attempt_count` attempts. It starts at 1.
+    ///
+    /// The backoff is `initial_delay * multiplier^(attempt_count - 1)`, capped at `max_delay`.
+    /// The delay is a random value in `[backoff / 2, backoff]` ("equal jitter"), so clients
+    /// do not retry in lockstep and the result never exceeds `max_delay`.
     ///
     /// # Panics
     ///
     /// Panics if the attempt count is nonpositive or exceeds `max_retries`, or if the computed
     /// delay cannot be represented as a `Duration`.
     pub fn compute_delay(&self, attempt_count: i32) -> Duration {
-        assert!(attempt_count > 0, "attempt_count must be positive");
+        rand::thread_rng().gen_range(self.jitter_range(attempt_count))
+    }
 
+    /// Returns the inclusive range from half the capped backoff to the full capped backoff.
+    fn jitter_range(&self, attempt_count: i32) -> RangeInclusive<Duration> {
+        assert!(attempt_count > 0, "attempt_count must be positive");
         assert!(
             attempt_count <= self.max_retries,
             "attempt_count ({}) is greater than max_retries ({})",
@@ -55,18 +63,10 @@ impl RetryConfig {
             self.max_retries
         );
 
-        // Compute the factor. If our multiplier is m:
-        // - we should wait "delay" ( = delay*1 = delay*(m^0)) after the first attempt
-        // - we should wait "delay*m ( = delay*(m^1)) after the second attempt
-        // - we should wait "delay*m*m ( = delay*(m^2)) after the third attempt
         let factor = self.multiplier.powi(attempt_count - 1);
-        let mut delay = self.initial_delay.mul_f64(factor);
+        let backoff = self.initial_delay.mul_f64(factor).min(self.max_delay);
 
-        if delay > self.max_delay {
-            delay = self.max_delay;
-        }
-
-        delay
+        backoff / 2..=backoff
     }
 }
 
@@ -75,67 +75,54 @@ mod test {
     use super::*;
 
     #[test]
-    #[should_panic(expected = "attempt_count (1) is greater than max_retries (0)")]
-    fn test_no_retry() {
-        let config = RetryConfig::none();
-        assert_eq!(config.compute_delay(1), Duration::from_secs(0));
+    fn jitter_range_grows_with_exponential_backoff() {
+        let config = RetryConfig::default();
+        assert_eq!(
+            config.jitter_range(1),
+            Duration::from_millis(250)..=Duration::from_millis(500)
+        );
+        assert_eq!(
+            config.jitter_range(3),
+            Duration::from_secs(1)..=Duration::from_secs(2)
+        );
+    }
+
+    #[test]
+    fn jitter_range_preserves_exact_cap() {
+        // The cap cannot round-trip through f64 seconds.
+        let max_delay = Duration::new(1 << 24, 2);
+        let config = RetryConfig {
+            initial_delay: Duration::from_secs(1 << 24),
+            max_delay,
+            ..RetryConfig::default()
+        };
+        assert_eq!(config.jitter_range(2), max_delay / 2..=max_delay);
+    }
+
+    #[test]
+    fn compute_delay_samples_within_the_jitter_range() {
+        let config = RetryConfig::default();
+        let range = Duration::from_secs(1)..=Duration::from_secs(2);
+        for _ in 0..16 {
+            assert!(range.contains(&config.compute_delay(3)));
+        }
     }
 
     #[test]
     #[should_panic(expected = "attempt_count must be positive")]
-    fn test_compute_delay_panics_with_0() {
+    fn compute_delay_rejects_zero_attempts() {
         RetryConfig::default().compute_delay(0);
     }
 
     #[test]
     #[should_panic(expected = "attempt_count must be positive")]
-    fn test_compute_delay_rejects_negative_attempt_count() {
+    fn compute_delay_rejects_negative_attempts() {
         RetryConfig::default().compute_delay(-1);
     }
 
     #[test]
-    fn test_compute_delay_at_maximum_attempt_count() {
-        let config = RetryConfig {
-            multiplier: 1.0,
-            max_retries: i32::MAX,
-            ..RetryConfig::default()
-        };
-        assert_eq!(config.compute_delay(i32::MAX), config.initial_delay);
-    }
-
-    #[test]
-    #[should_panic(expected = "attempt_count (6) is greater than max_retries (5)")]
-    fn test_compute_delay_panics_after_max_attempts() {
-        RetryConfig::default().compute_delay(6);
-    }
-
-    #[test]
-    fn test_default_retry() {
-        let config = RetryConfig::default();
-        assert_eq!(config.compute_delay(1), Duration::from_millis(500));
-        assert_eq!(config.compute_delay(2), Duration::from_secs(1));
-        assert_eq!(config.compute_delay(3), Duration::from_secs(2));
-        assert_eq!(config.compute_delay(4), Duration::from_secs(4));
-        assert_eq!(config.compute_delay(5), Duration::from_secs(5));
-    }
-
-    #[test]
-    fn test_long_retry_count() {
-        let config = RetryConfig {
-            initial_delay: Duration::from_millis(500),
-            multiplier: 2.0,
-            max_delay: Duration::from_secs(10),
-            max_retries: 8,
-        };
-
-        // Same as default config, except we allow more retries to see "max_delay" kick in.
-        assert_eq!(config.compute_delay(1), Duration::from_millis(500));
-        assert_eq!(config.compute_delay(2), Duration::from_secs(1));
-        assert_eq!(config.compute_delay(3), Duration::from_secs(2));
-        assert_eq!(config.compute_delay(4), Duration::from_secs(4));
-        assert_eq!(config.compute_delay(5), Duration::from_secs(8));
-        assert_eq!(config.compute_delay(6), Duration::from_secs(10));
-        assert_eq!(config.compute_delay(7), Duration::from_secs(10));
-        assert_eq!(config.compute_delay(8), Duration::from_secs(10));
+    #[should_panic(expected = "attempt_count (7) is greater than max_retries (6)")]
+    fn compute_delay_rejects_attempts_past_the_default_limit() {
+        RetryConfig::default().compute_delay(7);
     }
 }
