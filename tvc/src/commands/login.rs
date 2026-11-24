@@ -5,11 +5,10 @@ use crate::commands::keys::backup_operator_key::{
     OperatorKeyBackedUp, back_up, prompt_for_backup_destination,
 };
 use crate::config::turnkey::{
-    API_BASE_URL_PROD, Config, KeyCurve, LocalOperatorRecord, NewOrgOperator, OperatorKind,
-    OperatorRecord, OperatorRecordKind, OrgConfig, QosOperatorPublicKey,
-    SelectYubiKeyOperatorError, StoredApiKey, StoredQosOperatorKey, YubiKeyOperatorRecord,
-    YubiKeySerial, dashboard_base_url, default_api_key_path, default_operator_key_path,
-    default_org_dir,
+    Config, KeyCurve, LocalOperatorRecord, NewOrgOperator, OperatorKind, OperatorRecord,
+    OperatorRecordKind, OrgConfig, QosOperatorPublicKey, SelectYubiKeyOperatorError, StoredApiKey,
+    StoredQosOperatorKey, YubiKeyOperatorRecord, YubiKeySerial, dashboard_base_url,
+    default_api_key_path, default_operator_key_path, default_org_dir,
 };
 use crate::outcome::Outcome;
 use crate::output::{MissingRequiredInput, StdCtx};
@@ -24,7 +23,7 @@ use std::fmt::{self, Display, Formatter};
 use std::io::BufRead;
 use tracing::{debug, instrument};
 use turnkey_api_key_stamper::TurnkeyP256ApiKey;
-use turnkey_client::generated::GetWhoamiRequest;
+use turnkey_client::{TurnkeyEnvironment, generated::GetWhoamiRequest};
 use uuid::Uuid;
 
 /// Authenticate with Turnkey and set up local credentials.
@@ -661,7 +660,10 @@ fn prompt_for_new_org_inputs(
     api_base_url_override: Option<&str>,
     serial: Option<YubiKeySerial>,
 ) -> Result<OrgPlan> {
-    let dashboard_url = dashboard_base_url(api_base_url_override.unwrap_or(API_BASE_URL_PROD));
+    let dashboard_url = api_base_url_override.map_or(
+        TurnkeyEnvironment::Production.dashboard_base_url(),
+        dashboard_base_url,
+    );
     shell_println!(
         ctx,
         "You can find your Organization ID at: {dashboard_url}/dashboard/welcome"
@@ -776,7 +778,7 @@ fn generate_org(
 
 fn new_org_api_base_url(api_base_url_override: Option<&str>) -> String {
     api_base_url_override
-        .unwrap_or(API_BASE_URL_PROD)
+        .unwrap_or(TurnkeyEnvironment::Production.api_base_url())
         .to_string()
 }
 
@@ -1163,8 +1165,9 @@ Saved to
 mod tests {
     use super::*;
     use crate::config::turnkey::{
-        API_BASE_URL_DEV, API_BASE_URL_PREPROD, DASHBOARD_URL_DEV, DASHBOARD_URL_PREPROD,
-        DASHBOARD_URL_PROD, OperatorKind, OperatorRecord, YubiKeyRegistry,
+        API_BASE_URL_DEV, API_BASE_URL_LOCAL, API_BASE_URL_PREPROD, API_BASE_URL_PROD,
+        DASHBOARD_URL_DEV, DASHBOARD_URL_PREPROD, DASHBOARD_URL_PROD, OperatorKind, OperatorRecord,
+        YubiKeyRegistry,
     };
     use std::collections::{BTreeMap, HashMap};
     use std::path::PathBuf;
@@ -1293,7 +1296,7 @@ mod tests {
 
     #[test]
     fn dashboard_url_falls_back_to_prod_for_unknown_hosts() {
-        // Local and other unrecognized hosts fall back to the prod dashboard.
+        assert_eq!(dashboard_base_url(API_BASE_URL_LOCAL), DASHBOARD_URL_PROD);
         assert_eq!(dashboard_base_url(OVERRIDE_URL), DASHBOARD_URL_PROD);
         assert_eq!(
             dashboard_base_url("https://api.staging.turnkey.engineering"),
