@@ -1,5 +1,5 @@
 //! Contains the definition and data for Turnkey Quorum key public keys.
-use std::str::FromStr;
+use std::{str::FromStr, sync::LazyLock};
 
 use p256::ecdsa::VerifyingKey;
 
@@ -16,6 +16,24 @@ pub const TURNKEY_PREPROD_SIGNER_QUORUM_PUBLIC_KEY: &str = "048e92f6cdcc0b375505
 /// Turnkey's development Signer quorum public key. Do not use in production.
 pub const TURNKEY_DEV_SIGNER_QUORUM_PUBLIC_KEY: &str = "046101205064b86e23b9619dad4a887a3cb31ac4cb2cb8256556fdf315c7d42d9cece7bbc7b5ebc70a34b2faa4d1f0dffad0c2706b08f0065e0cb0534140b66564048cf9ed5f579298cc1571823a3222b82d80c529c551f6070fbe712ae1a9e8d1a23b7006e306d27190358dfcd9c44624918a00f23c920a33cb14f5b026eafc865d";
 
+static PRODUCTION_SIGNER_QUORUM_KEY: LazyLock<QuorumPublicKey> = LazyLock::new(|| {
+    TURNKEY_PRODUCTION_SIGNER_QUORUM_PUBLIC_KEY
+        .parse()
+        .expect("static public key should be valid")
+});
+
+static PREPROD_SIGNER_QUORUM_KEY: LazyLock<QuorumPublicKey> = LazyLock::new(|| {
+    TURNKEY_PREPROD_SIGNER_QUORUM_PUBLIC_KEY
+        .parse()
+        .expect("static public key should be valid")
+});
+
+static DEV_SIGNER_QUORUM_KEY: LazyLock<QuorumPublicKey> = LazyLock::new(|| {
+    TURNKEY_DEV_SIGNER_QUORUM_PUBLIC_KEY
+        .parse()
+        .expect("static public key should be valid")
+});
+
 /// Expected Quorum public key length: twice the length of a SEC1 uncompressed public key (65 * 2)
 pub const QUORUM_PUBLIC_KEY_BYTE_LENGTH: usize = 130;
 const UNCOMPRESSED_POINT_BYTE_LENGTH: usize = QUORUM_PUBLIC_KEY_BYTE_LENGTH / 2;
@@ -23,7 +41,7 @@ const UNCOMPRESSED_POINT_BYTE_LENGTH: usize = QUORUM_PUBLIC_KEY_BYTE_LENGTH / 2;
 /// A quorum public key with uncompressed P-256 encryption and signing points, in that order.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct QuorumPublicKey {
-    bytes: Vec<u8>,
+    bytes: [u8; QUORUM_PUBLIC_KEY_BYTE_LENGTH],
 }
 
 impl QuorumPublicKey {
@@ -45,9 +63,7 @@ impl QuorumPublicKey {
     /// Not expected given the public keys are static and valid
     #[must_use]
     pub fn production_signer() -> Self {
-        TURNKEY_PRODUCTION_SIGNER_QUORUM_PUBLIC_KEY
-            .parse()
-            .expect("static public key should be valid")
+        PRODUCTION_SIGNER_QUORUM_KEY.clone()
     }
 
     /// Quorum Public Key for Turnkey's preprod signer. Do not use in production code. See `production_signer`
@@ -56,9 +72,7 @@ impl QuorumPublicKey {
     /// Not expected given the public keys are static and valid
     #[must_use]
     pub fn preprod_signer() -> Self {
-        TURNKEY_PREPROD_SIGNER_QUORUM_PUBLIC_KEY
-            .parse()
-            .expect("static public key should be valid")
+        PREPROD_SIGNER_QUORUM_KEY.clone()
     }
 
     /// Quorum public key for Turnkey's development Signer. Do not use in production.
@@ -67,9 +81,7 @@ impl QuorumPublicKey {
     /// Not expected given the public key is static and valid.
     #[must_use]
     pub fn dev_signer() -> Self {
-        TURNKEY_DEV_SIGNER_QUORUM_PUBLIC_KEY
-            .parse()
-            .expect("static public key should be valid")
+        DEV_SIGNER_QUORUM_KEY.clone()
     }
 
     /// Returns a `VerifyingKey` for this `QuorumPublicKey`
@@ -105,14 +117,10 @@ impl TryFrom<&[u8]> for QuorumPublicKey {
     type Error = EnclaveEncryptError;
 
     fn try_from(bytes: &[u8]) -> Result<Self, Self::Error> {
-        if bytes.len() != QUORUM_PUBLIC_KEY_BYTE_LENGTH {
-            return Err(EnclaveEncryptError::IncorrectQuorumPublicKeyBytesLength(
-                bytes.len(),
-            ));
-        }
-        let key = Self {
-            bytes: bytes.to_vec(),
-        };
+        let bytes = bytes
+            .try_into()
+            .map_err(|_| EnclaveEncryptError::IncorrectQuorumPublicKeyBytesLength(bytes.len()))?;
+        let key = Self { bytes };
         key.encrypt_public_key()?;
         key.verifying_key()?;
         Ok(key)
@@ -131,6 +139,7 @@ impl TryFrom<qos_p256::P256Public> for QuorumPublicKey {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use p256::elliptic_curve::sec1::ToSec1Point;
 
     fn assert_signer_key(hex_key: &str, signer: &QuorumPublicKey) {
         let bytes = hex::decode(hex_key).unwrap();
@@ -140,8 +149,23 @@ mod tests {
         );
         assert_eq!(hex_key.parse::<QuorumPublicKey>().unwrap(), *signer);
         assert_eq!(signer.as_ref(), bytes);
-        assert!(signer.encrypt_public_key().is_ok());
-        assert!(signer.verifying_key().is_ok());
+        let (encryption, verifying) = bytes.split_at(UNCOMPRESSED_POINT_BYTE_LENGTH);
+        assert_eq!(
+            signer
+                .encrypt_public_key()
+                .unwrap()
+                .to_sec1_point(false)
+                .as_bytes(),
+            encryption
+        );
+        assert_eq!(
+            signer
+                .verifying_key()
+                .unwrap()
+                .to_sec1_point(false)
+                .as_bytes(),
+            verifying
+        );
     }
 
     #[test]
@@ -163,9 +187,18 @@ mod tests {
     #[test]
     fn dev_signer_conversions_preserve_bytes() {
         let key = QuorumPublicKey::dev_signer();
-        assert_ne!(key, QuorumPublicKey::production_signer());
-        assert_ne!(key, QuorumPublicKey::preprod_signer());
         assert_signer_key(TURNKEY_DEV_SIGNER_QUORUM_PUBLIC_KEY, &key);
+    }
+
+    #[test]
+    fn built_in_signer_keys_are_distinct() {
+        let production = QuorumPublicKey::production_signer();
+        let preprod = QuorumPublicKey::preprod_signer();
+        let dev = QuorumPublicKey::dev_signer();
+
+        assert_ne!(production, preprod);
+        assert_ne!(production, dev);
+        assert_ne!(preprod, dev);
     }
 
     #[test]
