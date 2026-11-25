@@ -463,8 +463,18 @@ impl<'a> OperatorRoleClaims<'a> {
     fn check_returned_result(&self, returned: &CreateTvcOperatorResult) -> CheckOutcome<()> {
         CheckOutcome::run(ProofCheck::ResultBinding, || {
             if returned.wallet_id != self.encrypt.wallet
-                || returned.encrypt_public_key != self.encrypt.public_key.to_string()
-                || returned.sign_public_key != self.sign.public_key.to_string()
+                || returned
+                    .encrypt_public_key
+                    .parse::<P256PublicKey>()
+                    .ok()
+                    .as_ref()
+                    != Some(self.encrypt.public_key)
+                || returned
+                    .sign_public_key
+                    .parse::<P256PublicKey>()
+                    .ok()
+                    .as_ref()
+                    != Some(self.sign.public_key)
             {
                 return Err(TvcProvenanceError::ClaimMismatch(
                     "operator result wallet/keys",
@@ -636,9 +646,14 @@ mod fixture {
 
     pub(super) fn signer() -> SelectedEndorsement {
         with_test_roots(
-            QuorumPublicKey::from_bytes(quorum_key()).unwrap(),
+            QuorumPublicKey::try_from(quorum_key().as_slice()).unwrap(),
             &Certificate::from_der(ROOT).unwrap(),
         )
+    }
+
+    pub(super) fn mixed_case_hex(hex: &str) -> String {
+        let (first, second) = hex.split_at(hex.len() / 2);
+        format!("{}{second}", first.to_ascii_uppercase())
     }
 
     pub(super) fn proof(payload: String) -> AppProof {
@@ -847,7 +862,7 @@ mod tests {
         CheckTrace,
         ProofCheck::*,
     };
-    use fixture::{authenticate_payload, pin, point, proof};
+    use fixture::{authenticate_payload, mixed_case_hex, pin, point, proof};
     use p256::ecdsa::{Signature, SigningKey, signature::Signer};
     use serde_json::{Value, json};
     use sha2::{Digest, Sha256};
@@ -1035,7 +1050,7 @@ mod tests {
     }
 
     #[test]
-    fn app_envelope_requires_two_canonical_ephemeral_keys() {
+    fn app_envelope_requires_two_valid_ephemeral_points() {
         let valid = proof(operator_payload(0, &["ab".repeat(32)]).to_string());
         let check =
             |proof| CheckTrace::default().record(ParsedAppProof::check_ephemeral_key(proof));
@@ -1045,7 +1060,6 @@ mod tests {
         );
         for key in [
             point(9),
-            valid.public_key.to_uppercase(),
             format!("{}{}", "00".repeat(65), &valid.public_key[130..]),
             format!("{}{}", &valid.public_key[..130], "00".repeat(65)),
         ] {
@@ -1192,9 +1206,8 @@ mod tests {
     }
 
     #[test]
-    fn canonical_points_composites_and_maximum_claim_boundaries() {
+    fn points_composites_and_maximum_claim_boundaries() {
         for invalid in [
-            point(1).to_uppercase(),
             format!(" {}", point(1)),
             format!("0x{}", point(1)),
             format!("02{}", &point(1)[2..66]),
@@ -1651,6 +1664,21 @@ mod tests {
     }
 
     #[test]
+    fn operator_result_accepts_mixed_case_keys_in_their_signed_roles() {
+        let claims = operator_claims();
+        let roles = check_roles(&claims, &expected()).unwrap();
+        let returned = CreateTvcOperatorResult {
+            wallet_id: "wallet-1".into(),
+            operator_id: "routing-label".into(),
+            encrypt_public_key: mixed_case_hex(&point(1)),
+            sign_public_key: point(2).to_ascii_uppercase(),
+        };
+        CheckTrace::default()
+            .record(roles.check_returned_result(&returned))
+            .unwrap();
+    }
+
+    #[test]
     fn operator_result_must_match_each_signed_field() {
         let claims = operator_claims();
         let roles = check_roles(&claims, &expected()).unwrap();
@@ -1992,7 +2020,6 @@ mod tests {
             json!([null]),
             json!([point(1), point(1)]),
             json!("keys"),
-            json!([point(1), point(2).to_uppercase()]),
         ] {
             let mut value = baseline.clone();
             value["tvcQuorumKeyCreateProof"]["operatorEncryptKeys"] = wrong;
@@ -2110,6 +2137,95 @@ mod tests {
         );
     }
 
+    #[test]
+    fn v1_claim_rejects_mixed_case_request_fingerprint() {
+        let digest = mixed_case_hex(&"ab".repeat(32));
+        let payload = operator_payload(0, &[digest]);
+        assert!(matches!(
+            ClaimEvidence::try_from(authenticate_payload(payload.to_string())),
+            Err(TvcProvenanceError::MalformedEvidence(message)) if message.contains("lowercase")
+        ));
+    }
+
+    #[test]
+    fn signed_quorum_claim_accepts_mixed_case_key_hex() {
+        let key = format!("{}{}", point(3), point(4));
+        let mut payload = quorum_payload(&["ab".repeat(32)]);
+        payload["tvcQuorumKeyCreateProof"]["quorumPublicKey"] = json!(mixed_case_hex(&key));
+        let ClaimEvidence::Quorum { public_key, .. } =
+            ClaimEvidence::try_from(authenticate_payload(payload.to_string())).unwrap()
+        else {
+            panic!("expected a quorum claim");
+        };
+        assert_eq!(public_key.as_ref(), hex::decode(key).unwrap());
+    }
+
+    #[test]
+    fn signed_quorum_recipients_keep_their_order_across_hex_spellings() {
+        let mut payload = quorum_payload(&["ab".repeat(32)]);
+        payload["tvcQuorumKeyCreateProof"]["operatorEncryptKeys"] =
+            json!([mixed_case_hex(&point(1)), point(2).to_ascii_uppercase()]);
+        let expected = QuorumExpectation::new(
+            ORGANIZATION_ID.into(),
+            2,
+            vec![point(1).parse().unwrap(), point(2).parse().unwrap()],
+        )
+        .unwrap();
+        let claim = ClaimEvidence::try_from(authenticate_payload(payload.to_string())).unwrap();
+        assert!(
+            CheckTrace::default()
+                .record(check_quorum_claim(std::iter::once(&claim), &expected))
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn signed_quorum_recipients_reject_duplicates_across_hex_spellings() {
+        let mut payload = quorum_payload(&["ab".repeat(32)]);
+        payload["tvcQuorumKeyCreateProof"]["operatorEncryptKeys"] =
+            json!([point(1), mixed_case_hex(&point(1))]);
+        assert!(matches!(
+            ClaimEvidence::try_from(authenticate_payload(payload.to_string())),
+            Err(TvcProvenanceError::MalformedEvidence(message)) if message == "duplicate quorum recipient"
+        ));
+    }
+
+    #[tokio::test]
+    async fn boot_lookup_uses_the_same_key_for_lowercase_and_mixed_case_app_proofs() {
+        let server = boot_server().await;
+        let client = capture_client(server.uri());
+        let lowercase = proof(operator_payload(0, &["ab".repeat(32)]).to_string());
+        let mixed = AppProof {
+            public_key: mixed_case_hex(&lowercase.public_key),
+            ..lowercase.clone()
+        };
+        assert_ne!(lowercase.public_key, mixed.public_key);
+        let lower_response =
+            crate::get_boot_proof_for_app_proof(&client, ORGANIZATION_ID.to_owned(), &lowercase)
+                .await
+                .unwrap();
+        let mixed_response =
+            crate::get_boot_proof_for_app_proof(&client, ORGANIZATION_ID.to_owned(), &mixed)
+                .await
+                .unwrap();
+        assert_eq!(lower_response.boot_proof, Some(fixture::boot()));
+        assert_eq!(mixed_response.boot_proof, lower_response.boot_proof);
+
+        let mut trace = AcceptanceTrace::default();
+        verifier(client)
+            .collect_claims(ORGANIZATION_ID, vec![mixed], &mut trace)
+            .await
+            .unwrap();
+        assert_eq!(
+            trace.envelopes[0].ephemeral_key,
+            Some(lowercase.public_key.parse().unwrap())
+        );
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 3);
+        let request = requests.last().unwrap().body_json::<Value>().unwrap();
+        assert_eq!(request["ephemeralKey"], lowercase.public_key);
+    }
+
     fn cause(rejection: &Rejected) -> &TvcProvenanceError {
         std::error::Error::source(rejection)
             .unwrap()
@@ -2177,7 +2293,7 @@ mod tests {
             );
             assert_eq!(
                 facts.signer_quorum_key(),
-                &QuorumPublicKey::from_bytes(fixture::quorum_key()).unwrap()
+                &QuorumPublicKey::try_from(fixture::quorum_key().as_slice()).unwrap()
             );
             assert_eq!(
                 facts.matched_fingerprint(),

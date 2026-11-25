@@ -7,7 +7,7 @@ use super::{
 };
 use serde::Deserialize;
 use turnkey_client::RequestFingerprint;
-use turnkey_enclave_encrypt::QuorumPublicKey;
+use turnkey_enclave_encrypt::{QuorumPublicKey, errors::EnclaveEncryptError};
 
 #[derive(Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
@@ -169,15 +169,14 @@ fn validate_timestamp(value: &str) -> Result<(), TvcProvenanceError> {
     Ok(())
 }
 pub(super) fn composite(value: &str) -> Result<QuorumPublicKey, TvcProvenanceError> {
-    let key = QuorumPublicKey::from_string(value)
-        .map_err(|_| TvcProvenanceError::MalformedEvidence("invalid composite key".into()))?;
-    key.encrypt_public_key().map_err(|_| {
-        TvcProvenanceError::MalformedEvidence("invalid composite encryption point".into())
-    })?;
-    key.verifying_key().map_err(|_| {
-        TvcProvenanceError::MalformedEvidence("invalid composite signing point".into())
-    })?;
-    Ok(key)
+    value.parse().map_err(|error| {
+        let message = match error {
+            EnclaveEncryptError::InvalidEncryptionKey => "invalid composite encryption point",
+            EnclaveEncryptError::InvalidVerifyingKeyBytes => "invalid composite signing point",
+            _ => "invalid composite key",
+        };
+        TvcProvenanceError::MalformedEvidence(message.into())
+    })
 }
 impl TryFrom<AuthenticatedPayload> for ClaimEvidence {
     type Error = TvcProvenanceError;

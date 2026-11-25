@@ -12,7 +12,7 @@ use turnkey_client::{
         immutable::activity::v1::result::Inner,
     },
 };
-use turnkey_enclave_encrypt::QuorumPublicKey;
+use turnkey_enclave_encrypt::{QuorumPublicKey, errors::EnclaveEncryptError};
 use turnkey_proofs::tvc::MAX_QUORUM_RECIPIENTS;
 use uuid::Uuid;
 
@@ -94,12 +94,18 @@ pub(super) fn result(
                 quorum_public_key,
                 share_ids,
             } = result;
-            let key = QuorumPublicKey::from_string(quorum_public_key)
-                .context("invalid quorum public key")?;
-            key.encrypt_public_key()
-                .context("invalid quorum encryption public key")?;
-            key.verifying_key()
-                .context("invalid quorum signing public key")?;
+            let key: QuorumPublicKey = quorum_public_key.parse().map_err(|error| {
+                let context = match error {
+                    EnclaveEncryptError::InvalidEncryptionKey => {
+                        "invalid quorum encryption public key"
+                    }
+                    EnclaveEncryptError::InvalidVerifyingKeyBytes => {
+                        "invalid quorum signing public key"
+                    }
+                    _ => "invalid quorum public key",
+                };
+                anyhow::Error::new(error).context(context)
+            })?;
             ensure!(
                 (2..=MAX_QUORUM_RECIPIENTS).contains(&share_ids.len()),
                 "invalid number of quorum share IDs"
