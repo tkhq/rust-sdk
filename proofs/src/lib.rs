@@ -218,7 +218,7 @@ impl SigningPublicKey for P384PubKey {
         let verifier = VerifyingKey::from(self.0);
         verifier
             .verify_prehash(digest, &signature_wrapped)
-            .map(|_| true)
+            .map(|()| true)
             .map_err(|e| CoseError::SignatureError(Box::new(e)))
     }
 }

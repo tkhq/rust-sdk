@@ -33,6 +33,7 @@ CLIPPY_FLAGS += -D clippy::single_char_pattern
 CLIPPY_FLAGS += -D clippy::needless_raw_string_hashes
 CLIPPY_FLAGS += -D clippy::semicolon_if_nothing_returned
 CLIPPY_FLAGS += -D clippy::unreadable_literal
+CLIPPY_FLAGS += -D clippy::ignored_unit_patterns
 
 .PHONY: lint
 lint:

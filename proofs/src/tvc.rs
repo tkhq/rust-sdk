@@ -2445,7 +2445,7 @@ mod tests {
             .unwrap()
             .sign(second.proof_payload.as_bytes());
         second.signature = hex::encode(signature.to_bytes());
-        let (_, facts) = verifier(capture_client(server.uri()))
+        let ((), facts) = verifier(capture_client(server.uri()))
             .claims_for_test(ORGANIZATION_ID, vec![first, second])
             .await
             .unwrap()
