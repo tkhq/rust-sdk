@@ -28,6 +28,7 @@ fmt:
 	cargo fmt --
 
 CLIPPY_FLAGS := -D warnings
+CLIPPY_FLAGS += -D clippy::uninlined_format_args
 CLIPPY_FLAGS += -D clippy::missing_panics_doc
 CLIPPY_FLAGS += -D clippy::missing_errors_doc
 CLIPPY_FLAGS += -D clippy::doc_markdown

@@ -762,7 +762,7 @@ mod tests {
     #[test]
     fn render_error_chain_matches_alternate_display_for_short_chain() {
         let error = anyhow!("root cause").context("mid").context("top");
-        let alternate_display = format!("{:#}", error);
+        let alternate_display = format!("{error:#}");
 
         assert_eq!(render_error_chain(&error), alternate_display);
     }
