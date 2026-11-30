@@ -263,7 +263,6 @@ pub const DASHBOARD_URL_DEV: &str = "https://app.dev.turnkey.engineering";
 /// to the production dashboard.
 pub fn dashboard_base_url(api_base_url: &str) -> &'static str {
     match api_base_url {
-        API_BASE_URL_PROD => DASHBOARD_URL_PROD,
         API_BASE_URL_PREPROD => DASHBOARD_URL_PREPROD,
         API_BASE_URL_DEV => DASHBOARD_URL_DEV,
         _ => DASHBOARD_URL_PROD,
