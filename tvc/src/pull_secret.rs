@@ -56,14 +56,6 @@ pub fn encrypt_pivot_pull_secret(
     api_base_url: &str,
     metadata: PullSecretMeta,
 ) -> Result<String> {
-    let PullSecretMeta {
-        user_id,
-        organization_id,
-        expires_at,
-    } = metadata;
-    if expires_at <= Utc::now() {
-        anyhow::bail!("pull secret expiry must be in the future");
-    }
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct Envelope<'a> {
@@ -76,6 +68,15 @@ pub fn encrypt_pivot_pull_secret(
     // Covers the two UUIDs, version, timestamp, field names, and JSON punctuation.
     // Revisit if the envelope changes: growth can leave unwiped plaintext in old allocations.
     const ENVELOPE_METADATA_CAPACITY: usize = 512;
+
+    let PullSecretMeta {
+        user_id,
+        organization_id,
+        expires_at,
+    } = metadata;
+    if expires_at <= Utc::now() {
+        anyhow::bail!("pull secret expiry must be in the future");
+    }
 
     let envelope = Envelope {
         version: 1,
