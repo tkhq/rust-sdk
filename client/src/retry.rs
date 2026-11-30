@@ -59,6 +59,10 @@ impl RetryConfig {
         // - we should wait "delay" ( = delay*1 = delay*(m^0)) after the first attempt
         // - we should wait "delay*m ( = delay*(m^1)) after the second attempt
         // - we should wait "delay*m*m ( = delay*(m^2)) after the third attempt
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "Preserve the existing retry exponent conversion for all attempt counts"
+        )]
         let factor = self.multiplier.powi((attempt_count - 1) as i32);
         let mut delay = self.initial_delay.mul_f64(factor);
 
