@@ -330,7 +330,7 @@ impl<S: Stamp> TvcProvenance<S> {
                 .iter()
                 .find(|(boot, _)| boot.key() == parsed.ephemeral_key())
             {
-                entry.boot = previous[*source].boot.clone();
+                entry.boot.clone_from(&previous[*source].boot);
                 entry.boot_source_envelope = Some(*source);
                 boot
             } else {

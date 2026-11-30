@@ -327,22 +327,22 @@ fn flag_only_template() -> DeployConfig {
 
 fn apply_overrides(config: &mut DeployConfig, overrides: &Overrides) {
     if let Some(v) = &overrides.app_id {
-        config.app_id = v.clone();
+        config.app_id.clone_from(v);
     }
     if let Some(v) = &overrides.qos_version {
-        config.qos_version = v.clone();
+        config.qos_version.clone_from(v);
     }
     if let Some(v) = &overrides.pivot_image_url {
-        config.pivot_container_image_url = v.clone();
+        config.pivot_container_image_url.clone_from(v);
     }
     if let Some(v) = &overrides.expected_pivot_digest {
-        config.expected_pivot_digest = v.clone();
+        config.expected_pivot_digest.clone_from(v);
     }
     if let Some(v) = &overrides.pivot_path {
-        config.pivot_path = v.clone();
+        config.pivot_path.clone_from(v);
     }
     if !overrides.pivot_args.is_empty() {
-        config.pivot_args = overrides.pivot_args.clone();
+        config.pivot_args.clone_from(&overrides.pivot_args);
     }
     // One-way: only ever flips false -> true.
     if overrides.dangerous_deploy_debug_mode {

@@ -60,6 +60,7 @@ CLIPPY_FLAGS += -D clippy::manual_assert_eq
 CLIPPY_FLAGS += -D clippy::nonminimal_bool
 CLIPPY_FLAGS += -D clippy::overly_complex_bool_expr
 CLIPPY_FLAGS += -D clippy::manual_assert
+CLIPPY_FLAGS += -D clippy::assigning_clones
 
 .PHONY: lint
 lint:
