@@ -57,7 +57,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
             organization_id.clone(),
             client.current_timestamp(),
             SignRawPayloadIntentV2 {
-                sign_with: eth_address.to_string(),
+                sign_with: eth_address.clone(),
                 payload: "hello from TKHQ".to_string(),
                 encoding: PayloadEncoding::TextUtf8,
                 hash_function: HashFunction::Keccak256,
@@ -110,7 +110,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
     let deleted_wallets = delete_wallet_result.unwrap().result.wallet_ids;
     assert_eq!(deleted_wallets.len(), 1);
-    assert_eq!(deleted_wallets.first().unwrap().to_string(), wallet_id);
+    assert_eq!(deleted_wallets.first().unwrap().clone(), wallet_id);
 
     println!("Deleted wallet {wallet_id}");
 
