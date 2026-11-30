@@ -190,6 +190,10 @@ pub struct TurnkeyClientBuilder<S: Stamp> {
     timeout: Option<Duration>,
 }
 
+#[expect(
+    clippy::missing_fields_in_debug,
+    reason = "Keep debug output stable and omit signer information"
+)]
 impl<S: Stamp> std::fmt::Debug for TurnkeyClientBuilder<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("TurnkeyClientBuilder")
@@ -336,6 +340,10 @@ pub struct TurnkeyClient<S: Stamp> {
     generate_app_proofs: Option<bool>,
 }
 
+#[expect(
+    clippy::missing_fields_in_debug,
+    reason = "Keep debug output stable and omit signer information"
+)]
 impl<S: Stamp> std::fmt::Debug for TurnkeyClient<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("TurnkeyClient")
