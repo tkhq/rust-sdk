@@ -712,7 +712,7 @@ mod tests {
 
     #[test]
     fn no_file_no_required_flags_bails_naming_each_field() {
-        let err = run_resolve(&Default::default()).unwrap_err();
+        let err = run_resolve(&Args::default()).unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("app_id"), "{msg}");
         assert!(msg.contains("pivot_container_image_url"), "{msg}");

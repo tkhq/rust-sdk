@@ -22,7 +22,7 @@ use turnkey_api_key_stamper::TurnkeyP256ApiKey;
 use tvc::config::app::KNOWN_QUORUM_KEY;
 use tvc::config::turnkey::{
     Config, HostedOperatorRecord, KeyCurve, OperatorKind, OperatorRecord, OperatorRecordKind,
-    OrgConfig, StoredApiKey, YubiKeyOperatorRecord, YubiKeySerial,
+    OrgConfig, StoredApiKey, YubiKeyOperatorRecord, YubiKeyRegistry, YubiKeySerial,
 };
 
 /// Default per-step timeout. Generous enough for CI-runner cold cargo builds
@@ -468,7 +468,7 @@ fn write_hosted_org_config(home: &Path, saved_operator_ids: &[&str]) -> String {
                 extra: toml::Table::new(),
             },
         )]),
-        yubikeys: Default::default(),
+        yubikeys: YubiKeyRegistry::default(),
         last_created_app_id: HashMap::new(),
         last_operator_ids: HashMap::from([(
             "hosted-org".to_string(),
@@ -799,7 +799,7 @@ fn login_selects_among_multiple_yubikey_operators() {
                 extra: toml::Table::new(),
             },
         )]),
-        yubikeys: Default::default(),
+        yubikeys: YubiKeyRegistry::default(),
         last_created_app_id: HashMap::new(),
         last_operator_ids: HashMap::new(),
         extra: toml::Table::new(),

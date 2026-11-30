@@ -1156,7 +1156,7 @@ mod tests {
     use super::*;
     use crate::config::turnkey::{
         API_BASE_URL_DEV, API_BASE_URL_PREPROD, DASHBOARD_URL_DEV, DASHBOARD_URL_PREPROD,
-        DASHBOARD_URL_PROD, OperatorKind, OperatorRecord,
+        DASHBOARD_URL_PROD, OperatorKind, OperatorRecord, YubiKeyRegistry,
     };
     use std::collections::{BTreeMap, HashMap};
     use std::path::PathBuf;
@@ -1328,7 +1328,7 @@ mod tests {
                     extra: toml::Table::new(),
                 },
             )]),
-            yubikeys: Default::default(),
+            yubikeys: YubiKeyRegistry::default(),
             last_created_app_id: HashMap::new(),
             last_operator_ids: HashMap::new(),
             extra: toml::Table::new(),

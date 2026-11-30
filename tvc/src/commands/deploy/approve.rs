@@ -615,7 +615,7 @@ impl ApprovalOutput {
 #[cfg(test)]
 impl Default for ApprovalOutput {
     fn default() -> Self {
-        Self::WrittenTo(Default::default())
+        Self::WrittenTo(PathBuf::default())
     }
 }
 
