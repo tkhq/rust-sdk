@@ -66,6 +66,11 @@ impl Display for ProvisioningShareCreated {
 }
 
 /// Run the hosted deploy provision command.
+///
+/// # Errors
+/// Returns an error if the hosted operator cannot access the deployment, its manifest or
+/// provisioning data cannot be retrieved or verified, manifest review fails, the re-encryption
+/// activity fails, or its result is invalid.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     let Args {

@@ -32,6 +32,10 @@ pub struct Args {
 }
 
 /// Run the app init command.
+///
+/// # Errors
+/// Returns an error if interactive input fails, the destination already exists, or the
+/// configuration cannot be serialized or written.
 pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     if args.interactive {
         if ctx.is_non_interactive() {

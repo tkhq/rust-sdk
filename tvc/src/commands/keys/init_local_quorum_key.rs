@@ -26,6 +26,9 @@ pub struct Args {
 }
 
 /// Run the quorum key init command.
+///
+/// # Errors
+/// Returns an error if the output already exists or the template cannot be serialized or written.
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     if args.output.exists() {
         anyhow::bail!("File already exists: {}", args.output.display());

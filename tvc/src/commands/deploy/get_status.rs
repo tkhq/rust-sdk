@@ -30,6 +30,10 @@ pub struct Args {
 }
 
 /// Run the deploy get-status command.
+///
+/// # Errors
+/// Returns an error if authentication fails or the deployment, app, or app runtime status cannot be
+/// retrieved.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let deployment_id = args.deploy_id.to_string();

@@ -147,6 +147,9 @@ impl AppConfig {
     ///
     /// `saved_operator_public_key` is offered as the default when prompting
     /// for a `<FILL_IN>` operator public key.
+    ///
+    /// # Errors
+    /// Returns an error if prompting fails or a required value is blank.
     pub fn fill_interactively(&mut self, saved_operator_public_key: Option<&str>) -> Result<()> {
         if self.name.starts_with("<FILL_IN") {
             self.name = prompts::required_text("App name", None)?;
@@ -193,6 +196,9 @@ impl AppConfig {
             })
     }
 
+    /// # Errors
+    /// Returns the collected validation errors for placeholders, missing or conflicting operator-
+    /// set fields, or a share-set threshold below the minimum.
     pub fn validate(&self) -> Result<(), AppConfigValidationErrors> {
         let mut errors = Vec::new();
 

@@ -61,6 +61,10 @@ struct AttestationSummary {
 const SUMMARY_PCR_MAX_INDEX: usize = 18;
 
 /// Run the deploy provisioning-details command.
+///
+/// # Errors
+/// Returns an error if authentication, fetching or processing provisioning details, or writing the
+/// optional bundle fails.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let auth = crate::client::build_client(&config).await?;

@@ -214,6 +214,10 @@ fn main() {
                             /// {summary}
                             ///
                             /// {description}
+                            ///
+                            /// # Errors
+                            ///
+                            /// Propagates errors from [`Self::process_activity`].
                             pub async fn {fn_name}(&self, organization_id: String, timestamp_ms: u128, params: immutable_activity::{activity_intent}) -> Result<external_activity::Activity, TurnkeyClientError> {{
                                 {pinned_request_struct}
                                 let request = {request_type} {{
@@ -234,6 +238,12 @@ fn main() {
                         ///
                         /// The callback must durably save the checkpoint before succeeding.
                         /// Pending hints require caller persistence. Returned proofs remain unverified.
+                        ///
+                        /// # Errors
+                        ///
+                        /// Returns [`ReceiptCreationError::CheckpointSave`] if the save callback fails.
+                        /// Also returns an error if submission fails or the completed result is
+                        /// missing or has an unexpected type.
                         pub async fn {fn_name}_with_receipt<E>(&self, organization_id: uuid::Uuid, timestamp_ms: u128, params: immutable_activity::{activity_intent}, save: impl AsyncFnMut(&SubmissionCheckpoint) -> Result<(), E>) -> Result<SubmissionOutcome<SubmittedActivityResult<immutable_activity::{activity_result}>>, ReceiptCreationError<E>> {{
                             let request = self.{fn_name}_request(organization_id.to_string(), timestamp_ms, params);
                             self.process_activity_with_receipt(&request, "{route}".to_string(), organization_id, SubmissionKind::{submission_kind}, save)
@@ -249,6 +259,11 @@ fn main() {
                         /// {summary}
                         ///
                         /// {description}
+                        ///
+                        /// # Errors
+                        ///
+                        /// Propagates errors from [`Self::process_activity`]. Also returns an error
+                        /// if the activity result is missing or has an unexpected type.
                         pub async fn {fn_name}(&self, organization_id: String, timestamp_ms: u128, params: immutable_activity::{activity_intent}) -> Result<ActivityResult<immutable_activity::{activity_result}>, TurnkeyClientError> {{
                             let request = self.{fn_name}_request(organization_id, timestamp_ms, params);
                             let activity = self.process_activity(&request, "{route}".to_string()).await?;
@@ -281,6 +296,11 @@ fn main() {
                             /// {summary}
                             ///
                             /// {description}
+                            ///
+                            /// # Errors
+                            ///
+                            /// Propagates errors from [`Self::process_activity`]. Also returns an error
+                            /// if the activity result is missing or has an unexpected type.
                             pub async fn {fn_name}(&self, organization_id: String, timestamp_ms: u128, params: immutable_activity::{activity_intent}) -> Result<ActivityResult<immutable_activity::{activity_result}>, TurnkeyClientError> {{
                                 {pinned_request_struct}
                                 let request = {request_type} {{
@@ -325,6 +345,10 @@ fn main() {
                             /// {summary}
                             ///
                             /// {description}
+                            ///
+                            /// # Errors
+                            ///
+                            /// Propagates errors from [`Self::process_request`].
                             pub async fn {fn_name}(&self, request: coordinator::{req_type}) -> Result<coordinator::{response_type}, TurnkeyClientError> {{
                                 self.process_request(&request, "{route}".to_string()).await
                             }}

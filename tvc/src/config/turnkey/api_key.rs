@@ -26,6 +26,9 @@ pub enum KeyCurve {
 
 impl StoredApiKey {
     /// Load API key from the path specified in org config
+    ///
+    /// # Errors
+    /// Returns an error if the key file exists but cannot be read or parsed.
     pub async fn load(org_config: &OrgConfig) -> Result<Option<Self>> {
         let path = &org_config.api_key_path;
         debug!(api_key_path = %path.display(), "loading stored API key");
@@ -52,6 +55,10 @@ impl StoredApiKey {
     }
 
     /// Save API key to the path specified in org config
+    ///
+    /// # Errors
+    /// Returns an error if the parent directory cannot be created or the key cannot be serialized
+    /// or written.
     pub async fn save(&self, org_config: &OrgConfig) -> Result<()> {
         let path = &org_config.api_key_path;
         debug!(api_key_path = %path.display(), curve = ?self.curve, "saving stored API key");

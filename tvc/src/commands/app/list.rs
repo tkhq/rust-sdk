@@ -26,6 +26,9 @@ pub struct Args {
 }
 
 /// Run the app list command.
+///
+/// # Errors
+/// Returns an error if authentication or fetching the app list fails.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let auth = crate::client::build_client(&config).await?;

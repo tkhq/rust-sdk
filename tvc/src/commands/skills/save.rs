@@ -103,6 +103,10 @@ pub struct Args {
 }
 
 /// Run the skills save command.
+///
+/// # Errors
+/// Returns an error if the global destination cannot be resolved, files conflict without `--force`,
+/// or the skill files cannot be read or installed.
 #[instrument(skip_all)]
 pub fn run(args: Args) -> Result<Outcome> {
     let dest = match (args.dir, args.global) {

@@ -79,17 +79,26 @@ pub struct LocalPair {
 
 impl LocalPair {
     /// Create a local signer from a file containing a 32 byte, hex encoded seed.
+    ///
+    /// # Errors
+    /// Returns an error if the file cannot be read, the seed is invalid, or key derivation fails.
     pub async fn from_master_seed(path: &Path) -> anyhow::Result<Self> {
         let hex_seed = read_file_to_string(path).await?;
         Self::from_hex_seed(&hex_seed)
     }
 
     /// Create a local signer from a hex-encoded 32 byte seed string.
+    ///
+    /// # Errors
+    /// Returns an error if the seed is invalid or key derivation fails.
     pub fn from_hex_seed(hex_seed: &str) -> anyhow::Result<Self> {
         Self::from_seed(&hex_seed.parse()?)
     }
 
     /// Create a local signer from a parsed master seed.
+    ///
+    /// # Errors
+    /// Returns an error if the signing key cannot be derived from the seed.
     pub fn from_seed(seed: &HexSeed) -> anyhow::Result<Self> {
         let pair = P256Pair::from_master_seed(&seed.0)
             .map_err(|_| anyhow!("could not create key from seed"))?;

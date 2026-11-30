@@ -23,6 +23,10 @@ pub struct Args {
 }
 
 /// Run the deploy delete command.
+///
+/// # Errors
+/// Returns an error if authentication or deployment deletion fails, or if the clock is before the
+/// Unix epoch.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     let auth = build_client(&config).await?;

@@ -48,6 +48,10 @@ pub struct Args {
 }
 
 /// Run the deploy init command.
+///
+/// # Errors
+/// Returns an error if the source deployment cannot be loaded or converted, interactive input
+/// fails, the destination already exists, or the configuration cannot be serialized or written.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: turnkey::Config) -> Result<Outcome> {
     if args.interactive {

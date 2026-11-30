@@ -54,6 +54,10 @@ pub struct StampHeader {
 /// Generic stamper that operates over raw bytes and returns an HTTP header.
 pub trait Stamp {
     /// Sign the supplied request body and return the HTTP header that authenticates it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the implementation cannot produce a stamp.
     fn stamp(&self, body: &[u8]) -> Result<StampHeader, StamperError>;
 }
 
@@ -91,6 +95,11 @@ impl TurnkeyP256ApiKey {
     /// Creates a new API key from private key bytes.
     /// Optionally takes in public key bytes to check against, after derivation.
     /// If the derived public key doesn't match the passed in value, `PublicKeyMismatch` is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an invalid private scalar or public key encoding,
+    /// or if the supplied public key does not match the private key.
     pub fn from_bytes<B: AsRef<[u8]>>(
         private_key_bytes: B,
         public_key_bytes: Option<B>,
@@ -117,6 +126,11 @@ impl TurnkeyP256ApiKey {
     /// Load an API key from hex-encoded strings
     /// Optionally takes in public a public key to check against, after derivation.
     /// If the derived public key doesn't match the passed in value, `PublicKeyMismatch` is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid hex and propagates key errors from
+    /// [`Self::from_bytes`].
     pub fn from_strings<S: AsRef<str>>(
         private_key: S,
         public_key: Option<S>,
@@ -138,6 +152,11 @@ impl TurnkeyP256ApiKey {
 
     /// Helper to create an API from pre-existing files. This is useful if you used
     /// the Turnkey CLI (<https://github.com/tkhq/tkcli>) to generate keys.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either key file cannot be read as text. Propagates
+    /// key errors from [`Self::from_strings`].
     pub fn from_files<P: AsRef<Path>, Q: AsRef<Path>>(
         private_key_path: P,
         public_key_path: Q,
@@ -229,6 +248,11 @@ impl TurnkeySecp256k1ApiKey {
     }
 
     /// Creates a new API key from private key bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an invalid private scalar or public key encoding,
+    /// or if the supplied public key does not match the private key.
     pub fn from_bytes<B: AsRef<[u8]>>(
         private_key_bytes: B,
         public_key_bytes: Option<B>,
@@ -263,6 +287,11 @@ impl TurnkeySecp256k1ApiKey {
     }
 
     /// Load an API key from hex-encoded strings (with optional public key check).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid hex and propagates key errors from
+    /// [`Self::from_bytes`].
     pub fn from_strings<S: AsRef<str>>(
         private_key: S,
         public_key: Option<S>,

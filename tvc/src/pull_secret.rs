@@ -51,6 +51,10 @@ pub struct PullSecretMeta {
 }
 
 /// Encrypt the pivot container pull secret with the appropriate public key for the environment.
+///
+/// # Errors
+/// Returns an error if the expiry is in the past, the API URL has no supported encryption key, or
+/// serialization or encryption fails.
 pub fn encrypt_pivot_pull_secret(
     pull_secret: &RawValue,
     api_base_url: &str,

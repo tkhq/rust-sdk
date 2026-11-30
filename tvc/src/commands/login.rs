@@ -93,6 +93,9 @@ struct LoginPlan {
     yubikey_serial: Option<YubiKeySerial>,
 }
 
+/// # Errors
+/// Returns an error if login inputs cannot be resolved, the operator setup fails, or the profile
+/// cannot be saved.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     debug!(
@@ -119,6 +122,10 @@ pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome
 /// # Panics
 ///
 /// Panics if the profile disappears from the in-memory configuration after selection.
+///
+/// # Errors
+/// Returns an error if required input is missing, profile selection or confirmation fails, or
+/// terminal output, saving the updated configuration, or deleting its key files fails.
 pub async fn run_delete(ctx: &mut StdCtx, args: DeleteArgs, mut config: Config) -> Result<Outcome> {
     let is_non_interactive = ctx.is_non_interactive();
     debug!(

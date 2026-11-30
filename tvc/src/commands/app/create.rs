@@ -60,6 +60,9 @@ struct Overrides {
     region: Option<Region>,
 }
 
+/// # Errors
+/// Returns an error if input resolution, app creation, terminal output, or saving the local
+/// configuration fails. The app can already exist if saving fails.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: turnkey::Config) -> Result<Outcome> {
     let app_config = if ctx.is_non_interactive() {

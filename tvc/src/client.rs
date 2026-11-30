@@ -44,6 +44,10 @@ pub struct AuthenticatedClient {
 ///
 /// If only some of the three required env vars are set, errors with the list of
 /// missing names — no merged resolve between env and disk vars.
+///
+/// # Errors
+/// Returns an error if credentials are incomplete, cannot be loaded, or cannot be used to build the
+/// client.
 #[instrument(skip_all)]
 pub async fn build_client(config: &Config) -> Result<AuthenticatedClient> {
     debug!("building authenticated Turnkey client");
@@ -60,6 +64,8 @@ pub async fn build_client(config: &Config) -> Result<AuthenticatedClient> {
     build_authed_client(&org_id, &api_base_url, &api_key_public, &api_key_private)
 }
 
+/// # Errors
+/// Returns an error if the request fails or the response omits the app.
 #[instrument(skip_all)]
 pub async fn fetch_tvc_app(auth: &AuthenticatedClient, app_id: &str) -> Result<TvcApp> {
     let response = auth
@@ -81,6 +87,9 @@ pub async fn fetch_tvc_app(auth: &AuthenticatedClient, app_id: &str) -> Result<T
 /// A 404 becomes a [`NotFoundInOrganization`] naming that organization: the
 /// usual cause is credentials scoped to a different organization than the one
 /// owning the deployment, and the bare status would not say so.
+///
+/// # Errors
+/// Returns an error if the request fails or the response omits the deployment.
 #[instrument(skip_all)]
 pub async fn fetch_tvc_deployment(
     auth: &AuthenticatedClient,

@@ -154,6 +154,10 @@ impl DeployConfig {
     /// Non-placeholder fields are preserved unchanged so partial edits work.
     ///
     /// `saved_app_id` is offered as the default for the App ID prompt when set.
+    ///
+    /// # Errors
+    /// Returns an error if prompting fails, a required value is blank, or the pull-secret
+    /// instructions cannot be written.
     pub fn fill_interactively<W: Write, W2: Write>(
         &mut self,
         ctx: &mut Ctx<W, W2>,
@@ -227,6 +231,9 @@ impl DeployConfig {
         self.pivot_container_encrypted_pull_secret.as_deref() == Some(PULL_SECRET_PLACEHOLDER)
     }
 
+    /// # Errors
+    /// Returns the collected validation errors for placeholders, an invalid app ID, or an
+    /// unsupported instance size.
     pub fn validate(&self) -> Result<(), DeployConfigValidationErrors> {
         let mut errors = Vec::new();
         if self.app_id.starts_with("<FILL_IN") {

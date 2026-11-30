@@ -83,6 +83,9 @@ impl<W: Write, W2: Write> Shell<W, W2> {
     /// carries its own `reason` discriminator in its serialized form —
     /// `Outcome` via its serde tag, everything else as a field or
     /// struct-level tag.
+    ///
+    /// # Errors
+    /// Returns an error if JSON serialization or writing the message fails.
     pub fn emit<M: Serialize + Display>(&mut self, message: &M) -> Result<()> {
         match self.message_format {
             MessageFormat::Human => {
@@ -121,6 +124,8 @@ impl<W: Write, W2: Write> Shell<W, W2> {
 pub struct Human<'a, W: Write, W2: Write>(&'a mut Shell<W, W2>);
 
 impl<W: Write, W2: Write> Human<'_, W, W2> {
+    /// # Errors
+    /// Returns an error if writing to standard output fails.
     pub fn line(&mut self, message: impl Display) -> Result<()> {
         if matches!(self.0.message_format, MessageFormat::Human) {
             writeln!(self.0.stdout, "{}", TerminalText(message))?;
@@ -128,6 +133,8 @@ impl<W: Write, W2: Write> Human<'_, W, W2> {
         Ok(())
     }
 
+    /// # Errors
+    /// Returns an error if writing to standard output fails.
     pub fn blank_line(&mut self) -> Result<()> {
         if matches!(self.0.message_format, MessageFormat::Human) {
             writeln!(self.0.stdout)?;
@@ -135,6 +142,8 @@ impl<W: Write, W2: Write> Human<'_, W, W2> {
         Ok(())
     }
 
+    /// # Errors
+    /// Returns an error if writing to standard error fails.
     pub fn status(&mut self, label: &str, message: impl Display) -> Result<()> {
         if matches!(self.0.message_format, MessageFormat::Human) {
             let style = self.0.style(AnsiColor::Green);
@@ -145,6 +154,8 @@ impl<W: Write, W2: Write> Human<'_, W, W2> {
         Ok(())
     }
 
+    /// # Errors
+    /// Returns an error if writing to standard error fails.
     pub fn warn(&mut self, message: impl Display) -> Result<()> {
         if matches!(self.0.message_format, MessageFormat::Human) {
             let style = self.0.style(AnsiColor::Yellow);
@@ -154,6 +165,8 @@ impl<W: Write, W2: Write> Human<'_, W, W2> {
         Ok(())
     }
 
+    /// # Errors
+    /// Returns an error if writing to standard error fails.
     pub fn err_line(&mut self, message: impl Display) -> Result<()> {
         if matches!(self.0.message_format, MessageFormat::Human) {
             writeln!(self.0.stderr, "{}", TerminalText(message))?;
@@ -161,6 +174,8 @@ impl<W: Write, W2: Write> Human<'_, W, W2> {
         Ok(())
     }
 
+    /// # Errors
+    /// Returns an error if writing the error or its hint to standard error fails.
     pub fn error(&mut self, error: &anyhow::Error) -> Result<()> {
         if matches!(self.0.message_format, MessageFormat::Human) {
             let style = self.0.style(AnsiColor::Red);
@@ -192,6 +207,8 @@ impl<W: Write, W2: Write> Human<'_, W, W2> {
         Ok(())
     }
 
+    /// # Errors
+    /// Returns an error if writing to or flushing standard output fails.
     pub fn print(&mut self, message: impl Display) -> Result<()> {
         if matches!(self.0.message_format, MessageFormat::Human) {
             write!(self.0.stdout, "{}", TerminalText(message))?;
