@@ -230,10 +230,7 @@ impl Commands {
         let path = PathBuf::from(home).join(CONFIG_DIR).join(CONFIG_FILE);
         debug!(config_path = %path.display(), "loading tvc config");
 
-        let config = if !path.exists() {
-            debug!(config_path = %path.display(), "tvc config not found; using defaults");
-            Config::default()
-        } else {
+        let config = if path.exists() {
             let content = tokio::fs::read_to_string(&path)
                 .await
                 .with_context(|| format!("failed to read config file: {}", path.display()))?;
@@ -249,6 +246,9 @@ impl Commands {
             );
 
             config
+        } else {
+            debug!(config_path = %path.display(), "tvc config not found; using defaults");
+            Config::default()
         };
 
         match command {
