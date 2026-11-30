@@ -128,9 +128,9 @@ pub fn parse_and_verify_der_attestation(
     syntactic_validation::pcrs(&attestation_doc.pcrs)?;
     syntactic_validation::cabundle(&attestation_doc.cabundle)?;
     syntactic_validation::timestamp(attestation_doc.timestamp)?;
-    syntactic_validation::public_key(&attestation_doc.public_key)?;
-    syntactic_validation::user_data(&attestation_doc.user_data)?;
-    syntactic_validation::nonce(&attestation_doc.nonce)?;
+    syntactic_validation::public_key(attestation_doc.public_key.as_ref())?;
+    syntactic_validation::user_data(attestation_doc.user_data.as_ref())?;
+    syntactic_validation::nonce(attestation_doc.nonce.as_ref())?;
 
     verify_certificate_chain(
         &attestation_doc.cabundle,

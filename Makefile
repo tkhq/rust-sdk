@@ -48,6 +48,7 @@ CLIPPY_FLAGS += -D clippy::map_unwrap_or
 CLIPPY_FLAGS += -D clippy::similar_names
 CLIPPY_FLAGS += -D clippy::format_collect
 CLIPPY_FLAGS += -D clippy::implicit_clone
+CLIPPY_FLAGS += -D clippy::ref_option
 
 .PHONY: lint
 lint:
