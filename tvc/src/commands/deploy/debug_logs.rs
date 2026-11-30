@@ -215,7 +215,7 @@ async fn query_debug_logs(
 
     shell_eprintln!(ctx, "Connected; polling for debug logs...")?;
 
-    let poll_interval = Duration::from_secs(poll_request.poll_interval_seconds as u64);
+    let poll_interval = Duration::from_secs(poll_request.poll_interval_seconds.cast_unsigned());
     loop {
         tokio::time::sleep(poll_interval).await;
         let response = fetch_debug_logs(client, poll_request.clone()).await?;
