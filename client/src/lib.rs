@@ -220,24 +220,28 @@ impl<S: Stamp> TurnkeyClientBuilder<S> {
     }
 
     /// Sets the API key for the Turnkey client.
+    #[must_use]
     pub fn api_key(mut self, api_key: S) -> Self {
         self.api_key = Some(api_key);
         self
     }
 
     /// Sets the base URL for the Turnkey client. Default: `https://api.turnkey.com`
+    #[must_use]
     pub fn base_url(mut self, base_url: impl Into<String>) -> Self {
         self.base_url = Some(base_url.into());
         self
     }
 
     /// Sets the retry configuration for the Turnkey client
+    #[must_use]
     pub fn retry_config(mut self, retry_config: RetryConfig) -> Self {
         self.retry_config = Some(retry_config);
         self
     }
 
     /// Sets the connect timeout for the underlying `reqwest` client
+    #[must_use]
     pub fn connect_timeout(mut self, timeout: Duration) -> Self {
         self.reqwest_builder = self.reqwest_builder.connect_timeout(timeout);
         self
@@ -245,6 +249,7 @@ impl<S: Stamp> TurnkeyClientBuilder<S> {
 
     /// Sets the HTTP timeout for the underlying `reqwest` client
     /// Default: 20 seconds
+    #[must_use]
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = Some(timeout);
         self.reqwest_builder = self.reqwest_builder.timeout(timeout);
@@ -252,6 +257,7 @@ impl<S: Stamp> TurnkeyClientBuilder<S> {
     }
 
     /// Provide your own `reqwest::ClientBuilder` (useful for power users who need to configure reqwest in specific ways)
+    #[must_use]
     pub fn with_reqwest_builder(
         mut self,
         f: impl FnOnce(reqwest::ClientBuilder) -> reqwest::ClientBuilder,
@@ -377,6 +383,7 @@ impl<S: Stamp> TurnkeyClient<S> {
     ///     .build()?
     ///     .with_app_proofs();
     /// ```
+    #[must_use]
     pub fn with_app_proofs(mut self) -> Self {
         self.generate_app_proofs = Some(true);
         self
