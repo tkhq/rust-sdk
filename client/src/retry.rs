@@ -99,7 +99,7 @@ mod test {
     fn test_default_retry() {
         let config = RetryConfig::default();
         assert_eq!(config.compute_delay(1), Duration::from_millis(500));
-        assert_eq!(config.compute_delay(2), Duration::from_millis(1000));
+        assert_eq!(config.compute_delay(2), Duration::from_secs(1));
         assert_eq!(config.compute_delay(3), Duration::from_secs(2));
         assert_eq!(config.compute_delay(4), Duration::from_secs(4));
         assert_eq!(config.compute_delay(5), Duration::from_secs(5));
@@ -116,7 +116,7 @@ mod test {
 
         // Same as default config, except we allow more retries to see "max_delay" kick in.
         assert_eq!(config.compute_delay(1), Duration::from_millis(500));
-        assert_eq!(config.compute_delay(2), Duration::from_millis(1000));
+        assert_eq!(config.compute_delay(2), Duration::from_secs(1));
         assert_eq!(config.compute_delay(3), Duration::from_secs(2));
         assert_eq!(config.compute_delay(4), Duration::from_secs(4));
         assert_eq!(config.compute_delay(5), Duration::from_secs(8));
