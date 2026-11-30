@@ -1700,28 +1700,28 @@ mod tests {
         assert_wire_stamp_matches_digest_vector("captured-2");
     }
 
-    fn stamp_header(value: Value) -> StampHeader {
+    fn stamp_header(value: &Value) -> StampHeader {
         StampHeader {
             name: "x-sTaMp".into(),
-            value: BASE64_URL_SAFE_NO_PAD.encode(serde_json::to_vec(&value).unwrap()),
+            value: BASE64_URL_SAFE_NO_PAD.encode(serde_json::to_vec(value).unwrap()),
         }
     }
 
     #[test]
     fn fingerprint_rejects_empty_stamp_json() {
-        let stamp = stamp_header(json!({}));
+        let stamp = stamp_header(&json!({}));
         assert!(RequestFingerprint::from_stamp(&stamp, "").is_err());
     }
 
     #[test]
     fn fingerprint_rejects_unsupported_stamp_scheme() {
-        let stamp = stamp_header(json!({"scheme":"OTHER","publicKey":"00","signature":"00"}));
+        let stamp = stamp_header(&json!({"scheme":"OTHER","publicKey":"00","signature":"00"}));
         assert!(RequestFingerprint::from_stamp(&stamp, "").is_err());
     }
 
     #[test]
     fn fingerprint_rejects_null_stamp_scheme() {
-        let stamp = stamp_header(json!({"scheme":null,"publicKey":"00","signature":"00"}));
+        let stamp = stamp_header(&json!({"scheme":null,"publicKey":"00","signature":"00"}));
         assert!(RequestFingerprint::from_stamp(&stamp, "").is_err());
     }
 

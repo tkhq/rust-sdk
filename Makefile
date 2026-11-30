@@ -58,6 +58,7 @@ CLIPPY_FLAGS += -D clippy::duration_suboptimal_units
 CLIPPY_FLAGS += -D clippy::unnecessary_trailing_comma
 CLIPPY_FLAGS += -D clippy::manual_assert
 CLIPPY_FLAGS += -D clippy::assigning_clones
+CLIPPY_FLAGS += -D clippy::needless_pass_by_value
 
 .PHONY: lint
 lint:

@@ -421,12 +421,12 @@ pub(crate) mod tests {
         run(&k, &header(&k), c, NOW)
     }
 
-    fn claim_error(c: Value) -> AuthError {
-        verify_claims(&c).unwrap_err()
+    fn claim_error(c: &Value) -> AuthError {
+        verify_claims(c).unwrap_err()
     }
 
-    fn is_bad_claim(c: Value) -> bool {
-        matches!(verify_claims(&c), Err(AuthError::BadClaim(_)))
+    fn is_bad_claim(c: &Value) -> bool {
+        matches!(verify_claims(c), Err(AuthError::BadClaim(_)))
     }
 
     fn bind(c: &Claims, h: &HeaderMap, body: &[u8]) -> Result<(), AuthError> {
@@ -678,20 +678,20 @@ pub(crate) mod tests {
     #[test]
     fn audience_must_be_the_configured_string_exactly() {
         assert_eq!(
-            claim_error(with(claims(), "aud", json!("https://other.example"))),
+            claim_error(&with(claims(), "aud", json!("https://other.example"))),
             AuthError::WrongAudience
         );
         assert_eq!(
-            claim_error(with(claims(), "aud", json!("https://app.example/"))),
+            claim_error(&with(claims(), "aud", json!("https://app.example/"))),
             AuthError::WrongAudience
         );
-        assert!(is_bad_claim(with(claims(), "aud", json!([AUD]))));
+        assert!(is_bad_claim(&with(claims(), "aud", json!([AUD]))));
     }
 
     #[test]
     fn iss_must_be_the_configured_top_level_organization() {
         assert_eq!(
-            claim_error(with(
+            claim_error(&with(
                 claims(),
                 "iss",
                 json!("https://id.turnkey.com/t/9a1e4d7c-2b58-4f03-8c6a-1d7e5b3f0a92")
@@ -707,7 +707,7 @@ pub(crate) mod tests {
             json!("https://id.turnkey.com/t/4f0a3a8e-9d2b-4c61-8f57-2b1c6d0e7a11/"),
             json!([ISS]),
         ] {
-            assert!(is_bad_claim(with(claims(), "iss", bad.clone())), "{bad}");
+            assert!(is_bad_claim(&with(claims(), "iss", bad.clone())), "{bad}");
         }
         assert!(
             verify_claims(&with(
@@ -747,7 +747,7 @@ pub(crate) mod tests {
             ("sub", ""),
         ] {
             assert!(
-                is_bad_claim(with(claims(), claim, json!(bad))),
+                is_bad_claim(&with(claims(), claim, json!(bad))),
                 "{claim}={bad}"
             );
         }
@@ -811,25 +811,25 @@ pub(crate) mod tests {
 
     #[test]
     fn claim_schema_is_closed() {
-        assert!(is_bad_claim(with(claims(), "extra", json!(1))));
+        assert!(is_bad_claim(&with(claims(), "extra", json!(1))));
         assert!(
-            is_bad_claim(with(claims(), "jti", json!("jti_1"))),
+            is_bad_claim(&with(claims(), "jti", json!("jti_1"))),
             "no jti"
         );
-        assert!(is_bad_claim(with(claims(), "tk_activity", json!("a"))));
-        assert!(is_bad_claim(with(claims(), "tk_body_sha256", json!("x"))));
-        assert!(is_bad_claim(with(claims(), "tk_body_digest", Value::Null)));
-        assert!(is_bad_claim(with(claims(), "org", Value::Null)));
-        assert!(is_bad_claim(with(
+        assert!(is_bad_claim(&with(claims(), "tk_activity", json!("a"))));
+        assert!(is_bad_claim(&with(claims(), "tk_body_sha256", json!("x"))));
+        assert!(is_bad_claim(&with(claims(), "tk_body_digest", Value::Null)));
+        assert!(is_bad_claim(&with(claims(), "org", Value::Null)));
+        assert!(is_bad_claim(&with(
             claims(),
             "tk_parent_organization",
             json!("urn:turnkey:org:4f0a3a8e-9d2b-4c61-8f57-2b1c6d0e7a11")
         )));
         for claim in ["aud", "iss", "org", "sub", "iat", "exp", "tk_request"] {
-            assert!(is_bad_claim(without(claims(), claim)), "missing {claim}");
+            assert!(is_bad_claim(&without(claims(), claim)), "missing {claim}");
         }
         assert!(
-            is_bad_claim(with(
+            is_bad_claim(&with(
                 claims(),
                 "tk_request",
                 json!(["POST", PATH, QUERY, []])
@@ -840,10 +840,10 @@ pub(crate) mod tests {
             .iter()
             .map(|k| claims()[k].clone())
             .collect();
-        assert!(is_bad_claim(json!(positional)), "positional claim set");
-        assert!(is_bad_claim(with_request("nonce", json!("n1"))));
-        assert!(is_bad_claim(without_request("query")));
-        assert!(is_bad_claim(with_request(
+        assert!(is_bad_claim(&json!(positional)), "positional claim set");
+        assert!(is_bad_claim(&with_request("nonce", json!("n1"))));
+        assert!(is_bad_claim(&without_request("query")));
+        assert!(is_bad_claim(&with_request(
             "query",
             json!(format!("a={}", "x".repeat(jwt::MAX_QUERY_BYTES - 1)))
         )));
@@ -855,7 +855,7 @@ pub(crate) mod tests {
             .is_ok(),
             "a query of exactly MAX_QUERY_BYTES is accepted"
         );
-        assert!(is_bad_claim(with_request(
+        assert!(is_bad_claim(&with_request(
             "path",
             json!(format!("/{}", "x".repeat(jwt::MAX_PATH_BYTES)))
         )));
@@ -869,14 +869,14 @@ pub(crate) mod tests {
         );
         for m in ["post", "", "GET POST", "G\u{e9}T"] {
             assert!(
-                is_bad_claim(with_request("method", json!(m))),
+                is_bad_claim(&with_request("method", json!(m))),
                 "method {m:?}"
             );
         }
         let mut c = no_bound_headers_claims();
         c["tk_request"]["method"] = json!("M-SEARCH");
         assert!(verify_claims(&c).is_ok(), "any uppercase token method");
-        assert!(is_bad_claim(with(
+        assert!(is_bad_claim(&with(
             claims(),
             "tk_header_digest",
             json!([null, rfc9530::sha256_digest(b"")])
@@ -899,20 +899,20 @@ pub(crate) mod tests {
         ] {
             let n = names.as_array().unwrap().len();
             assert_eq!(
-                claim_error(with_raw_headers(names.clone(), json!(vec![d.clone(); n]))),
+                claim_error(&with_raw_headers(names.clone(), json!(vec![d.clone(); n]))),
                 AuthError::BadClaim("tk_request.headers"),
                 "{names}"
             );
         }
         for names in [json!([1]), json!("accept")] {
             assert!(
-                is_bad_claim(with_raw_headers(names.clone(), json!([d.clone()]))),
+                is_bad_claim(&with_raw_headers(names.clone(), json!([d.clone()]))),
                 "{names}"
             );
         }
         let too_many = headers::MAX_HEADER_NAMES + 1;
         let many: Vec<String> = (0..too_many).map(|i| format!("x-{i:02}")).collect();
-        assert!(is_bad_claim(with_raw_headers(
+        assert!(is_bad_claim(&with_raw_headers(
             json!(many),
             json!(vec![d.clone(); too_many])
         )));
@@ -944,7 +944,7 @@ pub(crate) mod tests {
                 without(with_request("headers", json!([])), "tk_header_digest"),
             ),
         ] {
-            assert_eq!(claim_error(c), mismatch, "{label}");
+            assert_eq!(claim_error(&c), mismatch, "{label}");
         }
     }
 
@@ -978,13 +978,13 @@ pub(crate) mod tests {
             let value = case["value"].clone();
             let ok = case["ok"].as_bool().unwrap();
             assert_eq!(
-                is_bad_claim(with(claims(), "tk_body_digest", value.clone())),
+                is_bad_claim(&with(claims(), "tk_body_digest", value.clone())),
                 !ok,
                 "body {value}"
             );
             let mut c = claims();
             c["tk_header_digest"][1] = value.clone();
-            assert_eq!(is_bad_claim(c), !ok, "header {value}");
+            assert_eq!(is_bad_claim(&c), !ok, "header {value}");
         }
     }
 

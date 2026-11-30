@@ -339,7 +339,7 @@ impl<S: Stamp> TvcProvenance<S> {
                 let mut evidence = BootObservation::default();
                 let verified = self.endorsement.authenticate_boot(
                     parsed.ephemeral_key(),
-                    raw,
+                    &raw,
                     &mut entry.checks,
                     &mut evidence,
                 );
@@ -609,7 +609,7 @@ mod fixture {
 
     pub(super) fn with_test_roots(
         quorum_key: QuorumPublicKey,
-        attestation_root: Certificate,
+        attestation_root: &Certificate,
     ) -> SelectedEndorsement {
         SelectedEndorsement {
             quorum_key,
@@ -637,7 +637,7 @@ mod fixture {
     pub(super) fn signer() -> SelectedEndorsement {
         with_test_roots(
             QuorumPublicKey::from_bytes(quorum_key()).unwrap(),
-            Certificate::from_der(ROOT).unwrap(),
+            &Certificate::from_der(ROOT).unwrap(),
         )
     }
 
@@ -659,7 +659,7 @@ mod fixture {
         let verified_boot = signer()
             .authenticate_boot(
                 parsed.ephemeral_key(),
-                boot(),
+                &boot(),
                 &mut CheckTrace::default(),
                 &mut BootObservation::default(),
             )
@@ -882,10 +882,10 @@ mod tests {
             endorsement: fixture::signer(),
         }
     }
-    fn operator_payload(role: usize, digests: Vec<String>) -> Value {
+    fn operator_payload(role: usize, digests: &[String]) -> Value {
         json!({"type":"APP_PROOF_TYPE_ADDRESS_DERIVATION", "timestampMs":"1793845997611", "requestContext":{"version":1,"verifiedSignatureDigests":digests}, "addressDerivationProof":{"organizationId":ORGANIZATION_ID,"walletId":"wallet-1","derivationPath":format!("m/0/{role}"),"address":point(role as u8 + 1)}})
     }
-    fn quorum_payload(digests: Vec<String>) -> Value {
+    fn quorum_payload(digests: &[String]) -> Value {
         json!({"type":"APP_PROOF_TYPE_TVC_QUORUM_KEY_CREATE", "timestampMs":"1793845997611", "requestContext":{"version":1,"verifiedSignatureDigests":digests}, "tvcQuorumKeyCreateProof":{"organizationId":ORGANIZATION_ID,"quorumKeyId":"11111111-1111-4111-8111-111111111111","quorumPublicKey":format!("{}{}",point(3),point(4)),"threshold":2,"operatorEncryptKeys":[point(1),point(2)]}})
     }
     fn digest(request: &Request) -> String {
@@ -976,7 +976,7 @@ mod tests {
     #[test]
     fn application_signature_covers_original_payload_and_both_ephemeral_keys() {
         let payload =
-            serde_json::to_string_pretty(&operator_payload(0, vec!["ab".repeat(32)])).unwrap();
+            serde_json::to_string_pretty(&operator_payload(0, &["ab".repeat(32)])).unwrap();
         let original = proof(payload.clone());
         let parsed = ParsedAppProof::try_from(original.clone()).unwrap();
         let verifier = verifier(capture_client("http://127.0.0.1:1".into()));
@@ -984,7 +984,7 @@ mod tests {
             .endorsement
             .authenticate_boot(
                 parsed.ephemeral_key(),
-                fixture::boot(),
+                &fixture::boot(),
                 &mut CheckTrace::default(),
                 &mut BootObservation::default(),
             )
@@ -1032,7 +1032,7 @@ mod tests {
 
     #[test]
     fn app_envelope_requires_two_canonical_ephemeral_keys() {
-        let valid = proof(operator_payload(0, vec!["ab".repeat(32)]).to_string());
+        let valid = proof(operator_payload(0, &["ab".repeat(32)]).to_string());
         let check =
             |proof| CheckTrace::default().record(ParsedAppProof::check_ephemeral_key(proof));
         assert_eq!(
@@ -1060,7 +1060,7 @@ mod tests {
 
     #[test]
     fn unsupported_request_context_version_has_a_specific_error() {
-        let mut payload = operator_payload(0, vec!["ab".repeat(32)]);
+        let mut payload = operator_payload(0, &["ab".repeat(32)]);
         payload["requestContext"]["version"] = json!(2);
 
         assert!(matches!(
@@ -1071,7 +1071,7 @@ mod tests {
 
     #[test]
     fn a_string_request_context_version_is_malformed() {
-        let mut payload = operator_payload(0, vec!["ab".repeat(32)]);
+        let mut payload = operator_payload(0, &["ab".repeat(32)]);
         payload["requestContext"]["version"] = json!("1");
 
         assert!(matches!(
@@ -1082,7 +1082,7 @@ mod tests {
 
     #[test]
     fn strict_wire_mutation_matrix() {
-        let baseline = operator_payload(0, vec!["ab".repeat(32)]);
+        let baseline = operator_payload(0, &["ab".repeat(32)]);
         let mut cases = Vec::new();
         for field in [
             "type",
@@ -1209,7 +1209,7 @@ mod tests {
         ] {
             assert!(claims::composite(&invalid).is_err());
         }
-        let mut largest = quorum_payload(vec!["ab".repeat(32); 1024]);
+        let mut largest = quorum_payload(&vec!["ab".repeat(32); 1024]);
         let recipients: Vec<String> = (1u32..=255)
             .map(|i| {
                 let mut scalar = [0; 32];
@@ -1270,7 +1270,7 @@ mod tests {
                 };
                 (
                     "ACTIVITY_TYPE_CREATE_TVC_QUORUM_KEY",
-                    vec![proof(quorum_payload(vec![sent]).to_string())],
+                    vec![proof(quorum_payload(&[sent]).to_string())],
                     json!({"createTvcQuorumKeyResult": {
                         "quorumKeyId": "11111111-1111-4111-8111-111111111111",
                         "quorumPublicKey": public_key,
@@ -1289,7 +1289,7 @@ mod tests {
                             Mode::EarlierClaim => vec![first_digest.clone()],
                             _ => vec![sent.clone()],
                         };
-                        proof(operator_payload(role, digests).to_string())
+                        proof(operator_payload(role, &digests).to_string())
                     })
                     .collect();
                 let encrypt_key = if matches!(self.mode, Mode::SubstituteKey) {
@@ -1959,7 +1959,7 @@ mod tests {
     }
     #[test]
     fn strict_quorum_required_fields_numeric_forms_aliases_and_duplicates() {
-        let baseline = quorum_payload(vec!["ab".repeat(32)]);
+        let baseline = quorum_payload(&["ab".repeat(32)]);
         let mut cases = Vec::new();
         for field in [
             "organizationId",
@@ -1999,7 +1999,7 @@ mod tests {
         cases.push(value);
         let mut value = baseline.clone();
         value["addressDerivationProof"] =
-            operator_payload(0, vec!["ab".repeat(32)])["addressDerivationProof"].clone();
+            operator_payload(0, &["ab".repeat(32)])["addressDerivationProof"].clone();
         cases.push(value);
         let mut value = baseline.clone();
         value["tvcQuorumKeyCreateProof"]["quorumKeyId"] = json!("");
@@ -2030,7 +2030,7 @@ mod tests {
             serde_json::from_str(include_str!("../tests/fixtures/boot_endorsement_v1.json"))
                 .unwrap();
         let q = claims::composite(v["quorumPublicKeyHex"].as_str().unwrap()).unwrap();
-        let verifier = fixture::with_test_roots(q, Certificate::from_der(fixture::ROOT).unwrap());
+        let verifier = fixture::with_test_roots(q, &Certificate::from_der(fixture::ROOT).unwrap());
         let document = hex::decode(v["documentHex"].as_str().unwrap()).unwrap();
         assert_eq!(hex::encode(endorsement::ENDORSEMENT_PREFIX), v["prefixHex"]);
         let mut message = endorsement::ENDORSEMENT_PREFIX.to_vec();
@@ -2057,7 +2057,7 @@ mod tests {
 
     #[tokio::test]
     async fn boot_lookup_checks_the_requested_key_and_requires_evidence() {
-        let proof = proof(operator_payload(0, vec!["ab".repeat(32)]).to_string());
+        let proof = proof(operator_payload(0, &["ab".repeat(32)]).to_string());
         for (response, expected_status) in [
             (ResponseTemplate::new(200).set_body_json(json!({})), None),
             (
@@ -2410,7 +2410,7 @@ mod tests {
 
     #[tokio::test]
     async fn too_many_envelopes_stops_verification_before_any_are_visited() {
-        let valid = proof(operator_payload(0, vec!["ab".repeat(32)]).to_string());
+        let valid = proof(operator_payload(0, &["ab".repeat(32)]).to_string());
         let rejection = verifier(capture_client("http://127.0.0.1:1".into()))
             .claims_for_test(ORGANIZATION_ID, vec![valid; 65])
             .await
@@ -2445,8 +2445,8 @@ mod tests {
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"bootProof":second_boot})))
         .mount(&server)
         .await;
-        let first = proof(operator_payload(0, vec!["ab".repeat(32)]).to_string());
-        let mut second = proof(operator_payload(1, vec!["ab".repeat(32)]).to_string());
+        let first = proof(operator_payload(0, &["ab".repeat(32)]).to_string());
+        let mut second = proof(operator_payload(1, &["ab".repeat(32)]).to_string());
         second.public_key = second_key.clone();
         let signature: Signature = SigningKey::from_slice(&[13; 32])
             .unwrap()
@@ -2478,8 +2478,8 @@ mod tests {
         let server = boot_server().await;
         let verifier = verifier(capture_client(server.uri()));
         for invalid_signature in [false, true] {
-            let first = proof(operator_payload(0, vec!["ab".repeat(32)]).to_string());
-            let mut second = proof(operator_payload(1, vec!["ab".repeat(32)]).to_string());
+            let first = proof(operator_payload(0, &["ab".repeat(32)]).to_string());
+            let mut second = proof(operator_payload(1, &["ab".repeat(32)]).to_string());
             if invalid_signature {
                 second.signature = "00".repeat(64);
             }
@@ -2531,7 +2531,7 @@ mod tests {
                 .claims_for_test(
                     "different-org",
                     vec![proof(
-                        operator_payload(0, vec!["ab".repeat(32)]).to_string()
+                        operator_payload(0, &["ab".repeat(32)]).to_string()
                     )],
                 )
                 .await,
