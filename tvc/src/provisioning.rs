@@ -520,11 +520,10 @@ mod tests {
         bundle.ephemeral_public_key_hex =
             hex::encode(P256Pair::generate().unwrap().public_key().to_bytes());
 
-        let err = match bundle
+        let Err(err) = bundle
             .ephemeral_public_key_with_validation_time(false, Some(fixture.validation_time_secs))
-        {
-            Ok(_) => panic!("mismatched bundle key should be rejected"),
-            Err(err) => err,
+        else {
+            panic!("mismatched bundle key should be rejected")
         };
 
         assert!(
