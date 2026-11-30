@@ -39,6 +39,7 @@ CLIPPY_FLAGS += -D clippy::default_trait_access
 CLIPPY_FLAGS += -D clippy::explicit_iter_loop
 CLIPPY_FLAGS += -D clippy::redundant_closure_for_method_calls
 CLIPPY_FLAGS += -D clippy::needless_continue
+CLIPPY_FLAGS += -D clippy::items_after_statements
 CLIPPY_FLAGS += -D clippy::missing_panics_doc
 CLIPPY_FLAGS += -D clippy::missing_errors_doc
 CLIPPY_FLAGS += -D clippy::doc_markdown
