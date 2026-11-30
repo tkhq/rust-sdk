@@ -654,7 +654,7 @@ mod tests {
 
         let time = time_result.unwrap();
         let duration_since_epoch = time.duration_since(std::time::UNIX_EPOCH).unwrap();
-        assert_eq!(duration_since_epoch.as_millis(), 1758058763571);
+        assert_eq!(duration_since_epoch.as_millis(), 1_758_058_763_571);
     }
 
     #[test]
@@ -665,8 +665,8 @@ mod tests {
 
         let time = time_result.unwrap();
         let duration_since_epoch = time.duration_since(std::time::UNIX_EPOCH).unwrap();
-        assert_eq!(duration_since_epoch.as_secs(), 1758057949);
-        assert_eq!(duration_since_epoch.subsec_nanos(), 436158000);
+        assert_eq!(duration_since_epoch.as_secs(), 1_758_057_949);
+        assert_eq!(duration_since_epoch.subsec_nanos(), 436_158_000);
     }
 
     #[test]
