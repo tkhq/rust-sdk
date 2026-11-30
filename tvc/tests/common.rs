@@ -25,6 +25,10 @@ fn org_dir(home: &Path, alias: &str) -> PathBuf {
 /// Write a v1 `tvc.config.toml` under `home` with one profile per
 /// `(alias, org_id)` pair, using the default alias-keyed key-file layout and
 /// a dead-port API base URL.
+///
+/// # Panics
+///
+/// Panics if the fixture cannot be serialized or written.
 pub fn write_profiles_config(home: &Path, profiles: &[(&str, &str)], active_org: Option<&str>) {
     let turnkey_dir = home.join(".config/turnkey");
     fs::create_dir_all(&turnkey_dir).unwrap();
@@ -68,6 +72,10 @@ pub fn write_profiles_config(home: &Path, profiles: &[(&str, &str)], active_org:
 /// — the fixture for commands that need local key material a hosted-only org
 /// does not have. The record carries a real generated composite key split
 /// into its two points, the way `operator create` stores it.
+///
+/// # Panics
+///
+/// Panics if key generation, serialization, or writing the fixture fails.
 pub fn write_hosted_only_config(home: &Path, alias: &str, org_id: &str) {
     let turnkey_dir = home.join(".config/turnkey");
     fs::create_dir_all(&turnkey_dir).unwrap();
@@ -121,6 +129,10 @@ pub fn write_hosted_only_config(home: &Path, alias: &str, org_id: &str) {
 /// top-level registry entry caching a real generated composite key. Flows
 /// that read the cache need no device; device-touching flows fail at their
 /// first PC/SC step.
+///
+/// # Panics
+///
+/// Panics if generating the cached public key or writing the fixture fails.
 pub fn write_yubikey_only_config(home: &Path, alias: &str, org_id: &str) {
     let public_key = QosOperatorPublicKey::try_from(
         qos_p256::P256Pair::generate()
@@ -135,6 +147,10 @@ pub fn write_yubikey_only_config(home: &Path, alias: &str, org_id: &str) {
 }
 
 /// Write the single-YubiKey fixture with a caller-selected cached public key.
+///
+/// # Panics
+///
+/// Panics if the fixture cannot be assembled, serialized, or written.
 pub fn write_yubikey_only_config_with_public_key(
     home: &Path,
     alias: &str,
@@ -188,6 +204,10 @@ pub fn write_yubikey_only_config_with_public_key(
 /// organization per `(alias, org_id)` pair, every org referencing the SAME
 /// registered serial — the fixture for shared-registry-entry behavior. The
 /// first alias is active.
+///
+/// # Panics
+///
+/// Panics if key generation, fixture assembly, serialization, or writing fails.
 pub fn write_yubikey_shared_config(home: &Path, profiles: &[(&str, &str)]) {
     let turnkey_dir = home.join(".config/turnkey");
     fs::create_dir_all(&turnkey_dir).unwrap();
@@ -251,6 +271,10 @@ pub fn write_yubikey_shared_config(home: &Path, profiles: &[(&str, &str)]) {
 /// `StoredApiKey` (login loads it before its first network step) and a real
 /// generated operator key. Returns the operator public key so tests can
 /// assert on rendered output.
+///
+/// # Panics
+///
+/// Panics if generating, serializing, or writing the key files fails.
 pub fn write_profile_key_files(home: &Path, alias: &str) -> QosOperatorPublicKey {
     let dir = org_dir(home, alias);
     fs::create_dir_all(&dir).unwrap();

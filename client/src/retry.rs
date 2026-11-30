@@ -40,6 +40,11 @@ impl RetryConfig {
 
     /// Computes the delay to wait after N attempts have been made.
     /// `attempt_count` starts at 1 because it never makes sense to wait before the first try.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the attempt count is zero or exceeds `max_retries`, or if the computed delay
+    /// cannot be represented as a `Duration`.
     pub fn compute_delay(&self, attempt_count: usize) -> Duration {
         if attempt_count == 0 {
             panic!("attempt_count cannot be 0")

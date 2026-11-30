@@ -92,6 +92,10 @@ pub fn confirm_or_bail(message: &str, operation: &str) -> Result<()> {
 }
 
 /// Prompt for a selection from a list.
+///
+/// # Panics
+///
+/// Panics if the prompt returns an index outside the supplied options.
 pub fn select<T: Display>(message: &str, options: Vec<T>) -> Result<T> {
     let message = TerminalText(message).single_line();
     let labels = options
