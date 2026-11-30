@@ -316,29 +316,26 @@ impl<S: Stamp> TvcProvenance<S> {
                 .checks
                 .record(ParsedAppProof::check_ephemeral_key(proof))?;
             entry.ephemeral_key = Some(parsed.ephemeral_key().clone());
-            let boot = match boots
+            let boot = if let Some((boot, source)) = boots
                 .iter()
                 .find(|(boot, _)| boot.key() == parsed.ephemeral_key())
             {
-                Some((boot, source)) => {
-                    entry.boot = previous[*source].boot.clone();
-                    entry.boot_source_envelope = Some(*source);
-                    boot
-                }
-                None => {
-                    let lookup = self.lookup_boot_proof(organization, parsed.proof()).await;
-                    let raw = entry.checks.record(lookup)?;
-                    let mut evidence = BootObservation::default();
-                    let verified = self.endorsement.authenticate_boot(
-                        parsed.ephemeral_key(),
-                        raw,
-                        &mut entry.checks,
-                        &mut evidence,
-                    );
-                    entry.boot = Some(Arc::new(evidence));
-                    boots.push((verified?, index));
-                    &boots.last().expect("verified boot entry").0
-                }
+                entry.boot = previous[*source].boot.clone();
+                entry.boot_source_envelope = Some(*source);
+                boot
+            } else {
+                let lookup = self.lookup_boot_proof(organization, parsed.proof()).await;
+                let raw = entry.checks.record(lookup)?;
+                let mut evidence = BootObservation::default();
+                let verified = self.endorsement.authenticate_boot(
+                    parsed.ephemeral_key(),
+                    raw,
+                    &mut entry.checks,
+                    &mut evidence,
+                );
+                entry.boot = Some(Arc::new(evidence));
+                boots.push((verified?, index));
+                &boots.last().expect("verified boot entry").0
             };
             let authenticated = entry
                 .checks

@@ -49,15 +49,12 @@ pub async fn build_client(config: &Config) -> Result<AuthenticatedClient> {
     debug!("building authenticated Turnkey client");
 
     let (org_id, api_base_url, api_key_public, api_key_private) =
-        match load_credentials_from_env_vars()? {
-            Some(creds) => {
-                debug!(auth_source = "env", "using env auth credentials");
-                creds
-            }
-            None => {
-                debug!(auth_source = "config", "using local config credentials");
-                load_credentials_from_config(config).await?
-            }
+        if let Some(creds) = load_credentials_from_env_vars()? {
+            debug!(auth_source = "env", "using env auth credentials");
+            creds
+        } else {
+            debug!(auth_source = "config", "using local config credentials");
+            load_credentials_from_config(config).await?
         };
 
     build_authed_client(&org_id, &api_base_url, &api_key_public, &api_key_private)

@@ -299,35 +299,34 @@ pub async fn run_delete(ctx: &mut StdCtx, args: DeleteArgs, mut config: Config) 
 /// with a picker when no query is given; a query that matches nothing is handled
 /// by `find_org` returning `None`.
 fn resolve_profile_alias(config: &Config, org: Option<String>) -> Result<String> {
-    match org {
-        Some(query) => match find_org(config, &query) {
+    if let Some(query) = org {
+        match find_org(config, &query) {
             Some((alias, _)) => Ok(alias.clone()),
             None => bail!(
                 "Login profile '{query}' not found. \
-                 Run `tvc login` to see configured profiles."
+             Run `tvc login` to see configured profiles."
             ),
-        },
-        None => {
-            // Reached only in interactive mode; a non-interactive run without
-            // --org is rejected up front in `run_delete` before we get here.
-            if config.orgs.is_empty() {
-                bail!("No login profiles to delete.");
-            }
-            // Active profile first, then the rest in config order.
-            let (active, others): (Vec<_>, Vec<_>) = config
-                .orgs
-                .iter()
-                .map(|(alias, org)| ProfileChoice {
-                    alias: alias.as_str(),
-                    org_id: org.id.as_str(),
-                    is_active: config.active_org.as_deref() == Some(alias.as_str()),
-                })
-                .partition(|choice| choice.is_active);
-            let choices: Vec<_> = active.into_iter().chain(others).collect();
-            Ok(prompts::select("Select profile to delete", choices)?
-                .alias
-                .to_string())
         }
+    } else {
+        // Reached only in interactive mode; a non-interactive run without
+        // --org is rejected up front in `run_delete` before we get here.
+        if config.orgs.is_empty() {
+            bail!("No login profiles to delete.");
+        }
+        // Active profile first, then the rest in config order.
+        let (active, others): (Vec<_>, Vec<_>) = config
+            .orgs
+            .iter()
+            .map(|(alias, org)| ProfileChoice {
+                alias: alias.as_str(),
+                org_id: org.id.as_str(),
+                is_active: config.active_org.as_deref() == Some(alias.as_str()),
+            })
+            .partition(|choice| choice.is_active);
+        let choices: Vec<_> = active.into_iter().chain(others).collect();
+        Ok(prompts::select("Select profile to delete", choices)?
+            .alias
+            .to_string())
     }
 }
 
@@ -686,26 +685,23 @@ fn prompt_for_new_org_inputs(
         )? {
             OperatorKeyChoice::Local => NewOrgOperatorPlan::Local,
             OperatorKeyChoice::Yubikey => {
-                let serial = match serial {
-                    Some(serial) => {
-                        ensure!(
-                            config.yubikeys.contains(serial),
-                            "YubiKey {serial} is not in the device registry; install its \
-                             certificates and run `tvc keys refresh-yubikey --serial {serial}` \
-                             first"
-                        );
-                        serial
-                    }
-                    None => {
-                        let registered = config.yubikeys.serials().collect::<Vec<_>>();
-                        match registered.as_slice() {
-                            [] => bail!(
-                                "no YubiKeys are registered; complete the external setup and run \
-                                 `tvc keys refresh-yubikey` first"
-                            ),
-                            [sole] => *sole,
-                            _ => prompts::select("YubiKey to use as the operator", registered)?,
-                        }
+                let serial = if let Some(serial) = serial {
+                    ensure!(
+                        config.yubikeys.contains(serial),
+                        "YubiKey {serial} is not in the device registry; install its \
+                         certificates and run `tvc keys refresh-yubikey --serial {serial}` \
+                         first"
+                    );
+                    serial
+                } else {
+                    let registered = config.yubikeys.serials().collect::<Vec<_>>();
+                    match registered.as_slice() {
+                        [] => bail!(
+                            "no YubiKeys are registered; complete the external setup and run \
+                             `tvc keys refresh-yubikey` first"
+                        ),
+                        [sole] => *sole,
+                        _ => prompts::select("YubiKey to use as the operator", registered)?,
                     }
                 };
 
