@@ -28,7 +28,7 @@ const BASE64_FIELDS: &[(&str, &str)] = &[
 pub(crate) fn transform(content: &str) -> String {
     let mut syntax_tree = syn::parse_file(content).expect("Unable to parse file");
 
-    for item in syntax_tree.items.iter_mut() {
+    for item in &mut syntax_tree.items {
         transform_item(item);
     }
 
