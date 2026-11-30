@@ -319,9 +319,9 @@ impl Run for Args {
 
                 config.save().await.with_context(|| {
                     format!(
-                        r#"the YubiKey operator could not be saved; re-running this command is safe, or restore this under the active organization in tvc.config.toml:
+                        r"the YubiKey operator could not be saved; re-running this command is safe, or restore this under the active organization in tvc.config.toml:
 
-{record_recovery}{default_note}"#
+{record_recovery}{default_note}"
                     )
                 })?;
 
@@ -525,14 +525,14 @@ impl Display for OperatorCreated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Hosted operator created!
+            r"Hosted operator created!
 Operator name: {}
 Operator ID: {}
 Wallet ID: {}
 Encryption public key: {}
 Signing public key: {}
 Composite public key: {}
-Saved: true"#,
+Saved: true",
             TerminalText(&self.name).single_line(),
             self.operator_id,
             self.wallet_id,
@@ -572,11 +572,11 @@ impl Display for YubikeyOperatorAdded {
 
         write!(
             f,
-            r#"YubiKey operator added!
+            r"YubiKey operator added!
 
 Operator name:       {}
 Serial:              {}
-Operator public key: {}{default_note}"#,
+Operator public key: {}{default_note}",
             TerminalText(&self.name).single_line(),
             self.serial,
             self.operator_public_key
@@ -607,8 +607,8 @@ fn recovery_toml(alias: &str, record: &OperatorRecord) -> Result<String> {
     let record =
         toml::to_string_pretty(record).context("failed to serialize operator recovery record")?;
     Ok(format!(
-        r#"[[orgs.{quoted_alias}.operators]]
-{}"#,
+        r"[[orgs.{quoted_alias}.operators]]
+{}",
         record.trim()
     ))
 }

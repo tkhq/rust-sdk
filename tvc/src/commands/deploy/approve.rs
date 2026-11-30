@@ -637,12 +637,12 @@ impl fmt::Display for ApprovalPosted {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"{}
+            r"{}
 Approval posted successfully!
 
 Approval IDs: {:?}
 Manifest ID: {}
-Operator ID: {}"#,
+Operator ID: {}",
             self.approval_or_path, self.approval_ids, self.manifest_id, self.operator_id
         )?;
 

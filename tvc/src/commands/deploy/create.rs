@@ -25,7 +25,7 @@ use turnkey_client::generated::{
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-pub(crate) const LONG_ABOUT: &str = r#"
+pub(crate) const LONG_ABOUT: &str = r"
 Create a new TVC deployment.
 
 Use --config-file, flags, env vars, or a mix of them. Command-line flags
@@ -70,7 +70,7 @@ Examples:
   TVC_PIVOT_PATH=... \
   TVC_PIVOT_IMAGE_URL=... \
   TVC_EXPECTED_PIVOT_DIGEST=... \
-    tvc deploy create"#;
+    tvc deploy create";
 
 /// Create a new TVC deployment from a config file or CLI flags.
 #[derive(Debug, ClapArgs)]
@@ -551,11 +551,11 @@ impl Display for DeploymentCreated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 Deployment created successfully!
 
 Deployment ID: {}
-App ID: {}"#,
+App ID: {}",
             self.deployment_id, self.app_id
         )?;
 
@@ -565,11 +565,11 @@ App ID: {}"#,
 
         write!(
             f,
-            r#"
+            r"
 
 Next steps:
   - Run `tvc deploy status --deploy-id {}` to check deployment status
-  - Run `tvc deploy approve --deploy-id {} --operator-id <operator-id>` to approve the manifest"#,
+  - Run `tvc deploy approve --deploy-id {} --operator-id <operator-id>` to approve the manifest",
             self.deployment_id, self.deployment_id
         )
     }

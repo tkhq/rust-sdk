@@ -75,12 +75,12 @@ impl Display for DeploymentRestored {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 Deployment restore accepted; deployment is no longer marked for deletion.
 
 Deployment ID: {}
 Activity ID: {}
-Activity Status: {}"#,
+Activity Status: {}",
             self.deployment_id,
             self.activity_id,
             self.activity_status.as_str_name()

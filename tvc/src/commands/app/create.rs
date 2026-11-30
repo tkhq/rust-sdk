@@ -305,13 +305,13 @@ impl Display for AppCreated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 App created successfully!
 
 App ID: {}
 Name: {}
 Region: {}
-Manifest Set ID: {}"#,
+Manifest Set ID: {}",
             self.app_id, self.name, self.region, self.manifest_set_id
         )?;
 
@@ -325,10 +325,10 @@ Manifest Set ID: {}"#,
 
         write!(
             f,
-            r#"
+            r"
 Config: {}
 
-Use one of the Manifest Set Operator IDs above with `tvc deploy approve --operator-id`"#,
+Use one of the Manifest Set Operator IDs above with `tvc deploy approve --operator-id`",
             self.config_path
         )
     }

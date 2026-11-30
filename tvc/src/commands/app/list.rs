@@ -131,12 +131,12 @@ impl Display for AppSummary {
         let live = self.live_deployment_id.as_deref().unwrap_or("(none)");
         write!(
             f,
-            r#"Name: {}
+            r"Name: {}
 ID: {}
 Quorum Public Key: {}
 Live Deployment: {live}
 {}
-Debug Mode Deployments: {}"#,
+Debug Mode Deployments: {}",
             self.name,
             self.id,
             self.quorum_public_key,
@@ -285,7 +285,7 @@ mod tests {
     fn render_full_golden() {
         assert_eq!(
             full_summary().to_string(),
-            r#"Name: my-app
+            r"Name: my-app
 ID: app-1
 Quorum Public Key: 04abcd
 Live Deployment: dep-9
@@ -293,7 +293,7 @@ Egress Enabled: yes
 Debug Mode Deployments: yes
 Region: ap-southeast-1
 Public Domain: my-app.example.com
-────────────────────────────────────────"#
+────────────────────────────────────────"
         );
     }
 
@@ -301,13 +301,13 @@ Public Domain: my-app.example.com
     fn render_minimal_golden() {
         assert_eq!(
             minimal_summary().to_string(),
-            r#"Name: bare
+            r"Name: bare
 ID: app-2
 Quorum Public Key: 04ef
 Live Deployment: (none)
 Egress Enabled: no
 Debug Mode Deployments: no
-────────────────────────────────────────"#
+────────────────────────────────────────"
         );
     }
 

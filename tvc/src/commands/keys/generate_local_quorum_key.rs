@@ -86,9 +86,9 @@ impl Display for QuorumKeyGenerated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Quorum key metadata written to: {}
+            r"Quorum key metadata written to: {}
 Quorum Public Key: {}
-Threshold: {}"#,
+Threshold: {}",
             self.metadata_path, self.quorum_key_public, self.threshold
         )
     }

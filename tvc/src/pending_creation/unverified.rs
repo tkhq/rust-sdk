@@ -145,13 +145,13 @@ impl Display for UnverifiedOperatorResult {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Unverified hosted operator result. No operator was saved.
+            r"Unverified hosted operator result. No operator was saved.
 Activity ID: {}
 Operator ID: {}
 Wallet ID: {}
 Encryption public key: {}
 Signing public key: {}
-Composite public key: {}"#,
+Composite public key: {}",
             TerminalText(&self.activity_id).single_line(),
             self.operator_id,
             self.wallet_id,
@@ -180,11 +180,11 @@ impl Display for UnverifiedQuorumKeyResult {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Unverified quorum key result.
+            r"Unverified quorum key result.
 Activity ID: {}
 Quorum Key ID: {}
 Quorum Public Key: {}
-Share IDs: {}"#,
+Share IDs: {}",
             TerminalText(&self.activity_id).single_line(),
             self.quorum_key_id,
             self.quorum_public_key,
@@ -231,8 +231,8 @@ impl Display for UnverifiedCreationPending {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Creation is pending ({}). No keys are available.
-Look up the unverified result with: {} {} --dangerous-skip-verification"#,
+            r"Creation is pending ({}). No keys are available.
+Look up the unverified result with: {} {} --dangerous-skip-verification",
             self.status,
             self.kind.verify_result_command(),
             activity_id_argument(self.activity_id.as_deref())
@@ -286,8 +286,8 @@ mod tests {
         assert_eq!(
             outcome.to_string(),
             format!(
-                r#"Creation is pending ({expected}). No keys are available.
-Look up the unverified result with: tvc keys create-quorum-key verify-result --activity-id {ACTIVITY_ID} --dangerous-skip-verification"#
+                r"Creation is pending ({expected}). No keys are available.
+Look up the unverified result with: tvc keys create-quorum-key verify-result --activity-id {ACTIVITY_ID} --dangerous-skip-verification"
             )
         );
     }

@@ -1558,7 +1558,7 @@ mod tests {
         assert!(
             recovery
                 .to_string()
-                .ends_with(r#"--activity-id='label'\'' $(example)'"#)
+                .ends_with(r"--activity-id='label'\'' $(example)'")
         );
     }
 

@@ -85,18 +85,18 @@ impl Display for AppConfigCreated {
         if self.interactive {
             write!(
                 f,
-                r#"Created app config: {}
+                r"Created app config: {}
 
-Run: tvc app create --config-file {}"#,
+Run: tvc app create --config-file {}",
                 self.path, self.path
             )
         } else {
             write!(
                 f,
-                r#"Created app config template: {}
+                r"Created app config template: {}
 
 Edit the file to fill in your values, then run:
-  tvc app create --config-file {}"#,
+  tvc app create --config-file {}",
                 self.path, self.path
             )
         }

@@ -74,12 +74,12 @@ impl Display for AppDeleted {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"App delete accepted.
+            r"App delete accepted.
 App and deployments marked for deletion.
 
 App ID: {}
 Activity ID: {}
-Activity Status: {}"#,
+Activity Status: {}",
             self.app_id,
             self.activity_id,
             self.activity_status.as_str_name()

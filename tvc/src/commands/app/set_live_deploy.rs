@@ -76,12 +76,12 @@ impl Display for LiveDeploymentSet {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 Set-live-deploy accepted.
 
 Deployment ID: {}
 Activity ID: {}
-Activity Status: {}"#,
+Activity Status: {}",
             self.deployment_id,
             self.activity_id,
             self.activity_status.as_str_name()

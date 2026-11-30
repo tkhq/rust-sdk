@@ -54,14 +54,14 @@ impl Display for QuorumKeyConfigCreated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Created quorum key config template: {}
+            r"Created quorum key config template: {}
 
 Constraints:
   shares    : 1..={MAX_SHARES}
   threshold : >= {MIN_THRESHOLD} and <= shares
 
 Edit the file to fill in your values, then run:
-  tvc keys generate-local-quorum-key --config-file {}"#,
+  tvc keys generate-local-quorum-key --config-file {}",
             self.path, self.path
         )
     }

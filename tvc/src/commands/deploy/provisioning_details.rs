@@ -262,7 +262,7 @@ impl Display for ProvisioningDetails {
         // (and the section reads correctly even when there are no PCRs).
         let _ = write!(
             message,
-            r#"Deployment: {}
+            r"Deployment: {}
 Verification: {}
 Ephemeral Key: {}
 Module ID: {}
@@ -270,7 +270,7 @@ Digest: {}
 Timestamp (ms): {}
 User Data: {}
 Nonce: {}
-PCRs:"#,
+PCRs:",
             self.deployment_id,
             self.verification,
             self.ephemeral_key,
@@ -292,10 +292,10 @@ PCRs:"#,
 
         let _ = write!(
             message,
-            r#"
+            r"
 Certificate Length: {} bytes
 CA Bundle Certificates: {}
-Manifest Set Approvals: {}/{}"#,
+Manifest Set Approvals: {}/{}",
             self.certificate_length,
             self.ca_bundle_certificates,
             self.manifest_set_approvals.len(),
@@ -447,7 +447,7 @@ mod tests {
     fn human_message_full_golden() {
         assert_eq!(
             full_details().to_string(),
-            r#"Provision bundle written to: /tmp/bundle.json
+            r"Provision bundle written to: /tmp/bundle.json
 
 Deployment: dep_123
 Verification: verified
@@ -467,7 +467,7 @@ Manifest Set Approvals: 2/2
   alice: aaaa
   bob: bbbb
 Share Set Approvals: 1
-  carol: cccc"#
+  carol: cccc"
         );
     }
 
@@ -478,7 +478,7 @@ Share Set Approvals: 1
         // significant trailing space — do not strip trailing whitespace here.
         assert_eq!(
             details.to_string(),
-            r#"Deployment: 
+            r"Deployment: 
 Verification: 
 Ephemeral Key: 
 Module ID: 
@@ -490,7 +490,7 @@ PCRs:
 Certificate Length: 0 bytes
 CA Bundle Certificates: 0
 Manifest Set Approvals: 0/0
-Share Set Approvals: (none)"#
+Share Set Approvals: (none)"
         );
     }
 }

@@ -40,7 +40,7 @@ fn positive_usize_parser() -> clap::builder::RangedU64ValueParser<usize> {
     clap::builder::RangedU64ValueParser::<usize>::new().range(1..)
 }
 
-pub(crate) const LONG_ABOUT: &str = r#"
+pub(crate) const LONG_ABOUT: &str = r"
 Fetch debug logs for a deployment.
 
 Debug logs are only available when debug mode has been enabled at both the app
@@ -62,7 +62,7 @@ log line; pass `--include-platform-timestamp` to show it.
 The CLI dedupes timestamped lines with identical content across poll overlap windows
 by default; pass `--disable-dedupe` to print every returned line.
 See `tvc app create --help`, `tvc deploy create --help`, and `tvc --help`
-for more info."#;
+for more info.";
 
 /// Fetch debug logs for a deployment.
 #[derive(Debug, ClapArgs)]
