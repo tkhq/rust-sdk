@@ -69,7 +69,7 @@ signed creation attempts. Prepared evidence does not establish delivery, and
 TKMS output proofs still require independent verification.
 
 After restart, deserialize only caller-owned checkpoint JSON and call
-`resume_submission(checkpoint, candidate_id)`. It queries GetActivity once using
+`resume_submission(checkpoint, candidate_id)`. It queries `GetActivity` once using
 the original organization and never resubmits creation or adds query fingerprints.
 An explicit candidate ID can replace a missing hint. Both IDs remain untrusted,
 and a completed receipt still requires independent proof acceptance.

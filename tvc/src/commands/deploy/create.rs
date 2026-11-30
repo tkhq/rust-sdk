@@ -804,7 +804,7 @@ mod tests {
         );
     }
 
-    /// The intent builder wraps the resolved config's dangerous_deploy_debug_mode
+    /// The intent builder wraps the resolved config's `dangerous_deploy_debug_mode`
     /// in `Some(...)` when constructing the outgoing `CreateTvcDeploymentIntent`.
     #[test]
     fn build_intent_forwards_debug_mode() {
