@@ -194,6 +194,7 @@ fn print_parse_error(error: &clap::Error) -> ExitCode {
     }
     #[allow(
         clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
         reason = "Preserve conversion to the process exit code's low eight bits"
     )]
     let code = error.exit_code() as u8;
