@@ -425,7 +425,6 @@ impl<S: Stamp> TurnkeyClient<S> {
 
                     let delay = self.retry_config.compute_delay(retry_count);
                     tokio::time::sleep(delay).await;
-                    continue;
                 }
                 ActivityStatus::Failed => {
                     return Err(TurnkeyClientError::ActivityFailed(activity.failure));
