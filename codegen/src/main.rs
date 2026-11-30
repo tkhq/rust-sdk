@@ -1,5 +1,6 @@
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::PathBuf;
@@ -233,7 +234,7 @@ fn main() {
                         "#
                     )
                 } else if let Some(submission_kind) = receipt_submission_kind(&fn_name) {
-                    receipt_methods.push_str(&format!(r#"
+                    write!(receipt_methods, r#"
                         /// {summary}. Persists local origin evidence before each signed POST.
                         ///
                         /// The callback must durably save the checkpoint before succeeding.
@@ -253,7 +254,7 @@ fn main() {
                                 }})
                                 .map_err(ReceiptCreationError::Client)
                         }}
-                    "#));
+                    "#).expect("writing to a String cannot fail");
                     format!(
                         r#"
                         /// {summary}
