@@ -124,7 +124,7 @@ fn main() {
         let req_type = rpc.request_type.as_str();
 
         // e.g.. "ActivityResponse"
-        let res_type = rpc.response_type.as_str();
+        let response_type = rpc.response_type.as_str();
 
         // This is the inside of our "rpc Foo(input) returns (output) { ... }" block.
         // It contains a list of options. For example:
@@ -325,7 +325,7 @@ fn main() {
                             /// {summary}
                             ///
                             /// {description}
-                            pub async fn {fn_name}(&self, request: coordinator::{req_type}) -> Result<coordinator::{res_type}, TurnkeyClientError> {{
+                            pub async fn {fn_name}(&self, request: coordinator::{req_type}) -> Result<coordinator::{response_type}, TurnkeyClientError> {{
                                 self.process_request(&request, "{route}".to_string()).await
                             }}
                         "#
