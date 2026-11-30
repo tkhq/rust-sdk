@@ -769,7 +769,7 @@ mod test {
             .retry_config(RetryConfig {
                 initial_delay: Duration::from_millis(50),
                 multiplier: 2.0,
-                max_delay: Duration::from_millis(1000),
+                max_delay: Duration::from_secs(1),
                 max_retries: 3,
             })
             .build()
@@ -786,7 +786,7 @@ mod test {
             .retry_config(RetryConfig {
                 initial_delay: Duration::from_millis(50),
                 multiplier: 2.0,
-                max_delay: Duration::from_millis(1000),
+                max_delay: Duration::from_secs(1),
                 max_retries: 3,
             })
             .build()

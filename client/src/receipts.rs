@@ -1561,7 +1561,7 @@ mod tests {
         Mock::given(path("/submit"))
             .respond_with(move |_: &Request| {
                 signal.notify_one();
-                completed().set_delay(Duration::from_secs(60))
+                completed().set_delay(Duration::from_mins(1))
             })
             .expect(1)
             .mount(&server)
