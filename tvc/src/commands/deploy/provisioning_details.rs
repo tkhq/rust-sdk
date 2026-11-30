@@ -113,6 +113,10 @@ async fn write_provision_bundle(path: &Path, bundle: &ProvisionBundle) -> anyhow
     Ok(())
 }
 
+#[expect(
+    clippy::redundant_closure_for_method_calls,
+    reason = "The buffer type comes from a transitive dependency"
+)]
 fn build_summary_with_optional_verify(
     cose_sign1_der: &[u8],
     manifest_envelope: &VersionedManifestEnvelope,
@@ -130,10 +134,7 @@ fn build_summary_with_optional_verify(
 
     Ok(AttestationSummary {
         ephemeral_key: extract_ephemeral_public_key_bytes(
-            attestation_doc
-                .public_key
-                .as_ref()
-                .map(|public_key| public_key.as_ref()),
+            attestation_doc.public_key.as_ref().map(AsRef::as_ref),
         )?,
         user_data: attestation_doc
             .user_data
