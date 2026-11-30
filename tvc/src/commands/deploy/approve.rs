@@ -530,9 +530,9 @@ impl Run for Args {
 // it should probably be split up into submodules
 
 struct PostApprovalPlan<'a> {
-    manifest_id: Uuid,
-    operator_id: &'a Uuid,
-    deploy_id: Option<&'a Uuid>,
+    manifest: Uuid,
+    operator: &'a Uuid,
+    deployment: Option<&'a Uuid>,
 }
 
 /// What `post_approval_to_api` learned from the API: the created approval IDs
@@ -1029,9 +1029,9 @@ async fn run_with_resolved_inputs(
             }
 
             let plan = PostApprovalPlan {
-                manifest_id: target.manifest_id,
-                operator_id: &operator_id,
-                deploy_id: target.deploy_id.as_ref(),
+                manifest: target.manifest_id,
+                operator: &operator_id,
+                deployment: target.deploy_id.as_ref(),
             };
             let posted =
                 post_approval_to_api(ctx, plan, &approval, &inputs.manifest, config).await?;
@@ -1072,7 +1072,7 @@ async fn load_manifest(
     }
 }
 
-#[instrument(skip_all, fields(manifest_id = %plan.manifest_id, operator_id = %plan.operator_id, deploy_id = ?plan.deploy_id))]
+#[instrument(skip_all, fields(manifest_id = %plan.manifest, operator_id = %plan.operator, deploy_id = ?plan.deployment))]
 async fn post_approval_to_api(
     ctx: &mut StdCtx,
     plan: PostApprovalPlan<'_>,
@@ -1086,12 +1086,12 @@ async fn post_approval_to_api(
     let auth = crate::client::build_client(config).await?;
 
     let tvc_approval = TvcManifestApproval {
-        operator_id: plan.operator_id.to_string(),
+        operator_id: plan.operator.to_string(),
         signature: hex::encode(&approval.signature),
     };
 
     let intent = CreateTvcManifestApprovalsIntent {
-        manifest_id: plan.manifest_id.to_string(),
+        manifest_id: plan.manifest.to_string(),
         approvals: vec![tvc_approval],
     };
 
@@ -1106,7 +1106,7 @@ async fn post_approval_to_api(
         .await
         .context("failed to post manifest approval")?;
 
-    let quorum_reached = match plan.deploy_id {
+    let quorum_reached = match plan.deployment {
         Some(deploy_id) => {
             let request = GetTvcDeploymentRequest {
                 organization_id: auth.org_id.clone(),

@@ -50,6 +50,7 @@ CLIPPY_FLAGS += -D clippy::format_collect
 CLIPPY_FLAGS += -D clippy::implicit_clone
 CLIPPY_FLAGS += -D clippy::ref_option
 CLIPPY_FLAGS += -D clippy::cast_lossless
+CLIPPY_FLAGS += -D clippy::struct_field_names
 
 .PHONY: lint
 lint:
