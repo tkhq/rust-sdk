@@ -488,7 +488,7 @@ fn parse_rpcs(proto: &str) -> Vec<Rpc> {
 
     // Parse unary rpc blocks inside a service body.
     let rpc_re = Regex::new(
-        r#"(?ms)^  rpc\s+(\w+)\s*\(\s*([a-zA-Z0-9_.]+)\s*\)\s+returns\s+\(\s*([a-zA-Z0-9_.]+)\s*\)\s*\{\n(.*?)^  \}"#
+        r"(?ms)^  rpc\s+(\w+)\s*\(\s*([a-zA-Z0-9_.]+)\s*\)\s+returns\s+\(\s*([a-zA-Z0-9_.]+)\s*\)\s*\{\n(.*?)^  \}"
     ).unwrap();
 
     service_re
@@ -781,7 +781,7 @@ service PublicApiService {
 
     #[test]
     fn requests_with_generate_app_proofs_parses_proto() {
-        let proto = r#"
+        let proto = r"
 message FooRequest {
   string type = 1;
   optional bool generate_app_proofs = 5;
@@ -795,7 +795,7 @@ message BazRequest {
   string type = 1;
   optional bool generate_app_proofs = 5;
 }
-"#;
+";
         let set = requests_with_generate_app_proofs(proto);
         assert!(set.contains("FooRequest"));
         assert!(!set.contains("BarRequest"));

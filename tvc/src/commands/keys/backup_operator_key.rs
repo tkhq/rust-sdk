@@ -212,7 +212,7 @@ impl Display for OperatorKeyBackedUp {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Operator key backed up!
+            r"Operator key backed up!
 
 Org:        {}
 Public key: {}
@@ -223,7 +223,7 @@ The backup contains the PRIVATE key. Store it somewhere safe - a password
 manager or an encrypted offline drive - never in source control or chat.
 
 To restore: copy the backup file back to the source path above, then run
-`tvc login`."#,
+`tvc login`.",
             self.alias,
             self.public_key,
             self.source_path.display(),

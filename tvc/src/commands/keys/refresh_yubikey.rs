@@ -146,10 +146,10 @@ impl Display for YubiKeyRefreshed {
 
         write!(
             f,
-            r#"{summary}
+            r"{summary}
 
 Serial:              {}
-Operator public key: {}"#,
+Operator public key: {}",
             self.serial, self.operator_public_key
         )
     }

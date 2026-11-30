@@ -1096,7 +1096,7 @@ impl Display for LoggedIn {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 Successfully logged in!
 
 Organization: {} ({})
@@ -1104,7 +1104,7 @@ User: {} ({})
 Active Org: {}
 
 Credentials
-  API public key:        {}"#,
+  API public key:        {}",
             self.organization_name,
             self.organization_id,
             self.username,
@@ -1119,13 +1119,13 @@ Credentials
                 operator_key_path,
             } => write!(
                 f,
-                r#"
+                r"
   Operator public key:   {operator_public_key}
 
 Saved to
   Config file:    {}
   API key:        {}
-  Operator key:   {operator_key_path}"#,
+  Operator key:   {operator_key_path}",
                 self.config_file_path, self.api_key_path,
             ),
             LoggedInOperator::Hosted {
@@ -1134,13 +1134,13 @@ Saved to
                 operator_public_key,
             } => write!(
                 f,
-                r#"
+                r"
   Operator public key:   {operator_public_key}
   Hosted operator:       {operator_name} ({operator_id})
 
 Saved to
   Config file:    {}
-  API key:        {}"#,
+  API key:        {}",
                 self.config_file_path, self.api_key_path,
             ),
             LoggedInOperator::Yubikey {
@@ -1149,13 +1149,13 @@ Saved to
                 operator_public_key,
             } => write!(
                 f,
-                r#"
+                r"
   Operator public key:   {operator_public_key}
   YubiKey operator:      {operator_name} (serial {serial})
 
 Saved to
   Config file:    {}
-  API key:        {}"#,
+  API key:        {}",
                 self.config_file_path, self.api_key_path,
             ),
         }
