@@ -41,6 +41,7 @@ CLIPPY_FLAGS += -D clippy::redundant_closure_for_method_calls
 CLIPPY_FLAGS += -D clippy::needless_continue
 CLIPPY_FLAGS += -D clippy::items_after_statements
 CLIPPY_FLAGS += -D clippy::if_not_else
+CLIPPY_FLAGS += -D clippy::match_same_arms
 
 .PHONY: lint
 lint:

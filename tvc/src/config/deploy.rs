@@ -277,13 +277,13 @@ impl DeployConfig {
 }
 
 fn valid_instance_size(cpus: Option<u32>, ram: Option<u32>) -> bool {
-    match (cpus, ram) {
-        (None, None) => true,         // defaults
-        (Some(2), Some(1)) => true,   // small
-        (Some(6), Some(24)) => true,  // medium
-        (Some(14), Some(48)) => true, // large
-        (_, _) => false,
-    }
+    matches!(
+        (cpus, ram),
+        (None, None) // defaults
+            | (Some(2), Some(1)) // small
+            | (Some(6), Some(24)) // medium
+            | (Some(14), Some(48)) // large
+    )
 }
 
 #[derive(Debug, Clone, Error)]
