@@ -167,7 +167,7 @@ fn main() {
             if req_type.contains("external.activity.v1") {
                 // If the request type is "external.activity.v1.DeletePolicyRequest" the sanitized
                 // request type will be "DeletePolicyRequest", and we'll need to import it from the external activity namespace
-                let short_req_type = req_type.rsplit(".").next().unwrap();
+                let short_req_type = req_type.rsplit('.').next().unwrap();
                 let proto_activity_type = request_to_activity_type
                         .get(short_req_type)
                         .unwrap_or_else(|| panic!("no activity type annotation found for {short_req_type} in external activity proto"));

@@ -420,7 +420,7 @@ fn build_create_intent(
 }
 
 fn pin_image_url(image_url: &str, resolved_digest: &str) -> String {
-    if image_url.contains("@") {
+    if image_url.contains('@') {
         image_url.to_string()
     } else {
         format!("{image_url}@{resolved_digest}") // works for docker pull even if image_url included a :tag

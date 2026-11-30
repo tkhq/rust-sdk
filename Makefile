@@ -29,6 +29,7 @@ fmt:
 
 CLIPPY_FLAGS := -D warnings
 CLIPPY_FLAGS += -D clippy::uninlined_format_args
+CLIPPY_FLAGS += -D clippy::single_char_pattern
 
 .PHONY: lint
 lint:
