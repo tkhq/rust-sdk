@@ -46,16 +46,14 @@ impl RetryConfig {
     /// Panics if the attempt count is zero or exceeds `max_retries`, or if the computed delay
     /// cannot be represented as a `Duration`.
     pub fn compute_delay(&self, attempt_count: usize) -> Duration {
-        if attempt_count == 0 {
-            panic!("attempt_count cannot be 0")
-        }
+        assert!(attempt_count != 0, "attempt_count cannot be 0");
 
-        if attempt_count > self.max_retries {
-            panic!(
-                "attempt_count ({}) is greater than max_retries ({})",
-                attempt_count, self.max_retries
-            );
-        }
+        assert!(
+            attempt_count <= self.max_retries,
+            "attempt_count ({}) is greater than max_retries ({})",
+            attempt_count,
+            self.max_retries
+        );
 
         // Compute the factor. If our multiplier is m:
         // - we should wait "delay" ( = delay*1 = delay*(m^0)) after the first attempt
