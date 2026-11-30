@@ -308,9 +308,8 @@ pub fn add_serde_as_for_base64(field: &mut Field, struct_name: &str) -> bool {
 fn is_vec_u8(ty: &Type) -> bool {
     match ty {
         Type::Path(TypePath { qself: None, path }) => {
-            let seg = match path.segments.last() {
-                Some(s) => s,
-                None => return false,
+            let Some(seg) = path.segments.last() else {
+                return false;
             };
 
             if seg.ident == "Vec" {
@@ -333,9 +332,8 @@ fn is_vec_u8(ty: &Type) -> bool {
 fn is_option_vec_u8(ty: &Type) -> bool {
     match ty {
         Type::Path(TypePath { qself: None, path }) => {
-            let seg = match path.segments.last() {
-                Some(s) => s,
-                None => return false,
+            let Some(seg) = path.segments.last() else {
+                return false;
             };
 
             if seg.ident == "Option" {
@@ -362,9 +360,8 @@ pub fn add_serde_as_for_large_int(field: &mut Field) -> bool {
 
     match &field.ty {
         Type::Path(TypePath { qself: None, path }) => {
-            let seg = match path.segments.last() {
-                Some(s) => s,
-                None => return false,
+            let Some(seg) = path.segments.last() else {
+                return false;
             };
 
             // Plain large int: path must be a single segment like `u64`
@@ -423,9 +420,8 @@ fn extract_field_enum_type(field: &syn::Field) -> Option<EnumField> {
 
         // Extract the token stream inside the parentheses of #[prost(...)]
         let parser = Punctuated::<syn::Meta, Token![,]>::parse_terminated;
-        let metas = match parser.parse2(meta_list.tokens.clone()) {
-            Ok(m) => m,
-            Err(_) => continue,
+        let Ok(metas) = parser.parse2(meta_list.tokens.clone()) else {
+            continue;
         };
 
         for meta in metas {

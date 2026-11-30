@@ -42,6 +42,7 @@ CLIPPY_FLAGS += -D clippy::needless_continue
 CLIPPY_FLAGS += -D clippy::items_after_statements
 CLIPPY_FLAGS += -D clippy::if_not_else
 CLIPPY_FLAGS += -D clippy::match_same_arms
+CLIPPY_FLAGS += -D clippy::manual_let_else
 
 .PHONY: lint
 lint:
