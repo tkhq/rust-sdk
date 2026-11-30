@@ -241,6 +241,11 @@ impl Hash for Sha2 {
 /// authenticity; it does NOT validate PCR identity, `user_data`, or manifest
 /// policy against expected/pinned values. See <https://github.com/tkhq/qos>
 /// for the canonical PCR, manifest, and attestation checks.
+///
+/// # Panics
+///
+/// Panics if the embedded AWS root certificate cannot be decoded or the validation time is
+/// before the Unix epoch.
 pub fn parse_and_verify_aws_nitro_attestation<S: AsRef<str>>(
     encoded_attestation: S,
     validation_time: Option<std::time::SystemTime>,

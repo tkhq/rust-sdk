@@ -444,6 +444,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     }
 
     /// Returns the current timestamp as a u128.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the system clock is before the Unix epoch.
     pub fn current_timestamp(&self) -> u128 {
         let now = SystemTime::now();
 

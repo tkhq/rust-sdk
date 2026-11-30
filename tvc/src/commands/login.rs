@@ -115,6 +115,10 @@ pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome
 /// any local operator key files on disk. YubiKey operator references vanish
 /// with the profile, but the devices and their shared registry entries are
 /// never touched.
+///
+/// # Panics
+///
+/// Panics if the profile disappears from the in-memory configuration after selection.
 pub async fn run_delete(ctx: &mut StdCtx, args: DeleteArgs, mut config: Config) -> Result<Outcome> {
     let is_non_interactive = ctx.is_non_interactive();
     debug!(
