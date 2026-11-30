@@ -23,7 +23,7 @@ impl TimeRules {
     }
 }
 
-/// Check `iat` and `exp` (NumericDate seconds) against `now`.
+/// Check `iat` and `exp` (`NumericDate` seconds) against `now`.
 ///
 /// A token is accepted when `exp` is after `iat`, its lifetime is at most
 /// `max_lifetime_secs`, `iat` is no later than `now` plus `clock_skew_secs`,

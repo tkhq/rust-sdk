@@ -387,7 +387,7 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// for subsequent proof verification.
     ///
     /// Given the Turnkey API is backwards-compatible, this function can be used to submit old versions of activities.
-    /// For example, if the latest version for create_sub_organization is "ACTIVITY_TYPE_CREATE_SUB_ORGANIZATION_V7",
+    /// For example, if the latest version for `create_sub_organization` is "`ACTIVITY_TYPE_CREATE_SUB_ORGANIZATION_V7`",
     /// you may want to use `process_activity` to process `ACTIVITY_TYPE_CREATE_SUB_ORGANIZATION_V6`. Note that this
     /// requires manually setting the correct URL and activity request type.
     /// The response is a generic Activity. If you're invoking this function manually you'll have to manually look at
@@ -463,9 +463,9 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Processes a `Request` (at `path`) by:
     /// * Serializing the request to JSON
     /// * Signing the request with the client's API key
-    /// * POSTing the POST body and the associated stamp to the Turnkey API
+    /// * `POSTing` the POST body and the associated stamp to the Turnkey API
     ///
-    /// This function is generic and can handle POSTing queries or activities.
+    /// This function is generic and can handle `POSTing` queries or activities.
     /// It does not retry based on activity status or return a local submission
     /// receipt. Use an activity method when Pending retries are needed.
     ///

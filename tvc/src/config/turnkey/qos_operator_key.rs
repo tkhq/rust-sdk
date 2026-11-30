@@ -22,7 +22,7 @@ const QOS_OPERATOR_PUBLIC_KEY_LEN: usize = 130;
 /// decryption ([`Self::encrypt_public_bytes`]); beyond that tvc doesn't
 /// model the split. Hex is the display and serialization form.
 ///
-/// TODO(TVC-270): the proper home for this type is qos_p256, as a bytemuck
+/// TODO(TVC-270): the proper home for this type is `qos_p256`, as a bytemuck
 /// repr-backed wire form of `P256Public` (which already holds the two keys
 /// as separate fields, as does the Turnkey API's proto); move it upstream
 /// and store that type here instead.

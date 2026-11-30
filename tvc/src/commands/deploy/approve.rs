@@ -668,6 +668,10 @@ pub struct ApprovalGenerated(ApprovalOutput);
 #[derive(Display, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 /// Operator {operator_id} has already approved this manifest (approval ID: {approval_id}). Nothing to post.
+#[expect(
+    clippy::doc_markdown,
+    reason = "The doc comment is a displaydoc format string"
+)]
 pub struct ApprovalAlreadyPosted {
     operator_id: String,
     approval_id: String,

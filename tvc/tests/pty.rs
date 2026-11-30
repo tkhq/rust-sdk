@@ -4,7 +4,7 @@
 //! code path is exercised end-to-end.
 //!
 //! Gated `#[cfg(unix)]` because `rexpect` uses Unix PTYs; Windows users hit
-//! inquire via ConPTY in production, but we don't test that surface here.
+//! inquire via `ConPTY` in production, but we don't test that surface here.
 
 #![cfg(unix)]
 

@@ -615,7 +615,7 @@ fn verify_boot_binding(
     Ok(())
 }
 
-/// Wrapper around TurnkeyClient::get_boot_proof that fetches the boot proof for the given app proof
+/// Wrapper around `TurnkeyClient::get_boot_proof` that fetches the boot proof for the given app proof
 ///
 /// # Errors
 ///

@@ -6,7 +6,7 @@ use syn::{
     TypePath,
 };
 
-/// List of (struct_name, field_name) pairs where Vec<u8> fields should be
+/// List of (`struct_name`, `field_name`) pairs where Vec<u8> fields should be
 /// serialized/deserialized as base64.
 const BASE64_FIELDS: &[(&str, &str)] = &[
     ("TvcManifest", "manifest"),
@@ -61,7 +61,7 @@ fn transform_item(item: &mut syn::Item) {
 
 /// Function to mutate `enum`s.
 /// The main things to fix here are:
-/// - rename variants to UPPER_SNAKE_CASE so that serde knows how to parse incoming JSON
+/// - rename variants to `UPPER_SNAKE_CASE` so that serde knows how to parse incoming JSON
 ///   (for example: `"activityType": "ACTIVITY_TYPE_SIGN_RAW_PAYLOAD"`)
 /// - remove prost annotations, traits and attributes given we don't need them for JSON serialization
 fn mutate_enum(enum_item: &syn::ItemEnum) -> TokenStream {
@@ -272,7 +272,7 @@ fn strip_prost_derive_from_attr(attr: &syn::Attribute) -> Option<proc_macro2::To
     })
 }
 
-/// Adds base64 serialization for Vec<u8> (and Option<Vec<u8>>) fields listed in BASE64_FIELDS.
+/// Adds base64 serialization for Vec<u8> (and Option<Vec<u8>>) fields listed in `BASE64_FIELDS`.
 /// Returns true if the field was mutated.
 pub fn add_serde_as_for_base64(field: &mut Field, struct_name: &str) -> bool {
     let field_name = match &field.ident {
@@ -395,7 +395,7 @@ pub fn add_serde_as_for_large_int(field: &mut Field) -> bool {
 }
 
 struct EnumField {
-    /// Fully qualified type name, e.g., "super::my::proto::EnumName"
+    /// Fully qualified type name, e.g., "`super::my::proto::EnumName`"
     name: String,
     /// Is this enum a Vec<...>
     repeated: bool,

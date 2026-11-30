@@ -27,7 +27,7 @@ impl Default for RetryConfig {
 
 impl RetryConfig {
     /// Returns a `RetryConfig` which doesn't allow any retries
-    /// Use this if you do not want the TurnkeyClient to retry on your behalf.
+    /// Use this if you do not want the `TurnkeyClient` to retry on your behalf.
     /// If you need a retry configuration, look at `::default()`
     pub fn none() -> Self {
         RetryConfig {

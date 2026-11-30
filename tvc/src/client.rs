@@ -14,7 +14,7 @@ use turnkey_client::{
     },
 };
 
-/// Number of *required* auth env vars: org_id, api_key_public, api_key_private.
+/// Number of *required* auth env vars: `org_id`, `api_key_public`, `api_key_private`.
 /// `TVC_API_BASE_URL` is optional and defaults to `DEFAULT_API_BASE_URL`.
 const NUM_AUTH_ENV_VARS: usize = 3;
 const ENV_ORG_ID: &str = "TVC_ORG_ID";

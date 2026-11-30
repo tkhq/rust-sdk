@@ -1,7 +1,7 @@
 //! Error taxonomy and classification.
 //!
 //! This module is the single home for TVC's machine-readable error taxonomy:
-//! the [`ErrorCode`] enum and its stable snake_case wire names, the typed
+//! the [`ErrorCode`] enum and its stable `snake_case` wire names, the typed
 //! [`MissingResource`] error, and the [`classify`] logic that walks an
 //! [`anyhow::Error`] chain and maps recognized causes to a [`Classification`]
 //! `(code, http_status)`. It also owns [`render_error_chain`], the shared
@@ -77,7 +77,7 @@ impl NotFoundInOrganization {
 ///
 /// `code` is the taxonomy axis; the message `reason` stays stable
 /// (`command_error` for all runtime errors) so the outcome registry is
-/// unaffected. Serde derives each variant's stable snake_case wire name
+/// unaffected. Serde derives each variant's stable `snake_case` wire name
 /// directly from the enum.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]

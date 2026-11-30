@@ -706,7 +706,7 @@ mod tests {
         );
     }
 
-    /// No manifest_set_params (e.g. reusing a whole set via manifestSetId) -> nothing to do.
+    /// No `manifest_set_params` (e.g. reusing a whole set via manifestSetId) -> nothing to do.
     #[test]
     fn decide_reuse_keeps_config_without_manifest_params() {
         assert_eq!(

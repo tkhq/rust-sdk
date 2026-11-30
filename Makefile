@@ -53,6 +53,7 @@ CLIPPY_FLAGS += -D clippy::cast_lossless
 CLIPPY_FLAGS += -D clippy::struct_field_names
 CLIPPY_FLAGS += -D clippy::missing_panics_doc
 CLIPPY_FLAGS += -D clippy::missing_errors_doc
+CLIPPY_FLAGS += -D clippy::doc_markdown
 
 .PHONY: lint
 lint:

@@ -37,7 +37,7 @@ pub(crate) struct OperatorApproval {
     pub id: Uuid,
     pub operator_id: Uuid,
     operator_name: String,
-    /// Never serialized: the composite qos_p256 key (encryption + signing)
+    /// Never serialized: the composite `qos_p256` key (encryption + signing)
     /// has no canonical byte rendering, and `operator_id` already names the
     /// key owner.
     #[serde(skip)]

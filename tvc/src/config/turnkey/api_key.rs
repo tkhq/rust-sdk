@@ -5,7 +5,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use tracing::debug;
 
-/// API key stored in api_key.json
+/// API key stored in `api_key.json`
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StoredApiKey {
     /// Hex-encoded compressed public key

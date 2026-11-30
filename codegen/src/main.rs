@@ -1,7 +1,7 @@
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use walkdir::WalkDir;
 
@@ -373,18 +373,25 @@ fn main() {
     fs::create_dir_all("../client/src/generated").unwrap();
     fs::write(generated_client_path, output).expect("Failed to write generated file");
 
-    // Now add client.rs to the generated/mod.rs file
-    let mut mod_rs = fs::OpenOptions::new()
-        .append(true)
-        .open(out_dir.join("mod.rs"))
-        .unwrap();
-
-    // This will append new lines to the end of the mod.rs file
-    writeln!(mod_rs, "\n// Added by turnkey_codegen").unwrap();
-    writeln!(mod_rs, "mod client;").unwrap();
-    writeln!(mod_rs, "pub use services::coordinator::public::v1::*;").unwrap();
-    writeln!(mod_rs, "pub use external::activity::v1::*;").unwrap();
-    writeln!(mod_rs, "pub use immutable::activity::v1::*;").unwrap();
+    let generated_mod_path = out_dir.join("mod.rs");
+    let generated_modules = fs::read_to_string(&generated_mod_path).unwrap();
+    fs::write(
+        generated_mod_path,
+        format!(
+            r#"#![allow(
+    clippy::doc_markdown,
+    reason = "Protobuf and OpenAPI documentation is copied verbatim"
+)]
+{generated_modules}
+// Added by turnkey_codegen
+mod client;
+pub use services::coordinator::public::v1::*;
+pub use external::activity::v1::*;
+pub use immutable::activity::v1::*;
+"#
+        ),
+    )
+    .unwrap();
 
     // Now, are you ready for this? tonic/prost do not support `enums` in ergonomic forms.
     // A field that is an enum is represented as an i32 :(

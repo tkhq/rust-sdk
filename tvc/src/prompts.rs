@@ -2,7 +2,7 @@
 //!
 //! Thin wrappers over [`inquire`]. Every primitive requires a real TTY; callers
 //! that expect to drive prompts from CI or scripts must use --non-interactive,
-//! set TVC_NON_INTERACTIVE=true, or both.
+//! set `TVC_NON_INTERACTIVE=true`, or both.
 
 use anyhow::{Result, bail};
 use inquire::{Confirm, Password, Select, Text};
