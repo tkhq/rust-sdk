@@ -55,6 +55,10 @@ pub struct PullSecretMeta {
 /// # Errors
 /// Returns an error if the expiry is in the past, the API URL has no supported encryption key, or
 /// serialization or encryption fails.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Keep the existing public signature for pull secret metadata"
+)]
 pub fn encrypt_pivot_pull_secret(
     pull_secret: &RawValue,
     api_base_url: &str,

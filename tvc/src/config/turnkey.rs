@@ -659,6 +659,10 @@ impl Config {
     ///
     /// # Errors
     /// Returns an error if the default key paths cannot be resolved.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep the existing public signature for selecting the initial operator"
+    )]
     pub fn add_org(
         &mut self,
         alias: &str,

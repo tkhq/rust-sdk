@@ -172,11 +172,11 @@ impl SelectedEndorsement {
     pub(super) fn authenticate_boot(
         &self,
         key: &EphemeralPublicKey,
-        boot: BootProof,
+        boot: &BootProof,
         trace: &mut CheckTrace,
         observed: &mut BootObservation,
     ) -> Result<VerifiedBoot, FailedCheck> {
-        let document = trace.record(self.verify_document_endorsement(&boot))?;
+        let document = trace.record(self.verify_document_endorsement(boot))?;
         let attestation = trace.record(self.verify_aws_attestation_at_issuance(&document))?;
         observed.attestation = Some(AttestationEvidence {
             issued_at_ms: attestation.timestamp,
@@ -188,7 +188,7 @@ impl SelectedEndorsement {
                 .map(|(index, value)| (*index, value.to_vec()))
                 .collect(),
         });
-        trace.record(self.check_boot_binding(key, &boot, attestation, &mut observed.boot))?;
+        trace.record(self.check_boot_binding(key, boot, &attestation, &mut observed.boot))?;
         Ok(VerifiedBoot { key: key.clone() })
     }
 
@@ -199,7 +199,7 @@ impl SelectedEndorsement {
         &self,
         key: &EphemeralPublicKey,
         boot: &BootProof,
-        attestation: AttestationDoc,
+        attestation: &AttestationDoc,
         observed: &mut Option<super::BootEvidence>,
     ) -> CheckOutcome<()> {
         CheckOutcome::run(ProofCheck::BootBinding, || {
@@ -330,7 +330,7 @@ mod tests {
         assert!(check(&changed).is_err());
         let wrong_signer = fixture::with_test_roots(
             QuorumPublicKey::from_bytes(fixture::pin()).unwrap(),
-            Certificate::from_der(fixture::ROOT).unwrap(),
+            &Certificate::from_der(fixture::ROOT).unwrap(),
         );
         assert!(
             CheckTrace::default()
@@ -361,7 +361,7 @@ mod tests {
         assert!(check(&bad_signature).is_err());
         let wrong_root = fixture::with_test_roots(
             QuorumPublicKey::from_bytes(fixture::quorum_key()).unwrap(),
-            Certificate::from_der(fixture::LEAF).unwrap(),
+            &Certificate::from_der(fixture::LEAF).unwrap(),
         );
         assert!(
             CheckTrace::default()
@@ -383,7 +383,7 @@ mod tests {
         let mut observed = BootObservation::default();
         assert!(
             signer
-                .authenticate_boot(&key, boot, &mut CheckTrace::default(), &mut observed)
+                .authenticate_boot(&key, &boot, &mut CheckTrace::default(), &mut observed)
                 .is_ok()
         );
         assert_eq!(
@@ -401,7 +401,7 @@ mod tests {
             .ephemeral_public_key_hex
             .parse::<EphemeralPublicKey>()
             .unwrap();
-        let check = |boot: &BootProof, attestation, evidence: &mut Option<_>| {
+        let check = |boot: &BootProof, attestation: &AttestationDoc, evidence: &mut Option<_>| {
             CheckTrace::default().record(signer.check_boot_binding(
                 &key,
                 boot,
@@ -410,7 +410,7 @@ mod tests {
             ))
         };
         let mut evidence = None;
-        check(&boot, fixture::attestation(&manifest), &mut evidence).unwrap();
+        check(&boot, &fixture::attestation(&manifest), &mut evidence).unwrap();
         assert!(evidence.is_some());
 
         let boot_key_changed = BootProof {
@@ -421,7 +421,7 @@ mod tests {
         assert!(
             check(
                 &boot_key_changed,
-                fixture::attestation(&manifest),
+                &fixture::attestation(&manifest),
                 &mut evidence
             )
             .is_err()
@@ -442,7 +442,7 @@ mod tests {
         };
         for invalid in [invalid_manifest, invalid_envelope, invalid_key] {
             let mut evidence = None;
-            assert!(check(&invalid, fixture::attestation(&manifest), &mut evidence).is_err());
+            assert!(check(&invalid, &fixture::attestation(&manifest), &mut evidence).is_err());
             assert!(evidence.is_none());
         }
 
@@ -459,7 +459,7 @@ mod tests {
             ..boot.clone()
         };
         for invalid in [replaced, invalid_approval] {
-            assert!(check(&invalid, fixture::attestation(&manifest), &mut None).is_err());
+            assert!(check(&invalid, &fixture::attestation(&manifest), &mut None).is_err());
         }
 
         let mutate_attestation: [fn(&mut AttestationDoc); 6] = [
@@ -481,7 +481,7 @@ mod tests {
         for mutate in mutate_attestation {
             let mut doc = fixture::attestation(&manifest);
             mutate(&mut doc);
-            assert!(check(&boot, doc, &mut None).is_err());
+            assert!(check(&boot, &doc, &mut None).is_err());
         }
 
         let mut wrong_signer_manifest = fixture::manifest();
@@ -489,7 +489,7 @@ mod tests {
             hex::decode(format!("{}{}", fixture::point(12), fixture::point(11))).unwrap();
         let doc = fixture::attestation(&wrong_signer_manifest);
         let boot = fixture::boot_from(wrong_signer_manifest, &doc);
-        assert!(check(&boot, doc, &mut None).is_err());
+        assert!(check(&boot, &doc, &mut None).is_err());
     }
 
     #[test]

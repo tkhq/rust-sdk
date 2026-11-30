@@ -157,9 +157,9 @@ impl ResolvedOperator {
     }
 }
 
-pub(crate) fn ensure_authenticated_org<Id: PartialEq + Display>(
-    authenticated_org_id: Id,
-    configured_org_id: Id,
+pub(crate) fn ensure_authenticated_org<Id: PartialEq + Display + ?Sized>(
+    authenticated_org_id: &Id,
+    configured_org_id: &Id,
 ) -> Result<()> {
     ensure!(
         authenticated_org_id == configured_org_id,
