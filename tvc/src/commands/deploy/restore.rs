@@ -24,6 +24,10 @@ pub struct Args {
 }
 
 /// Run the deploy restore command.
+///
+/// # Errors
+/// Returns an error if authentication or deployment restoration fails, or if the clock is before
+/// the Unix epoch.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let auth = crate::client::build_client(&config).await?;

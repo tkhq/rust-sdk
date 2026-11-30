@@ -152,6 +152,9 @@ impl AppConfig {
     ///
     /// `saved_operator_public_key` is offered as the default when prompting
     /// for a `<FILL_IN>` operator public key.
+    ///
+    /// # Errors
+    /// Returns an error if prompting fails or a required value is blank.
     pub fn fill_interactively(&mut self, saved_operator_public_key: Option<&str>) -> Result<()> {
         if self.name.starts_with("<FILL_IN") {
             self.name = prompts::required_text("App name", None)?;
@@ -198,6 +201,9 @@ impl AppConfig {
             })
     }
 
+    /// # Errors
+    /// Returns [`AppConfigValidationErrors`] with all configuration violations,
+    /// including static egress IPs requested without egress enabled.
     pub fn validate(&self) -> Result<(), AppConfigValidationErrors> {
         let Self {
             name,

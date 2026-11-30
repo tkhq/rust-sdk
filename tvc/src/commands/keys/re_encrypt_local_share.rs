@@ -118,6 +118,11 @@ impl Display for ReEncryptedShareGenerated {
 }
 
 /// Run the re-encrypt-local-share command.
+///
+/// # Errors
+/// Returns an error if the operator cannot be selected or loaded, the input files are unreadable or
+/// invalid, the required provisioning checks or manifest review fail, or the share cannot be re-
+/// encrypted or written.
 pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let can_prompt = !ctx.is_non_interactive() && stdin_can_prompt();
     let operator_seed_source =

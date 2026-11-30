@@ -185,6 +185,9 @@ struct ResolvedDeployInputs {
     pull_secret_expires_at: Option<DateTime<Utc>>,
 }
 
+/// # Errors
+/// Returns an error if deployment inputs cannot be resolved, the pull secret cannot be prepared, or
+/// authentication, terminal output, or deployment creation fails.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     let inputs = if ctx.is_non_interactive() {

@@ -29,6 +29,10 @@ pub struct Args {
 }
 
 /// Run the app status command.
+///
+/// # Errors
+/// Returns an error if authentication fails or the app and its runtime status cannot both be
+/// retrieved.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let auth = crate::client::build_client(&config).await?;

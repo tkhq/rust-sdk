@@ -7,6 +7,12 @@ use turnkey_client::TurnkeyP256ApiKey;
 /// # Panics
 ///
 /// Panics if either API key environment variable is unset or contains invalid Unicode.
+///
+/// # Errors
+///
+/// Returns an error if the current directory is unavailable, an existing
+/// environment file cannot be loaded, or the API keys are invalid or do not
+/// match.
 pub fn load_api_key_from_env() -> Result<TurnkeyP256ApiKey, Box<dyn Error>> {
     // Load .env file from the example folder (examples/.env)
     let current_dir = env::current_dir()?; // should be the workspace root

@@ -23,6 +23,10 @@ pub struct Args {
 }
 
 /// Run the app set-live-deploy command.
+///
+/// # Errors
+/// Returns an error if authentication or updating the live deployment fails, or if the clock is
+/// before the Unix epoch.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     let auth = build_client(&config).await?;

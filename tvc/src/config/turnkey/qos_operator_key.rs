@@ -115,6 +115,9 @@ pub struct StoredQosOperatorKey {
 
 impl StoredQosOperatorKey {
     /// Load an operator key from a registered `operator.json` path.
+    ///
+    /// # Errors
+    /// Returns an error if the key file exists but cannot be read or parsed.
     pub async fn load(path: &Path) -> Result<Option<Self>> {
         debug!(operator_key_path = %path.display(), "loading stored operator key");
         if !path.exists() {
@@ -135,6 +138,10 @@ impl StoredQosOperatorKey {
     }
 
     /// Save an operator key to a registered `operator.json` path.
+    ///
+    /// # Errors
+    /// Returns an error if the parent directory cannot be created or the key cannot be serialized
+    /// or written.
     pub async fn save(&self, path: &Path) -> Result<()> {
         debug!(operator_key_path = %path.display(), "saving stored operator key");
 

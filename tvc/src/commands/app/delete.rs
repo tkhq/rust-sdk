@@ -23,6 +23,9 @@ pub struct Args {
 }
 
 /// Run the app delete command.
+///
+/// # Errors
+/// Returns an error if authentication or deletion fails, or if the clock is before the Unix epoch.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     let auth = build_client(&config).await?;

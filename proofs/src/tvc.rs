@@ -143,6 +143,11 @@ impl<S: Stamp> TvcProvenance<S> {
 
     /// Authenticates both operator roles against the caller's intent and submitted request.
     /// Both acceptance and rejection retain the facts collected during verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Rejected`] if proof verification fails or the activity does
+    /// not match the expected operator and local submission.
     pub async fn accept_operator(
         self,
         expected: OperatorExpectation,
@@ -218,6 +223,11 @@ impl<S: Stamp> TvcProvenance<S> {
 
     /// Authenticates the quorum key against the caller's intent and submitted request.
     /// Both acceptance and rejection retain the facts collected during verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Rejected`] if proof verification fails or the activity does
+    /// not match the expected quorum and local submission.
     pub async fn accept_quorum(
         self,
         expected: QuorumExpectation,

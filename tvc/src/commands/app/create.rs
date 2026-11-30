@@ -66,6 +66,9 @@ struct Overrides {
     enable_static_egress_ips: bool,
 }
 
+/// # Errors
+/// Returns an error if input resolution, configuration validation, app creation, terminal
+/// output, or saving the local configuration fails. The app can already exist if saving fails.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: turnkey::Config) -> Result<Outcome> {
     let app_config = if ctx.is_non_interactive() {

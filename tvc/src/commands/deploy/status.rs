@@ -29,6 +29,10 @@ pub struct Args {
 }
 
 /// Run the deploy status command.
+///
+/// # Errors
+/// Returns an error if authentication fails, required deployment or app data is unavailable, or the
+/// manifest approvals cannot be decoded or validated.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let auth = crate::client::build_client(&config).await?;
