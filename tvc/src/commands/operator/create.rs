@@ -258,26 +258,23 @@ impl Run for Args {
                     .context("No active organization. Run `tvc login` first.")?;
                 let org_alias = org_alias.clone();
 
-                let serial = match serial {
-                    Some(serial) => {
-                        ensure!(
-                            config.yubikeys.contains(serial),
-                            "YubiKey {serial} is not in the device registry; install its \
-                             certificates and run `tvc keys refresh-yubikey --serial {serial}` \
-                             first"
-                        );
-                        serial
-                    }
-                    None => {
-                        let registered = config.yubikeys.serials().collect::<Vec<_>>();
-                        match registered.as_slice() {
-                            [] => bail!(
-                                "no YubiKeys are registered; complete the external setup and run \
-                                 `tvc keys refresh-yubikey` first"
-                            ),
-                            [sole] => *sole,
-                            _ => prompts::select("YubiKey to use as the operator", registered)?,
-                        }
+                let serial = if let Some(serial) = serial {
+                    ensure!(
+                        config.yubikeys.contains(serial),
+                        "YubiKey {serial} is not in the device registry; install its \
+                         certificates and run `tvc keys refresh-yubikey --serial {serial}` \
+                         first"
+                    );
+                    serial
+                } else {
+                    let registered = config.yubikeys.serials().collect::<Vec<_>>();
+                    match registered.as_slice() {
+                        [] => bail!(
+                            "no YubiKeys are registered; complete the external setup and run \
+                             `tvc keys refresh-yubikey` first"
+                        ),
+                        [sole] => *sole,
+                        _ => prompts::select("YubiKey to use as the operator", registered)?,
                     }
                 };
                 let record = org
