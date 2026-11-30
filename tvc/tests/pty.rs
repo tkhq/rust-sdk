@@ -472,7 +472,7 @@ fn write_hosted_org_config(home: &Path, saved_operator_ids: &[&str]) -> String {
         last_created_app_id: HashMap::new(),
         last_operator_ids: HashMap::from([(
             "hosted-org".to_string(),
-            saved_operator_ids.iter().map(|id| id.to_string()).collect(),
+            saved_operator_ids.iter().map(ToString::to_string).collect(),
         )]),
         extra: toml::Table::new(),
     };

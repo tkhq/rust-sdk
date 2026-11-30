@@ -620,6 +620,7 @@ mod tests {
     use crate::yubikey::SlotStatus;
     use crate::yubikey::test_support::{self, FakeDevice};
     use std::collections::BTreeMap;
+    use std::error::Error as StdError;
     use std::path::PathBuf;
 
     fn hosted_record() -> OperatorRecord {
@@ -779,7 +780,7 @@ mod tests {
             serde_json::to_value(crate::errors::classify(&error).code).unwrap(),
             serde_json::json!("malformed_response")
         );
-        assert!(error.chain().any(|cause| cause.is::<uuid::Error>()));
+        assert!(error.chain().any(<dyn StdError>::is::<uuid::Error>));
     }
 
     #[test]
