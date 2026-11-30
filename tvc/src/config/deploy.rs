@@ -269,7 +269,7 @@ impl DeployConfig {
             });
         }
         if !valid_instance_size(self.instance_size_cpus, self.instance_size_ram) {
-            errors.push(DeployConfigValidationError::InvalidInstanceSize)
+            errors.push(DeployConfigValidationError::InvalidInstanceSize);
         }
 
         DeployConfigValidationErrors::ok_or_errors(errors)
