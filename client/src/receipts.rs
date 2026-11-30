@@ -713,7 +713,7 @@ mod tests {
         fn completed(self) -> T {
             match self {
                 Self::Completed(value) => value,
-                other => panic!("expected completion, got {other:?}"),
+                Self::Pending { .. } => panic!("expected completion, got {self:?}"),
             }
         }
     }

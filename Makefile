@@ -66,6 +66,7 @@ CLIPPY_FLAGS += -D clippy::unnecessary_debug_formatting
 CLIPPY_FLAGS += -D clippy::missing_fields_in_debug
 CLIPPY_FLAGS += -D clippy::return_self_not_must_use
 CLIPPY_FLAGS += -D clippy::format_push_string
+CLIPPY_FLAGS += -D clippy::match_wildcard_for_single_variants
 
 .PHONY: lint
 lint:
