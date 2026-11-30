@@ -6,7 +6,7 @@ use syn::{
     TypePath,
 };
 
-/// List of (struct_name, field_name) pairs where Vec<u8> fields should be
+/// List of (`struct_name`, `field_name`) pairs where Vec<u8> fields should be
 /// serialized/deserialized as base64.
 const BASE64_FIELDS: &[(&str, &str)] = &[
     ("TvcManifest", "manifest"),
@@ -28,7 +28,7 @@ const BASE64_FIELDS: &[(&str, &str)] = &[
 pub(crate) fn transform(content: &str) -> String {
     let mut syntax_tree = syn::parse_file(content).expect("Unable to parse file");
 
-    for item in syntax_tree.items.iter_mut() {
+    for item in &mut syntax_tree.items {
         transform_item(item);
     }
 
@@ -61,7 +61,7 @@ fn transform_item(item: &mut syn::Item) {
 
 /// Function to mutate `enum`s.
 /// The main things to fix here are:
-/// - rename variants to UPPER_SNAKE_CASE so that serde knows how to parse incoming JSON
+/// - rename variants to `UPPER_SNAKE_CASE` so that serde knows how to parse incoming JSON
 ///   (for example: `"activityType": "ACTIVITY_TYPE_SIGN_RAW_PAYLOAD"`)
 /// - remove prost annotations, traits and attributes given we don't need them for JSON serialization
 fn mutate_enum(enum_item: &syn::ItemEnum) -> TokenStream {
@@ -201,8 +201,7 @@ fn mutate_struct(struct_value: &syn::ItemStruct) -> TokenStream {
             if field
                 .ident
                 .as_ref()
-                .map(|i| i == "inner" || i == "token_or_claims")
-                .unwrap_or(false)
+                .is_some_and(|i| i == "inner" || i == "token_or_claims")
             {
                 field.attrs.push(syn::parse_quote!(
                     #[serde(flatten)]
@@ -273,7 +272,7 @@ fn strip_prost_derive_from_attr(attr: &syn::Attribute) -> Option<proc_macro2::To
     })
 }
 
-/// Adds base64 serialization for Vec<u8> (and Option<Vec<u8>>) fields listed in BASE64_FIELDS.
+/// Adds base64 serialization for Vec<u8> (and Option<Vec<u8>>) fields listed in `BASE64_FIELDS`.
 /// Returns true if the field was mutated.
 pub fn add_serde_as_for_base64(field: &mut Field, struct_name: &str) -> bool {
     let field_name = match &field.ident {
@@ -308,9 +307,8 @@ pub fn add_serde_as_for_base64(field: &mut Field, struct_name: &str) -> bool {
 fn is_vec_u8(ty: &Type) -> bool {
     match ty {
         Type::Path(TypePath { qself: None, path }) => {
-            let seg = match path.segments.last() {
-                Some(s) => s,
-                None => return false,
+            let Some(seg) = path.segments.last() else {
+                return false;
             };
 
             if seg.ident == "Vec" {
@@ -333,9 +331,8 @@ fn is_vec_u8(ty: &Type) -> bool {
 fn is_option_vec_u8(ty: &Type) -> bool {
     match ty {
         Type::Path(TypePath { qself: None, path }) => {
-            let seg = match path.segments.last() {
-                Some(s) => s,
-                None => return false,
+            let Some(seg) = path.segments.last() else {
+                return false;
             };
 
             if seg.ident == "Option" {
@@ -362,9 +359,8 @@ pub fn add_serde_as_for_large_int(field: &mut Field) -> bool {
 
     match &field.ty {
         Type::Path(TypePath { qself: None, path }) => {
-            let seg = match path.segments.last() {
-                Some(s) => s,
-                None => return false,
+            let Some(seg) = path.segments.last() else {
+                return false;
             };
 
             // Plain large int: path must be a single segment like `u64`
@@ -399,7 +395,7 @@ pub fn add_serde_as_for_large_int(field: &mut Field) -> bool {
 }
 
 struct EnumField {
-    /// Fully qualified type name, e.g., "super::my::proto::EnumName"
+    /// Fully qualified type name, e.g., "`super::my::proto::EnumName`"
     name: String,
     /// Is this enum a Vec<...>
     repeated: bool,
@@ -423,9 +419,8 @@ fn extract_field_enum_type(field: &syn::Field) -> Option<EnumField> {
 
         // Extract the token stream inside the parentheses of #[prost(...)]
         let parser = Punctuated::<syn::Meta, Token![,]>::parse_terminated;
-        let metas = match parser.parse2(meta_list.tokens.clone()) {
-            Ok(m) => m,
-            Err(_) => continue,
+        let Ok(metas) = parser.parse2(meta_list.tokens.clone()) else {
+            continue;
         };
 
         for meta in metas {
@@ -465,15 +460,17 @@ fn should_add_default(ty: &syn::Type) -> bool {
 
             matches!(
                 ident.as_deref(),
-                Some("Option")
-                    | Some("Vec")
-                    | Some("bool")
-                    | Some("u32")
-                    | Some("i32")
-                    | Some("u64")
-                    | Some("i64")
-                    | Some("HashMap")
-                    | Some("BTreeMap")
+                Some(
+                    "Option"
+                        | "Vec"
+                        | "bool"
+                        | "u32"
+                        | "i32"
+                        | "u64"
+                        | "i64"
+                        | "HashMap"
+                        | "BTreeMap"
+                )
             )
         }
         _ => false,

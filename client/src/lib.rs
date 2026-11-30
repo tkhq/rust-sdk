@@ -256,6 +256,10 @@ impl<S: Stamp> TurnkeyClientBuilder<S> {
         self
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if no API key was configured or the HTTP client could
+    /// not be built.
     pub fn build(mut self) -> Result<TurnkeyClient<S>, TurnkeyClientError> {
         if self.timeout.is_none() {
             self.reqwest_builder = self.reqwest_builder.timeout(Duration::from_secs(20));
@@ -383,7 +387,7 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// for subsequent proof verification.
     ///
     /// Given the Turnkey API is backwards-compatible, this function can be used to submit old versions of activities.
-    /// For example, if the latest version for create_sub_organization is "ACTIVITY_TYPE_CREATE_SUB_ORGANIZATION_V7",
+    /// For example, if the latest version for `create_sub_organization` is "`ACTIVITY_TYPE_CREATE_SUB_ORGANIZATION_V7`",
     /// you may want to use `process_activity` to process `ACTIVITY_TYPE_CREATE_SUB_ORGANIZATION_V6`. Note that this
     /// requires manually setting the correct URL and activity request type.
     /// The response is a generic Activity. If you're invoking this function manually you'll have to manually look at
@@ -425,7 +429,6 @@ impl<S: Stamp> TurnkeyClient<S> {
 
                     let delay = self.retry_config.compute_delay(retry_count);
                     tokio::time::sleep(delay).await;
-                    continue;
                 }
                 ActivityStatus::Failed => {
                     return Err(TurnkeyClientError::ActivityFailed(activity.failure));
@@ -445,6 +448,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     }
 
     /// Returns the current timestamp as a u128.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the system clock is before the Unix epoch.
     pub fn current_timestamp(&self) -> u128 {
         let now = SystemTime::now();
 
@@ -456,11 +463,17 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Processes a `Request` (at `path`) by:
     /// * Serializing the request to JSON
     /// * Signing the request with the client's API key
-    /// * POSTing the POST body and the associated stamp to the Turnkey API
+    /// * `POSTing` the POST body and the associated stamp to the Turnkey API
     ///
-    /// This function is generic and can handle POSTing queries or activities.
+    /// This function is generic and can handle `POSTing` queries or activities.
     /// It does not retry based on activity status or return a local submission
     /// receipt. Use an activity method when Pending retries are needed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if request serialization, stamping, or transport fails,
+    /// or if the server returns a refused redirect, an unsuccessful HTTP
+    /// status, or a response with an invalid content type or body.
     pub async fn process_request<Request, Response>(
         &self,
         request: &Request,
@@ -547,6 +560,11 @@ impl<S: Stamp> TurnkeyClient<S> {
 
 impl<S: Stamp> TurnkeyClient<S> {
     /// Imports one UTF-8 secret and returns the created secret ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either activity fails, the server returns an
+    /// unexpected result, or the secret cannot be encrypted for the enclave.
     pub async fn import_secret(
         &self,
         organization_id: String,
@@ -639,6 +657,12 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Takes a slice so that any number of secrets exports in a single
     /// activity. The singular name is only because `export_secrets` is the
     /// generated method this one is built on.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the export activity fails, the server returns an
+    /// unexpected result, or the encrypted transport cannot be set up or used
+    /// to decrypt the returned secrets.
     pub async fn export_secret(
         &self,
         organization_id: String,
@@ -745,7 +769,7 @@ mod test {
             .retry_config(RetryConfig {
                 initial_delay: Duration::from_millis(50),
                 multiplier: 2.0,
-                max_delay: Duration::from_millis(1000),
+                max_delay: Duration::from_secs(1),
                 max_retries: 3,
             })
             .build()
@@ -762,7 +786,7 @@ mod test {
             .retry_config(RetryConfig {
                 initial_delay: Duration::from_millis(50),
                 multiplier: 2.0,
-                max_delay: Duration::from_millis(1000),
+                max_delay: Duration::from_secs(1),
                 max_retries: 3,
             })
             .build()
@@ -1074,7 +1098,7 @@ mod test {
                 assert_eq!(
                     res.sub_organization_id,
                     "d047f3a2-6c66-40ee-ab71-95f8a0148fe3"
-                )
+                );
             }
             _other => {
                 panic!("didn't match on the right type!")
@@ -1117,7 +1141,7 @@ mod test {
                 assert_eq!(
                     res.sub_organization_uuid,
                     "35e5c619-ba95-417c-bb48-b16f1543aea0"
-                )
+                );
             }
             _other => {
                 panic!("didn't match on the right type!")

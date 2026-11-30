@@ -5,7 +5,7 @@ use std::fs;
 use tempfile::TempDir;
 use turnkey_api_key_stamper::TurnkeyP256ApiKey;
 use tvc::config::turnkey::{
-    Config, KeyCurve, OperatorKind, OperatorRecord, OrgConfig, StoredApiKey,
+    Config, KeyCurve, OperatorKind, OperatorRecord, OrgConfig, StoredApiKey, YubiKeyRegistry,
 };
 
 const ENV_ORG_ID: &str = "TVC_ORG_ID";
@@ -113,7 +113,7 @@ fn auth_falls_back_to_disk_config_when_required_env_vars_are_unset() {
                 extra: toml::Table::new(),
             },
         )]),
-        yubikeys: Default::default(),
+        yubikeys: YubiKeyRegistry::default(),
         last_created_app_id: HashMap::new(),
         last_operator_ids: HashMap::new(),
         extra: toml::Table::new(),

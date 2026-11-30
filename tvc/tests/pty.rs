@@ -4,7 +4,7 @@
 //! code path is exercised end-to-end.
 //!
 //! Gated `#[cfg(unix)]` because `rexpect` uses Unix PTYs; Windows users hit
-//! inquire via ConPTY in production, but we don't test that surface here.
+//! inquire via `ConPTY` in production, but we don't test that surface here.
 
 #![cfg(unix)]
 
@@ -22,7 +22,7 @@ use turnkey_api_key_stamper::TurnkeyP256ApiKey;
 use tvc::config::app::KNOWN_QUORUM_KEY;
 use tvc::config::turnkey::{
     Config, HostedOperatorRecord, KeyCurve, OperatorKind, OperatorRecord, OperatorRecordKind,
-    OrgConfig, StoredApiKey, YubiKeyOperatorRecord, YubiKeySerial,
+    OrgConfig, StoredApiKey, YubiKeyOperatorRecord, YubiKeyRegistry, YubiKeySerial,
 };
 
 /// Default per-step timeout. Generous enough for CI-runner cold cargo builds
@@ -42,17 +42,14 @@ fn spawn(args: &str) -> PtySession {
 /// terminal width gets a line break injected at an arbitrary point, so the
 /// text is matched as a regex that accepts a break between any two characters.
 fn exp_wrapped(session: &mut PtySession, text: &str) {
-    let pattern: String = text
-        .chars()
-        .map(|c| {
-            let escaped = if r"\.+*?()|[]{}^$".contains(c) {
-                format!(r"\{c}")
-            } else {
-                c.to_string()
-            };
-            format!("{escaped}[\r\n]*")
-        })
-        .collect();
+    let mut pattern = String::new();
+    for c in text.chars() {
+        if r"\.+*?()|[]{}^$".contains(c) {
+            pattern.push('\\');
+        }
+        pattern.push(c);
+        pattern.push_str("[\r\n]*");
+    }
     session
         .exp_regex(&pattern)
         .unwrap_or_else(|e| panic!("expected (wrap-tolerant) {text:?}: {e}"));
@@ -468,11 +465,11 @@ fn write_hosted_org_config(home: &Path, saved_operator_ids: &[&str]) -> String {
                 extra: toml::Table::new(),
             },
         )]),
-        yubikeys: Default::default(),
+        yubikeys: YubiKeyRegistry::default(),
         last_created_app_id: HashMap::new(),
         last_operator_ids: HashMap::from([(
             "hosted-org".to_string(),
-            saved_operator_ids.iter().map(|id| id.to_string()).collect(),
+            saved_operator_ids.iter().map(ToString::to_string).collect(),
         )]),
         extra: toml::Table::new(),
     };
@@ -799,7 +796,7 @@ fn login_selects_among_multiple_yubikey_operators() {
                 extra: toml::Table::new(),
             },
         )]),
-        yubikeys: Default::default(),
+        yubikeys: YubiKeyRegistry::default(),
         last_created_app_id: HashMap::new(),
         last_operator_ids: HashMap::new(),
         extra: toml::Table::new(),

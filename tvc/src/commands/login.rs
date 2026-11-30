@@ -93,6 +93,9 @@ struct LoginPlan {
     yubikey_serial: Option<YubiKeySerial>,
 }
 
+/// # Errors
+/// Returns an error if login inputs cannot be resolved, the operator setup fails, or the profile
+/// cannot be saved.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     debug!(
@@ -115,6 +118,14 @@ pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome
 /// any local operator key files on disk. YubiKey operator references vanish
 /// with the profile, but the devices and their shared registry entries are
 /// never touched.
+///
+/// # Panics
+///
+/// Panics if the profile disappears from the in-memory configuration after selection.
+///
+/// # Errors
+/// Returns an error if required input is missing, profile selection or confirmation fails, or
+/// terminal output, saving the updated configuration, or deleting its key files fails.
 pub async fn run_delete(ctx: &mut StdCtx, args: DeleteArgs, mut config: Config) -> Result<Outcome> {
     let is_non_interactive = ctx.is_non_interactive();
     debug!(
@@ -299,35 +310,34 @@ pub async fn run_delete(ctx: &mut StdCtx, args: DeleteArgs, mut config: Config) 
 /// with a picker when no query is given; a query that matches nothing is handled
 /// by `find_org` returning `None`.
 fn resolve_profile_alias(config: &Config, org: Option<String>) -> Result<String> {
-    match org {
-        Some(query) => match find_org(config, &query) {
+    if let Some(query) = org {
+        match find_org(config, &query) {
             Some((alias, _)) => Ok(alias.clone()),
             None => bail!(
                 "Login profile '{query}' not found. \
-                 Run `tvc login` to see configured profiles."
+             Run `tvc login` to see configured profiles."
             ),
-        },
-        None => {
-            // Reached only in interactive mode; a non-interactive run without
-            // --org is rejected up front in `run_delete` before we get here.
-            if config.orgs.is_empty() {
-                bail!("No login profiles to delete.");
-            }
-            // Active profile first, then the rest in config order.
-            let (active, others): (Vec<_>, Vec<_>) = config
-                .orgs
-                .iter()
-                .map(|(alias, org)| ProfileChoice {
-                    alias: alias.as_str(),
-                    org_id: org.id.as_str(),
-                    is_active: config.active_org.as_deref() == Some(alias.as_str()),
-                })
-                .partition(|choice| choice.is_active);
-            let choices: Vec<_> = active.into_iter().chain(others).collect();
-            Ok(prompts::select("Select profile to delete", choices)?
-                .alias
-                .to_string())
         }
+    } else {
+        // Reached only in interactive mode; a non-interactive run without
+        // --org is rejected up front in `run_delete` before we get here.
+        if config.orgs.is_empty() {
+            bail!("No login profiles to delete.");
+        }
+        // Active profile first, then the rest in config order.
+        let (active, others): (Vec<_>, Vec<_>) = config
+            .orgs
+            .iter()
+            .map(|(alias, org)| ProfileChoice {
+                alias: alias.as_str(),
+                org_id: org.id.as_str(),
+                is_active: config.active_org.as_deref() == Some(alias.as_str()),
+            })
+            .partition(|choice| choice.is_active);
+        let choices: Vec<_> = active.into_iter().chain(others).collect();
+        Ok(prompts::select("Select profile to delete", choices)?
+            .alias
+            .to_string())
     }
 }
 
@@ -686,26 +696,23 @@ fn prompt_for_new_org_inputs(
         )? {
             OperatorKeyChoice::Local => NewOrgOperatorPlan::Local,
             OperatorKeyChoice::Yubikey => {
-                let serial = match serial {
-                    Some(serial) => {
-                        ensure!(
-                            config.yubikeys.contains(serial),
-                            "YubiKey {serial} is not in the device registry; install its \
-                             certificates and run `tvc keys refresh-yubikey --serial {serial}` \
-                             first"
-                        );
-                        serial
-                    }
-                    None => {
-                        let registered = config.yubikeys.serials().collect::<Vec<_>>();
-                        match registered.as_slice() {
-                            [] => bail!(
-                                "no YubiKeys are registered; complete the external setup and run \
-                                 `tvc keys refresh-yubikey` first"
-                            ),
-                            [sole] => *sole,
-                            _ => prompts::select("YubiKey to use as the operator", registered)?,
-                        }
+                let serial = if let Some(serial) = serial {
+                    ensure!(
+                        config.yubikeys.contains(serial),
+                        "YubiKey {serial} is not in the device registry; install its \
+                         certificates and run `tvc keys refresh-yubikey --serial {serial}` \
+                         first"
+                    );
+                    serial
+                } else {
+                    let registered = config.yubikeys.serials().collect::<Vec<_>>();
+                    match registered.as_slice() {
+                        [] => bail!(
+                            "no YubiKeys are registered; complete the external setup and run \
+                             `tvc keys refresh-yubikey` first"
+                        ),
+                        [sole] => *sole,
+                        _ => prompts::select("YubiKey to use as the operator", registered)?,
                     }
                 };
 
@@ -1085,7 +1092,7 @@ impl Display for LoggedIn {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 Successfully logged in!
 
 Organization: {} ({})
@@ -1093,7 +1100,7 @@ User: {} ({})
 Active Org: {}
 
 Credentials
-  API public key:        {}"#,
+  API public key:        {}",
             self.organization_name,
             self.organization_id,
             self.username,
@@ -1108,13 +1115,13 @@ Credentials
                 operator_key_path,
             } => write!(
                 f,
-                r#"
+                r"
   Operator public key:   {operator_public_key}
 
 Saved to
   Config file:    {}
   API key:        {}
-  Operator key:   {operator_key_path}"#,
+  Operator key:   {operator_key_path}",
                 self.config_file_path, self.api_key_path,
             ),
             LoggedInOperator::Hosted {
@@ -1123,13 +1130,13 @@ Saved to
                 operator_public_key,
             } => write!(
                 f,
-                r#"
+                r"
   Operator public key:   {operator_public_key}
   Hosted operator:       {operator_name} ({operator_id})
 
 Saved to
   Config file:    {}
-  API key:        {}"#,
+  API key:        {}",
                 self.config_file_path, self.api_key_path,
             ),
             LoggedInOperator::Yubikey {
@@ -1138,13 +1145,13 @@ Saved to
                 operator_public_key,
             } => write!(
                 f,
-                r#"
+                r"
   Operator public key:   {operator_public_key}
   YubiKey operator:      {operator_name} (serial {serial})
 
 Saved to
   Config file:    {}
-  API key:        {}"#,
+  API key:        {}",
                 self.config_file_path, self.api_key_path,
             ),
         }
@@ -1156,7 +1163,7 @@ mod tests {
     use super::*;
     use crate::config::turnkey::{
         API_BASE_URL_DEV, API_BASE_URL_PREPROD, DASHBOARD_URL_DEV, DASHBOARD_URL_PREPROD,
-        DASHBOARD_URL_PROD, OperatorKind, OperatorRecord,
+        DASHBOARD_URL_PROD, OperatorKind, OperatorRecord, YubiKeyRegistry,
     };
     use std::collections::{BTreeMap, HashMap};
     use std::path::PathBuf;
@@ -1328,7 +1335,7 @@ mod tests {
                     extra: toml::Table::new(),
                 },
             )]),
-            yubikeys: Default::default(),
+            yubikeys: YubiKeyRegistry::default(),
             last_created_app_id: HashMap::new(),
             last_operator_ids: HashMap::new(),
             extra: toml::Table::new(),

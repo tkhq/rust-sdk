@@ -9,7 +9,7 @@ use std::fmt::{self, Display, Formatter};
 use std::path::PathBuf;
 use tracing::instrument;
 
-pub(crate) const LONG_ABOUT: &str = r#"
+pub(crate) const LONG_ABOUT: &str = r"
 Write the agent skills bundled with this tvc release to a skills directory.
 
 Skills follow the open Agent Skills format (SKILL.md), which is read by Claude
@@ -20,7 +20,7 @@ this command after upgrading tvc.
 By default the skills are written to ./.claude/skills (the project-level
 directory). Use --global for ~/.claude/skills, or --dir for any other skills
 root. Files you have modified locally are never overwritten unless --force is
-passed; unmodified and absent files are always safe to (re)write."#;
+passed; unmodified and absent files are always safe to (re)write.";
 
 /// The skill directories bundled into the binary, as
 /// `(path relative to the skills root, content)`.
@@ -103,6 +103,10 @@ pub struct Args {
 }
 
 /// Run the skills save command.
+///
+/// # Errors
+/// Returns an error if the global destination cannot be resolved, files conflict without `--force`,
+/// or the skill files cannot be read or installed.
 #[instrument(skip_all)]
 pub fn run(args: Args) -> Result<Outcome> {
     let dest = match (args.dir, args.global) {
@@ -185,10 +189,10 @@ impl Display for SkillsSaved {
         }
         write!(
             f,
-            r#"
+            r"
 Tools that support the Agent Skills format (Claude Code, Codex, Cursor, ...)
 discover skills in this directory. The skills describe the tvc CLI at this
-binary's version; re-run `tvc skills save` after upgrading tvc."#
+binary's version; re-run `tvc skills save` after upgrading tvc."
         )
     }
 }

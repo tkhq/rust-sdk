@@ -87,9 +87,9 @@ fn render(
 
     let _ = writeln!(
         report,
-        r#"PASS  The pinned Signer endorsed the boot attestation.
+        r"PASS  The pinned Signer endorsed the boot attestation.
 PASS  The attestation signature and certificate chain verified to the AWS Nitro root at issuance.
-PASS  The manifest, enclave measurements, and ephemeral key matched the attested values."#
+PASS  The manifest, enclave measurements, and ephemeral key matched the attested values."
     );
     match facts.acceptance() {
         AcceptanceEvidence::Operator {
@@ -100,10 +100,10 @@ PASS  The manifest, enclave measurements, and ephemeral key matched the attested
         } => {
             let _ = writeln!(
                 report,
-                r#"PASS  Attested enclave keys signed the encryption and signing claims.
+                r"PASS  Attested enclave keys signed the encryption and signing claims.
 PASS  Both claims matched the original saved request.
 PASS  The organization and derivation paths matched the request.
-PASS  The returned wallet and distinct role keys matched the signed claims."#
+PASS  The returned wallet and distinct role keys matched the signed claims."
             );
             row(&mut report, "Organization", organization);
             row(&mut report, "Derivation base path", base_path);
@@ -119,10 +119,10 @@ PASS  The returned wallet and distinct role keys matched the signed claims."#
         } => {
             let _ = writeln!(
                 report,
-                r#"PASS  An attested enclave key signed the quorum-key claim.
+                r"PASS  An attested enclave key signed the quorum-key claim.
 PASS  The claim matched the original saved request.
 PASS  The organization, threshold, and recipient order matched the request.
-PASS  The returned quorum key ID and public key matched the signed claim."#
+PASS  The returned quorum key ID and public key matched the signed claim."
             );
             row(&mut report, "Organization", organization);
             row(
@@ -374,14 +374,14 @@ mod tests {
         let result = operator_acceptance(json!([])).await;
         let result = result.unwrap_err();
         let expected = format!(
-            r#"HOSTED OPERATOR VERIFICATION · production
+            r"HOSTED OPERATOR VERIFICATION · production
   Local operation ID: {}
   Activity queried: [warning: escaped control characters] activity-1\n\u{{1b}}[2Jlabel
   Pinned Signer quorum key: {}
 
 FAIL  claim set and caller intent
   Verification stopped at this check.
-"#,
+",
             Uuid::nil(),
             hex::encode(result.facts().signer_quorum_key().as_ref())
         );

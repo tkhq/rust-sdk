@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use tempfile::TempDir;
 use tvc::config::turnkey::{
-    Config, OperatorRecord, OperatorRecordKind, OrgConfig, YubiKeyOperatorRecord, YubiKeyRegistry,
-    YubiKeyRegistryEntry,
+    Config, OperatorKind, OperatorRecord, OperatorRecordKind, OrgConfig, YubiKeyOperatorRecord,
+    YubiKeyRegistry, YubiKeyRegistryEntry,
 };
 
 const NON_INTERACTIVE_ENV: &str = "TVC_NON_INTERACTIVE";
@@ -46,7 +46,7 @@ fn org_with_yubikey_operator() -> OrgConfig {
         id: "org-test".to_string(),
         api_key_path: "/keys/api.json".into(),
         api_base_url: "http://127.0.0.1:1".to_string(),
-        default_operator_kind: Default::default(),
+        default_operator_kind: OperatorKind::default(),
         operators: vec![OperatorRecord {
             name: "yubikey".to_string(),
             kind: OperatorRecordKind::Yubikey(YubiKeyOperatorRecord {

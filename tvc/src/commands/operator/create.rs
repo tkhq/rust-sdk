@@ -258,26 +258,23 @@ impl Run for Args {
                     .context("No active organization. Run `tvc login` first.")?;
                 let org_alias = org_alias.clone();
 
-                let serial = match serial {
-                    Some(serial) => {
-                        ensure!(
-                            config.yubikeys.contains(serial),
-                            "YubiKey {serial} is not in the device registry; install its \
-                             certificates and run `tvc keys refresh-yubikey --serial {serial}` \
-                             first"
-                        );
-                        serial
-                    }
-                    None => {
-                        let registered = config.yubikeys.serials().collect::<Vec<_>>();
-                        match registered.as_slice() {
-                            [] => bail!(
-                                "no YubiKeys are registered; complete the external setup and run \
-                                 `tvc keys refresh-yubikey` first"
-                            ),
-                            [sole] => *sole,
-                            _ => prompts::select("YubiKey to use as the operator", registered)?,
-                        }
+                let serial = if let Some(serial) = serial {
+                    ensure!(
+                        config.yubikeys.contains(serial),
+                        "YubiKey {serial} is not in the device registry; install its \
+                         certificates and run `tvc keys refresh-yubikey --serial {serial}` \
+                         first"
+                    );
+                    serial
+                } else {
+                    let registered = config.yubikeys.serials().collect::<Vec<_>>();
+                    match registered.as_slice() {
+                        [] => bail!(
+                            "no YubiKeys are registered; complete the external setup and run \
+                             `tvc keys refresh-yubikey` first"
+                        ),
+                        [sole] => *sole,
+                        _ => prompts::select("YubiKey to use as the operator", registered)?,
                     }
                 };
                 let record = org
@@ -319,9 +316,9 @@ impl Run for Args {
 
                 config.save().await.with_context(|| {
                     format!(
-                        r#"the YubiKey operator could not be saved; re-running this command is safe, or restore this under the active organization in tvc.config.toml:
+                        r"the YubiKey operator could not be saved; re-running this command is safe, or restore this under the active organization in tvc.config.toml:
 
-{record_recovery}{default_note}"#
+{record_recovery}{default_note}"
                     )
                 })?;
 
@@ -525,14 +522,14 @@ impl Display for OperatorCreated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Hosted operator created!
+            r"Hosted operator created!
 Operator name: {}
 Operator ID: {}
 Wallet ID: {}
 Encryption public key: {}
 Signing public key: {}
 Composite public key: {}
-Saved: true"#,
+Saved: true",
             TerminalText(&self.name).single_line(),
             self.operator_id,
             self.wallet_id,
@@ -572,11 +569,11 @@ impl Display for YubikeyOperatorAdded {
 
         write!(
             f,
-            r#"YubiKey operator added!
+            r"YubiKey operator added!
 
 Operator name:       {}
 Serial:              {}
-Operator public key: {}{default_note}"#,
+Operator public key: {}{default_note}",
             TerminalText(&self.name).single_line(),
             self.serial,
             self.operator_public_key
@@ -607,8 +604,8 @@ fn recovery_toml(alias: &str, record: &OperatorRecord) -> Result<String> {
     let record =
         toml::to_string_pretty(record).context("failed to serialize operator recovery record")?;
     Ok(format!(
-        r#"[[orgs.{quoted_alias}.operators]]
-{}"#,
+        r"[[orgs.{quoted_alias}.operators]]
+{}",
         record.trim()
     ))
 }
@@ -620,6 +617,7 @@ mod tests {
     use crate::yubikey::SlotStatus;
     use crate::yubikey::test_support::{self, FakeDevice};
     use std::collections::BTreeMap;
+    use std::error::Error as StdError;
     use std::path::PathBuf;
 
     fn hosted_record() -> OperatorRecord {
@@ -779,7 +777,7 @@ mod tests {
             serde_json::to_value(crate::errors::classify(&error).code).unwrap(),
             serde_json::json!("malformed_response")
         );
-        assert!(error.chain().any(|cause| cause.is::<uuid::Error>()));
+        assert!(error.chain().any(<dyn StdError>::is::<uuid::Error>));
     }
 
     #[test]

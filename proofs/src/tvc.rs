@@ -143,6 +143,11 @@ impl<S: Stamp> TvcProvenance<S> {
 
     /// Authenticates both operator roles against the caller's intent and submitted request.
     /// Both acceptance and rejection retain the facts collected during verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Rejected`] if proof verification fails or the activity does
+    /// not match the expected operator and local submission.
     pub async fn accept_operator(
         self,
         expected: OperatorExpectation,
@@ -218,6 +223,11 @@ impl<S: Stamp> TvcProvenance<S> {
 
     /// Authenticates the quorum key against the caller's intent and submitted request.
     /// Both acceptance and rejection retain the facts collected during verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Rejected`] if proof verification fails or the activity does
+    /// not match the expected quorum and local submission.
     pub async fn accept_quorum(
         self,
         expected: QuorumExpectation,
@@ -316,29 +326,26 @@ impl<S: Stamp> TvcProvenance<S> {
                 .checks
                 .record(ParsedAppProof::check_ephemeral_key(proof))?;
             entry.ephemeral_key = Some(parsed.ephemeral_key().clone());
-            let boot = match boots
+            let boot = if let Some((boot, source)) = boots
                 .iter()
                 .find(|(boot, _)| boot.key() == parsed.ephemeral_key())
             {
-                Some((boot, source)) => {
-                    entry.boot = previous[*source].boot.clone();
-                    entry.boot_source_envelope = Some(*source);
-                    boot
-                }
-                None => {
-                    let lookup = self.lookup_boot_proof(organization, parsed.proof()).await;
-                    let raw = entry.checks.record(lookup)?;
-                    let mut evidence = BootObservation::default();
-                    let verified = self.endorsement.authenticate_boot(
-                        parsed.ephemeral_key(),
-                        raw,
-                        &mut entry.checks,
-                        &mut evidence,
-                    );
-                    entry.boot = Some(Arc::new(evidence));
-                    boots.push((verified?, index));
-                    &boots.last().expect("verified boot entry").0
-                }
+                entry.boot = previous[*source].boot.clone();
+                entry.boot_source_envelope = Some(*source);
+                boot
+            } else {
+                let lookup = self.lookup_boot_proof(organization, parsed.proof()).await;
+                let raw = entry.checks.record(lookup)?;
+                let mut evidence = BootObservation::default();
+                let verified = self.endorsement.authenticate_boot(
+                    parsed.ephemeral_key(),
+                    raw,
+                    &mut entry.checks,
+                    &mut evidence,
+                );
+                entry.boot = Some(Arc::new(evidence));
+                boots.push((verified?, index));
+                &boots.last().expect("verified boot entry").0
             };
             let authenticated = entry
                 .checks
@@ -2445,7 +2452,7 @@ mod tests {
             .unwrap()
             .sign(second.proof_payload.as_bytes());
         second.signature = hex::encode(signature.to_bytes());
-        let (_, facts) = verifier(capture_client(server.uri()))
+        let ((), facts) = verifier(capture_client(server.uri()))
             .claims_for_test(ORGANIZATION_ID, vec![first, second])
             .await
             .unwrap()

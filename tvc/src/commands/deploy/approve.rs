@@ -411,7 +411,9 @@ impl Run for Args {
             };
             let selected_key = candidate.public_key;
 
-            let expected_operator = if !args.skip_post {
+            let expected_operator = if args.skip_post {
+                None
+            } else {
                 fetched.as_ref().map(|fetched| {
                     let matches = fetched
                         .operators
@@ -435,8 +437,6 @@ impl Run for Args {
                     }
                 })
                 .transpose()?
-            } else {
-                None
             };
             let post_operator_id = expected_operator
                 .as_ref()
@@ -530,9 +530,9 @@ impl Run for Args {
 // it should probably be split up into submodules
 
 struct PostApprovalPlan<'a> {
-    manifest_id: Uuid,
-    operator_id: &'a Uuid,
-    deploy_id: Option<&'a Uuid>,
+    manifest: Uuid,
+    operator: &'a Uuid,
+    deployment: Option<&'a Uuid>,
 }
 
 /// What `post_approval_to_api` learned from the API: the created approval IDs
@@ -615,7 +615,7 @@ impl ApprovalOutput {
 #[cfg(test)]
 impl Default for ApprovalOutput {
     fn default() -> Self {
-        Self::WrittenTo(Default::default())
+        Self::WrittenTo(PathBuf::default())
     }
 }
 
@@ -637,12 +637,12 @@ impl fmt::Display for ApprovalPosted {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"{}
+            r"{}
 Approval posted successfully!
 
 Approval IDs: {:?}
 Manifest ID: {}
-Operator ID: {}"#,
+Operator ID: {}",
             self.approval_or_path, self.approval_ids, self.manifest_id, self.operator_id
         )?;
 
@@ -668,6 +668,10 @@ pub struct ApprovalGenerated(ApprovalOutput);
 #[derive(Display, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 /// Operator {operator_id} has already approved this manifest (approval ID: {approval_id}). Nothing to post.
+#[expect(
+    clippy::doc_markdown,
+    reason = "The doc comment is a displaydoc format string"
+)]
 pub struct ApprovalAlreadyPosted {
     operator_id: String,
     approval_id: String,
@@ -1029,9 +1033,9 @@ async fn run_with_resolved_inputs(
             }
 
             let plan = PostApprovalPlan {
-                manifest_id: target.manifest_id,
-                operator_id: &operator_id,
-                deploy_id: target.deploy_id.as_ref(),
+                manifest: target.manifest_id,
+                operator: &operator_id,
+                deployment: target.deploy_id.as_ref(),
             };
             let posted =
                 post_approval_to_api(ctx, plan, &approval, &inputs.manifest, config).await?;
@@ -1072,7 +1076,7 @@ async fn load_manifest(
     }
 }
 
-#[instrument(skip_all, fields(manifest_id = %plan.manifest_id, operator_id = %plan.operator_id, deploy_id = ?plan.deploy_id))]
+#[instrument(skip_all, fields(manifest_id = %plan.manifest, operator_id = %plan.operator, deploy_id = ?plan.deployment))]
 async fn post_approval_to_api(
     ctx: &mut StdCtx,
     plan: PostApprovalPlan<'_>,
@@ -1086,12 +1090,12 @@ async fn post_approval_to_api(
     let auth = crate::client::build_client(config).await?;
 
     let tvc_approval = TvcManifestApproval {
-        operator_id: plan.operator_id.to_string(),
+        operator_id: plan.operator.to_string(),
         signature: hex::encode(&approval.signature),
     };
 
     let intent = CreateTvcManifestApprovalsIntent {
-        manifest_id: plan.manifest_id.to_string(),
+        manifest_id: plan.manifest.to_string(),
         approvals: vec![tvc_approval],
     };
 
@@ -1106,7 +1110,7 @@ async fn post_approval_to_api(
         .await
         .context("failed to post manifest approval")?;
 
-    let quorum_reached = match plan.deploy_id {
+    let quorum_reached = match plan.deployment {
         Some(deploy_id) => {
             let request = GetTvcDeploymentRequest {
                 organization_id: auth.org_id.clone(),
@@ -1321,7 +1325,7 @@ fn review_pivot(ctx: &mut StdCtx, manifest: &VersionedManifest) -> anyhow::Resul
 
 fn render_quorum_members(members: &[QuorumMember]) -> String {
     let mut s = String::new();
-    for member in members.iter() {
+    for member in members {
         let alias = TerminalText(&member.alias).single_line();
         let _ = writeln!(s, "    {} ({})", alias, hex::encode(&member.pub_key));
     }

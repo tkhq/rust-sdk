@@ -7,6 +7,9 @@ use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 /// Read a file to string with contextual error information.
 ///
 /// Trims leading and trailing whitespace from the content.
+///
+/// # Errors
+/// Returns an error if the file cannot be read as UTF-8.
 pub async fn read_file_to_string(path: &Path) -> anyhow::Result<String> {
     let content = tokio::fs::read_to_string(path)
         .await
@@ -28,6 +31,9 @@ where
 }
 
 /// Write contents to a file with contextual error information.
+///
+/// # Errors
+/// Returns an error if the file cannot be written.
 pub async fn write_file(path: &Path, contents: impl AsRef<[u8]>) -> anyhow::Result<()> {
     tokio::fs::write(path, contents)
         .await

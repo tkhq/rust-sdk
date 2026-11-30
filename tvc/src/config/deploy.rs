@@ -154,6 +154,10 @@ impl DeployConfig {
     /// Non-placeholder fields are preserved unchanged so partial edits work.
     ///
     /// `saved_app_id` is offered as the default for the App ID prompt when set.
+    ///
+    /// # Errors
+    /// Returns an error if prompting fails, a required value is blank, or the pull-secret
+    /// instructions cannot be written.
     pub fn fill_interactively<W: Write, W2: Write>(
         &mut self,
         ctx: &mut Ctx<W, W2>,
@@ -227,6 +231,9 @@ impl DeployConfig {
         self.pivot_container_encrypted_pull_secret.as_deref() == Some(PULL_SECRET_PLACEHOLDER)
     }
 
+    /// # Errors
+    /// Returns the collected validation errors for placeholders, an invalid app ID, or an
+    /// unsupported instance size.
     pub fn validate(&self) -> Result<(), DeployConfigValidationErrors> {
         let mut errors = Vec::new();
         if self.app_id.starts_with("<FILL_IN") {
@@ -269,7 +276,7 @@ impl DeployConfig {
             });
         }
         if !valid_instance_size(self.instance_size_cpus, self.instance_size_ram) {
-            errors.push(DeployConfigValidationError::InvalidInstanceSize)
+            errors.push(DeployConfigValidationError::InvalidInstanceSize);
         }
 
         DeployConfigValidationErrors::ok_or_errors(errors)
@@ -277,13 +284,13 @@ impl DeployConfig {
 }
 
 fn valid_instance_size(cpus: Option<u32>, ram: Option<u32>) -> bool {
-    match (cpus, ram) {
-        (None, None) => true,         // defaults
-        (Some(2), Some(1)) => true,   // small
-        (Some(6), Some(24)) => true,  // medium
-        (Some(14), Some(48)) => true, // large
-        (_, _) => false,
-    }
+    matches!(
+        (cpus, ram),
+        (None, None) // defaults
+            | (Some(2), Some(1)) // small
+            | (Some(6), Some(24)) // medium
+            | (Some(14), Some(48)) // large
+    )
 }
 
 #[derive(Debug, Clone, Error)]

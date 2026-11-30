@@ -72,7 +72,7 @@ pub(super) fn timestamp(t: u64) -> Result<(), AttestError> {
     }
 }
 /// Optional field
-pub(super) fn public_key(pub_key: &Option<ByteBuf>) -> Result<(), AttestError> {
+pub(super) fn public_key(pub_key: Option<&ByteBuf>) -> Result<(), AttestError> {
     if let Some(key) = pub_key {
         (key.len() >= MIN_PUB_KEY_LEN && key.len() <= MAX_PUB_KEY_LEN)
             .then_some(())
@@ -82,15 +82,15 @@ pub(super) fn public_key(pub_key: &Option<ByteBuf>) -> Result<(), AttestError> {
     Ok(())
 }
 /// Optional field
-pub(super) fn user_data(data: &Option<ByteBuf>) -> Result<(), AttestError> {
+pub(super) fn user_data(data: Option<&ByteBuf>) -> Result<(), AttestError> {
     bytes_512(data)
 }
 /// Optional field
-pub(super) fn nonce(n: &Option<ByteBuf>) -> Result<(), AttestError> {
+pub(super) fn nonce(n: Option<&ByteBuf>) -> Result<(), AttestError> {
     bytes_512(n)
 }
 
-fn bytes_512(val: &Option<ByteBuf>) -> Result<(), AttestError> {
+fn bytes_512(val: Option<&ByteBuf>) -> Result<(), AttestError> {
     if let Some(val) = val
         && val.len() > 512
     {

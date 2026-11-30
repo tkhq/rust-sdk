@@ -42,6 +42,10 @@ struct OperatorPublicKey {
 struct PlaintextShares(Vec<Zeroizing<Vec<u8>>>);
 
 /// Run the quorum key generation command.
+///
+/// # Errors
+/// Returns an error if the configuration is unreadable or invalid, the output already exists, share
+/// generation or encryption fails, or the metadata cannot be serialized or written.
 pub async fn run(_ctx: &mut StdCtx, args: Args) -> Result<Outcome> {
     let config: QuorumKeyConfig =
         read_json_file(&args.config_file, "quorum key config file").await?;
@@ -86,9 +90,9 @@ impl Display for QuorumKeyGenerated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Quorum key metadata written to: {}
+            r"Quorum key metadata written to: {}
 Quorum Public Key: {}
-Threshold: {}"#,
+Threshold: {}",
             self.metadata_path, self.quorum_key_public, self.threshold
         )
     }

@@ -27,7 +27,7 @@ impl Default for RetryConfig {
 
 impl RetryConfig {
     /// Returns a `RetryConfig` which doesn't allow any retries
-    /// Use this if you do not want the TurnkeyClient to retry on your behalf.
+    /// Use this if you do not want the `TurnkeyClient` to retry on your behalf.
     /// If you need a retry configuration, look at `::default()`
     pub fn none() -> Self {
         RetryConfig {
@@ -40,6 +40,11 @@ impl RetryConfig {
 
     /// Computes the delay to wait after N attempts have been made.
     /// `attempt_count` starts at 1 because it never makes sense to wait before the first try.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the attempt count is zero or exceeds `max_retries`, or if the computed delay
+    /// cannot be represented as a `Duration`.
     pub fn compute_delay(&self, attempt_count: usize) -> Duration {
         if attempt_count == 0 {
             panic!("attempt_count cannot be 0")
@@ -94,7 +99,7 @@ mod test {
     fn test_default_retry() {
         let config = RetryConfig::default();
         assert_eq!(config.compute_delay(1), Duration::from_millis(500));
-        assert_eq!(config.compute_delay(2), Duration::from_millis(1000));
+        assert_eq!(config.compute_delay(2), Duration::from_secs(1));
         assert_eq!(config.compute_delay(3), Duration::from_secs(2));
         assert_eq!(config.compute_delay(4), Duration::from_secs(4));
         assert_eq!(config.compute_delay(5), Duration::from_secs(5));
@@ -111,7 +116,7 @@ mod test {
 
         // Same as default config, except we allow more retries to see "max_delay" kick in.
         assert_eq!(config.compute_delay(1), Duration::from_millis(500));
-        assert_eq!(config.compute_delay(2), Duration::from_millis(1000));
+        assert_eq!(config.compute_delay(2), Duration::from_secs(1));
         assert_eq!(config.compute_delay(3), Duration::from_secs(2));
         assert_eq!(config.compute_delay(4), Duration::from_secs(4));
         assert_eq!(config.compute_delay(5), Duration::from_secs(8));

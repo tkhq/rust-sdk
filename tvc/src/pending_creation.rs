@@ -793,6 +793,7 @@ mod tests {
     use crate::output::{ColorChoice, ErrorMessage, MessageFormat, Shell, TestShell};
     use CreationKind::{Operator, QuorumKey};
     use serde_json::json;
+    use std::error::Error as StdError;
     use std::{io::Read, os::unix::fs::PermissionsExt};
     use turnkey_client::{TurnkeyClient, TurnkeyP256ApiKey};
     use turnkey_proofs::tvc::TvcProvenanceError;
@@ -1192,7 +1193,7 @@ mod tests {
                 ..
             }
         ));
-        assert!(error.chain().any(|cause| cause.is::<io::Error>()));
+        assert!(error.chain().any(<dyn StdError>::is::<io::Error>));
         assert_eq!(
             crate::errors::classify(&error).code,
             crate::errors::ErrorCode::CommandError
@@ -1247,7 +1248,7 @@ mod tests {
             panic!("expected the previous submission checkpoint")
         };
         assert_eq!(checkpoint.activity_id(), Some("activity-a"));
-        assert!(error.chain().any(|cause| cause.is::<io::Error>()));
+        assert!(error.chain().any(<dyn StdError>::is::<io::Error>));
         assert!(error.to_string().contains(&format!(
             "tvc keys create-quorum-key verify-result {ID} --activity-id activity-a"
         )));
@@ -1558,7 +1559,7 @@ mod tests {
         assert!(
             recovery
                 .to_string()
-                .ends_with(r#"--activity-id='label'\'' $(example)'"#)
+                .ends_with(r"--activity-id='label'\'' $(example)'")
         );
     }
 

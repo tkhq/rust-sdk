@@ -29,6 +29,10 @@ pub struct Args {
 }
 
 /// Run the app status command.
+///
+/// # Errors
+/// Returns an error if authentication fails or the app and its runtime status cannot both be
+/// retrieved.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let auth = crate::client::build_client(&config).await?;
@@ -111,9 +115,9 @@ impl Display for AppStatusReport {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"App ID: {}
+            r"App ID: {}
 Targeted Deployment: {}
-{}"#,
+{}",
             self.app_id,
             self.targeted_deployment_id,
             format_egress_enabled(self.egress_enabled)
@@ -125,10 +129,10 @@ Targeted Deployment: {}
             for deployment in &self.deployments {
                 write!(
                     f,
-                    r#"
+                    r"
 
 Deployment: {}
-  {}"#,
+  {}",
                     deployment.deployment_id,
                     format_replica_counts(deployment.replicas.ready, deployment.replicas.desired)
                 )?;

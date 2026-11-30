@@ -263,7 +263,6 @@ pub const DASHBOARD_URL_DEV: &str = "https://app.dev.turnkey.engineering";
 /// to the production dashboard.
 pub fn dashboard_base_url(api_base_url: &str) -> &'static str {
     match api_base_url {
-        API_BASE_URL_PROD => DASHBOARD_URL_PROD,
         API_BASE_URL_PREPROD => DASHBOARD_URL_PREPROD,
         API_BASE_URL_DEV => DASHBOARD_URL_DEV,
         _ => DASHBOARD_URL_PROD,
@@ -555,42 +554,67 @@ fn default_api_base_url() -> String {
 }
 
 /// Returns the base config directory: `~/.config/turnkey/`
+///
+/// # Errors
+/// Returns an error if `HOME` is missing or contains non-Unicode data.
 pub fn config_dir() -> Result<PathBuf> {
     let home = std::env::var("HOME").context("HOME environment variable not set")?;
     Ok(PathBuf::from(home).join(CONFIG_DIR))
 }
 
 /// Returns the path to tvc.config.toml
+///
+/// # Errors
+/// Returns an error if the home directory cannot be resolved.
 pub fn config_file_path() -> Result<PathBuf> {
     Ok(config_dir()?.join(CONFIG_FILE))
 }
 
 /// Returns the default orgs directory: `~/.config/turnkey/orgs/`
+///
+/// # Errors
+/// Returns an error if the home directory cannot be resolved.
 pub fn orgs_dir() -> Result<PathBuf> {
     Ok(config_dir()?.join(ORGS_DIR))
 }
 
 /// Returns the default directory for a specific org: `~/.config/turnkey/orgs/<alias>/`
+///
+/// # Errors
+/// Returns an error if the home directory cannot be resolved.
 pub fn default_org_dir(alias: &str) -> Result<PathBuf> {
     Ok(orgs_dir()?.join(alias))
 }
 
 /// Returns the default API key path for an org
+///
+/// # Errors
+/// Returns an error if the home directory cannot be resolved.
 pub fn default_api_key_path(alias: &str) -> Result<PathBuf> {
     Ok(default_org_dir(alias)?.join(API_KEY_FILE))
 }
 
 /// Returns the default operator key path for an org
+///
+/// # Errors
+/// Returns an error if the home directory cannot be resolved.
 pub fn default_operator_key_path(alias: &str) -> Result<PathBuf> {
     Ok(default_org_dir(alias)?.join(OPERATOR_KEY_FILE))
 }
 
 impl Config {
+    /// # Errors
+    /// Returns an error if the text is malformed or fails validation for the supported
+    /// configuration schema.
     pub fn from_toml(content: &str) -> Result<Self> {
         disk::from_toml(content)
     }
 
     /// Save config to disk
+    ///
+    /// # Errors
+    /// Returns an error if the configuration path cannot be resolved or the configuration cannot be
+    /// serialized or saved.
     pub async fn save(&self) -> Result<()> {
         // Owns its whole failure surface: callers add what only they know
         // (e.g. recovery guidance), never the file identity.
@@ -632,6 +656,9 @@ impl Config {
 
     /// Add or update an organization with default key paths, starting with
     /// the given operator backend as its default.
+    ///
+    /// # Errors
+    /// Returns an error if the default key paths cannot be resolved.
     pub fn add_org(
         &mut self,
         alias: &str,
@@ -682,6 +709,9 @@ impl Config {
     }
 
     /// Set the active organization
+    ///
+    /// # Errors
+    /// Returns an error if no organization has the given alias.
     pub fn set_active_org(&mut self, alias: &str) -> Result<()> {
         debug!(org_alias = alias, "setting active organization");
         if !self.orgs.contains_key(alias) {
@@ -697,6 +727,9 @@ impl Config {
     }
 
     /// Store the last created app ID for the active org
+    ///
+    /// # Errors
+    /// Returns an error if there is no active organization.
     pub fn set_last_app_id(&mut self, app_id: &str) -> Result<()> {
         let alias = self
             .active_org
@@ -714,6 +747,9 @@ impl Config {
     }
 
     /// Store the last manifest set operator IDs for the active org
+    ///
+    /// # Errors
+    /// Returns an error if there is no active organization.
     pub fn set_last_operator_ids(&mut self, operator_ids: &[String]) -> Result<()> {
         let alias = self
             .active_org

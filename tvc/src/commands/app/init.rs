@@ -32,6 +32,10 @@ pub struct Args {
 }
 
 /// Run the app init command.
+///
+/// # Errors
+/// Returns an error if interactive input fails, the destination already exists, or the
+/// configuration cannot be serialized or written.
 pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     if args.interactive {
         if ctx.is_non_interactive() {
@@ -85,18 +89,18 @@ impl Display for AppConfigCreated {
         if self.interactive {
             write!(
                 f,
-                r#"Created app config: {}
+                r"Created app config: {}
 
-Run: tvc app create --config-file {}"#,
+Run: tvc app create --config-file {}",
                 self.path, self.path
             )
         } else {
             write!(
                 f,
-                r#"Created app config template: {}
+                r"Created app config template: {}
 
 Edit the file to fill in your values, then run:
-  tvc app create --config-file {}"#,
+  tvc app create --config-file {}",
                 self.path, self.path
             )
         }

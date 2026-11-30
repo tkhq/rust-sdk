@@ -23,6 +23,10 @@ pub struct Args {
 }
 
 /// Run the app set-live-deploy command.
+///
+/// # Errors
+/// Returns an error if authentication or updating the live deployment fails, or if the clock is
+/// before the Unix epoch.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     let auth = build_client(&config).await?;
@@ -76,12 +80,12 @@ impl Display for LiveDeploymentSet {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 Set-live-deploy accepted.
 
 Deployment ID: {}
 Activity ID: {}
-Activity Status: {}"#,
+Activity Status: {}",
             self.deployment_id,
             self.activity_id,
             self.activity_status.as_str_name()

@@ -595,6 +595,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     ///
     /// A candidate ID overrides the untrusted saved hint. The returned receipt and
     /// proofs remain unverified. Persist updated hints from Pending outcomes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error with the checkpoint if no valid activity ID is
+    /// available, the lookup fails, or the response is invalid or failed.
     pub async fn resume_submission(
         &self,
         checkpoint: SubmissionCheckpoint,
@@ -1556,7 +1561,7 @@ mod tests {
         Mock::given(path("/submit"))
             .respond_with(move |_: &Request| {
                 signal.notify_one();
-                completed().set_delay(Duration::from_secs(60))
+                completed().set_delay(Duration::from_mins(1))
             })
             .expect(1)
             .mount(&server)

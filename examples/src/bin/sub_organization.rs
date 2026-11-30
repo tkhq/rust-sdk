@@ -105,7 +105,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         create_res.result.sub_organization_id
     );
 
-    println!("Sub-organization cleaned up and deleted",);
+    println!("Sub-organization cleaned up and deleted");
 
     Ok(())
 }

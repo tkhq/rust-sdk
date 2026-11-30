@@ -27,12 +27,42 @@ check-generate:
 fmt:
 	cargo fmt --
 
+CLIPPY_FLAGS := -D warnings
+CLIPPY_FLAGS += -D clippy::uninlined_format_args
+CLIPPY_FLAGS += -D clippy::single_char_pattern
+CLIPPY_FLAGS += -D clippy::needless_raw_string_hashes
+CLIPPY_FLAGS += -D clippy::semicolon_if_nothing_returned
+CLIPPY_FLAGS += -D clippy::unreadable_literal
+CLIPPY_FLAGS += -D clippy::ignored_unit_patterns
+CLIPPY_FLAGS += -D clippy::unnested_or_patterns
+CLIPPY_FLAGS += -D clippy::default_trait_access
+CLIPPY_FLAGS += -D clippy::explicit_iter_loop
+CLIPPY_FLAGS += -D clippy::redundant_closure_for_method_calls
+CLIPPY_FLAGS += -D clippy::needless_continue
+CLIPPY_FLAGS += -D clippy::items_after_statements
+CLIPPY_FLAGS += -D clippy::if_not_else
+CLIPPY_FLAGS += -D clippy::match_same_arms
+CLIPPY_FLAGS += -D clippy::manual_let_else
+CLIPPY_FLAGS += -D clippy::single_match_else
+CLIPPY_FLAGS += -D clippy::map_unwrap_or
+CLIPPY_FLAGS += -D clippy::similar_names
+CLIPPY_FLAGS += -D clippy::format_collect
+CLIPPY_FLAGS += -D clippy::implicit_clone
+CLIPPY_FLAGS += -D clippy::ref_option
+CLIPPY_FLAGS += -D clippy::cast_lossless
+CLIPPY_FLAGS += -D clippy::struct_field_names
+CLIPPY_FLAGS += -D clippy::missing_panics_doc
+CLIPPY_FLAGS += -D clippy::missing_errors_doc
+CLIPPY_FLAGS += -D clippy::doc_markdown
+CLIPPY_FLAGS += -D clippy::duration_suboptimal_units
+CLIPPY_FLAGS += -D clippy::unnecessary_trailing_comma
+
 .PHONY: lint
 lint:
 	# Check formatting
 	cargo fmt -- --check
 	# Run Clippy
-	cargo clippy --all-targets --all-features -- -D warnings
+	cargo clippy --all-targets --all-features -- $(CLIPPY_FLAGS)
 
 .PHONY: build
 build:

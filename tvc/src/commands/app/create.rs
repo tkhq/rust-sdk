@@ -60,6 +60,9 @@ struct Overrides {
     region: Option<Region>,
 }
 
+/// # Errors
+/// Returns an error if input resolution, app creation, terminal output, or saving the local
+/// configuration fails. The app can already exist if saving fails.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: turnkey::Config) -> Result<Outcome> {
     let app_config = if ctx.is_non_interactive() {
@@ -305,13 +308,13 @@ impl Display for AppCreated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 App created successfully!
 
 App ID: {}
 Name: {}
 Region: {}
-Manifest Set ID: {}"#,
+Manifest Set ID: {}",
             self.app_id, self.name, self.region, self.manifest_set_id
         )?;
 
@@ -325,10 +328,10 @@ Manifest Set ID: {}"#,
 
         write!(
             f,
-            r#"
+            r"
 Config: {}
 
-Use one of the Manifest Set Operator IDs above with `tvc deploy approve --operator-id`"#,
+Use one of the Manifest Set Operator IDs above with `tvc deploy approve --operator-id`",
             self.config_path
         )
     }
@@ -703,7 +706,7 @@ mod tests {
         );
     }
 
-    /// No manifest_set_params (e.g. reusing a whole set via manifestSetId) -> nothing to do.
+    /// No `manifest_set_params` (e.g. reusing a whole set via manifestSetId) -> nothing to do.
     #[test]
     fn decide_reuse_keeps_config_without_manifest_params() {
         assert_eq!(

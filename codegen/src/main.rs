@@ -1,7 +1,7 @@
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use walkdir::WalkDir;
 
@@ -124,7 +124,7 @@ fn main() {
         let req_type = rpc.request_type.as_str();
 
         // e.g.. "ActivityResponse"
-        let res_type = rpc.response_type.as_str();
+        let response_type = rpc.response_type.as_str();
 
         // This is the inside of our "rpc Foo(input) returns (output) { ... }" block.
         // It contains a list of options. For example:
@@ -167,7 +167,7 @@ fn main() {
             if req_type.contains("external.activity.v1") {
                 // If the request type is "external.activity.v1.DeletePolicyRequest" the sanitized
                 // request type will be "DeletePolicyRequest", and we'll need to import it from the external activity namespace
-                let short_req_type = req_type.rsplit(".").next().unwrap();
+                let short_req_type = req_type.rsplit('.').next().unwrap();
                 let proto_activity_type = request_to_activity_type
                         .get(short_req_type)
                         .unwrap_or_else(|| panic!("no activity type annotation found for {short_req_type} in external activity proto"));
@@ -214,6 +214,10 @@ fn main() {
                             /// {summary}
                             ///
                             /// {description}
+                            ///
+                            /// # Errors
+                            ///
+                            /// Propagates errors from [`Self::process_activity`].
                             pub async fn {fn_name}(&self, organization_id: String, timestamp_ms: u128, params: immutable_activity::{activity_intent}) -> Result<external_activity::Activity, TurnkeyClientError> {{
                                 {pinned_request_struct}
                                 let request = {request_type} {{
@@ -234,6 +238,12 @@ fn main() {
                         ///
                         /// The callback must durably save the checkpoint before succeeding.
                         /// Pending hints require caller persistence. Returned proofs remain unverified.
+                        ///
+                        /// # Errors
+                        ///
+                        /// Returns [`ReceiptCreationError::CheckpointSave`] if the save callback fails.
+                        /// Also returns an error if submission fails or the completed result is
+                        /// missing or has an unexpected type.
                         pub async fn {fn_name}_with_receipt<E>(&self, organization_id: uuid::Uuid, timestamp_ms: u128, params: immutable_activity::{activity_intent}, save: impl AsyncFnMut(&SubmissionCheckpoint) -> Result<(), E>) -> Result<SubmissionOutcome<SubmittedActivityResult<immutable_activity::{activity_result}>>, ReceiptCreationError<E>> {{
                             let request = self.{fn_name}_request(organization_id.to_string(), timestamp_ms, params);
                             self.process_activity_with_receipt(&request, "{route}".to_string(), organization_id, SubmissionKind::{submission_kind}, save)
@@ -249,6 +259,11 @@ fn main() {
                         /// {summary}
                         ///
                         /// {description}
+                        ///
+                        /// # Errors
+                        ///
+                        /// Propagates errors from [`Self::process_activity`]. Also returns an error
+                        /// if the activity result is missing or has an unexpected type.
                         pub async fn {fn_name}(&self, organization_id: String, timestamp_ms: u128, params: immutable_activity::{activity_intent}) -> Result<ActivityResult<immutable_activity::{activity_result}>, TurnkeyClientError> {{
                             let request = self.{fn_name}_request(organization_id, timestamp_ms, params);
                             let activity = self.process_activity(&request, "{route}".to_string()).await?;
@@ -281,6 +296,11 @@ fn main() {
                             /// {summary}
                             ///
                             /// {description}
+                            ///
+                            /// # Errors
+                            ///
+                            /// Propagates errors from [`Self::process_activity`]. Also returns an error
+                            /// if the activity result is missing or has an unexpected type.
                             pub async fn {fn_name}(&self, organization_id: String, timestamp_ms: u128, params: immutable_activity::{activity_intent}) -> Result<ActivityResult<immutable_activity::{activity_result}>, TurnkeyClientError> {{
                                 {pinned_request_struct}
                                 let request = {request_type} {{
@@ -325,7 +345,11 @@ fn main() {
                             /// {summary}
                             ///
                             /// {description}
-                            pub async fn {fn_name}(&self, request: coordinator::{req_type}) -> Result<coordinator::{res_type}, TurnkeyClientError> {{
+                            ///
+                            /// # Errors
+                            ///
+                            /// Propagates errors from [`Self::process_request`].
+                            pub async fn {fn_name}(&self, request: coordinator::{req_type}) -> Result<coordinator::{response_type}, TurnkeyClientError> {{
                                 self.process_request(&request, "{route}".to_string()).await
                             }}
                         "#
@@ -349,18 +373,25 @@ fn main() {
     fs::create_dir_all("../client/src/generated").unwrap();
     fs::write(generated_client_path, output).expect("Failed to write generated file");
 
-    // Now add client.rs to the generated/mod.rs file
-    let mut mod_rs = fs::OpenOptions::new()
-        .append(true)
-        .open(out_dir.join("mod.rs"))
-        .unwrap();
-
-    // This will append new lines to the end of the mod.rs file
-    writeln!(mod_rs, "\n// Added by turnkey_codegen").unwrap();
-    writeln!(mod_rs, "mod client;").unwrap();
-    writeln!(mod_rs, "pub use services::coordinator::public::v1::*;").unwrap();
-    writeln!(mod_rs, "pub use external::activity::v1::*;").unwrap();
-    writeln!(mod_rs, "pub use immutable::activity::v1::*;").unwrap();
+    let generated_mod_path = out_dir.join("mod.rs");
+    let generated_modules = fs::read_to_string(&generated_mod_path).unwrap();
+    fs::write(
+        generated_mod_path,
+        format!(
+            r#"#![allow(
+    clippy::doc_markdown,
+    reason = "Protobuf and OpenAPI documentation is copied verbatim"
+)]
+{generated_modules}
+// Added by turnkey_codegen
+mod client;
+pub use services::coordinator::public::v1::*;
+pub use external::activity::v1::*;
+pub use immutable::activity::v1::*;
+"#
+        ),
+    )
+    .unwrap();
 
     // Now, are you ready for this? tonic/prost do not support `enums` in ergonomic forms.
     // A field that is an enum is represented as an i32 :(
@@ -446,8 +477,7 @@ fn validate_activity_version_caps(
 
 fn resolve_activity_type<'a>(activity_type: &'a str, pins: &'a HashMap<String, String>) -> &'a str {
     pins.get(activity_base(activity_type))
-        .map(String::as_str)
-        .unwrap_or(activity_type)
+        .map_or(activity_type, String::as_str)
 }
 
 fn parse_rpcs(proto: &str) -> Vec<Rpc> {
@@ -457,7 +487,7 @@ fn parse_rpcs(proto: &str) -> Vec<Rpc> {
 
     // Parse unary rpc blocks inside a service body.
     let rpc_re = Regex::new(
-        r#"(?ms)^  rpc\s+(\w+)\s*\(\s*([a-zA-Z0-9_.]+)\s*\)\s+returns\s+\(\s*([a-zA-Z0-9_.]+)\s*\)\s*\{\n(.*?)^  \}"#
+        r"(?ms)^  rpc\s+(\w+)\s*\(\s*([a-zA-Z0-9_.]+)\s*\)\s+returns\s+\(\s*([a-zA-Z0-9_.]+)\s*\)\s*\{\n(.*?)^  \}"
     ).unwrap();
 
     service_re
@@ -750,7 +780,7 @@ service PublicApiService {
 
     #[test]
     fn requests_with_generate_app_proofs_parses_proto() {
-        let proto = r#"
+        let proto = r"
 message FooRequest {
   string type = 1;
   optional bool generate_app_proofs = 5;
@@ -764,7 +794,7 @@ message BazRequest {
   string type = 1;
   optional bool generate_app_proofs = 5;
 }
-"#;
+";
         let set = requests_with_generate_app_proofs(proto);
         assert!(set.contains("FooRequest"));
         assert!(!set.contains("BarRequest"));

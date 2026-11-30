@@ -22,7 +22,7 @@ const QOS_OPERATOR_PUBLIC_KEY_LEN: usize = 130;
 /// decryption ([`Self::encrypt_public_bytes`]); beyond that tvc doesn't
 /// model the split. Hex is the display and serialization form.
 ///
-/// TODO(TVC-270): the proper home for this type is qos_p256, as a bytemuck
+/// TODO(TVC-270): the proper home for this type is `qos_p256`, as a bytemuck
 /// repr-backed wire form of `P256Public` (which already holds the two keys
 /// as separate fields, as does the Turnkey API's proto); move it upstream
 /// and store that type here instead.
@@ -115,6 +115,9 @@ pub struct StoredQosOperatorKey {
 
 impl StoredQosOperatorKey {
     /// Load an operator key from a registered `operator.json` path.
+    ///
+    /// # Errors
+    /// Returns an error if the key file exists but cannot be read or parsed.
     pub async fn load(path: &Path) -> Result<Option<Self>> {
         debug!(operator_key_path = %path.display(), "loading stored operator key");
         if !path.exists() {
@@ -135,6 +138,10 @@ impl StoredQosOperatorKey {
     }
 
     /// Save an operator key to a registered `operator.json` path.
+    ///
+    /// # Errors
+    /// Returns an error if the parent directory cannot be created or the key cannot be serialized
+    /// or written.
     pub async fn save(&self, path: &Path) -> Result<()> {
         debug!(operator_key_path = %path.display(), "saving stored operator key");
 

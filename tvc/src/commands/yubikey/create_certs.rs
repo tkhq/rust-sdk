@@ -121,11 +121,11 @@ impl Display for YubiKeyCertificatesCreated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"YubiKey certificates created without modifying the device.
+            r"YubiKey certificates created without modifying the device.
 
 Serial:                    {}
 Signing certificate:       {}
-Key-agreement certificate: {}"#,
+Key-agreement certificate: {}",
             self.serial,
             self.signing_certificate_path.display(),
             self.key_agreement_certificate_path.display()
@@ -162,11 +162,11 @@ mod tests {
     fn rendering_names_both_certificate_files() {
         assert_eq!(
             created().to_string(),
-            r#"YubiKey certificates created without modifying the device.
+            r"YubiKey certificates created without modifying the device.
 
 Serial:                    01c95c1f
 Signing certificate:       tvc-yubikey-01c95c1f-signing.pem
-Key-agreement certificate: tvc-yubikey-01c95c1f-key-agreement.pem"#
+Key-agreement certificate: tvc-yubikey-01c95c1f-key-agreement.pem"
         );
     }
 }

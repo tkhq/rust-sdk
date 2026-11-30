@@ -30,6 +30,10 @@ pub struct Args {
 }
 
 /// Run the deploy get-status command.
+///
+/// # Errors
+/// Returns an error if authentication fails or the deployment, app, or app runtime status cannot be
+/// retrieved.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let deployment_id = args.deploy_id.to_string();
@@ -93,10 +97,10 @@ impl Display for DeploymentRuntimeStatus {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Deployment: {}
+            r"Deployment: {}
 App ID: {}
 {}
-Is Targeted Deployment: {}"#,
+Is Targeted Deployment: {}",
             self.deployment_id,
             self.app_id,
             format_egress_enabled(self.egress_enabled),
@@ -120,9 +124,9 @@ Is Targeted Deployment: {}"#,
                 }
             }
             None => f.write_str(
-                r#"
+                r"
 Live Status: unavailable
-Reason: deployment not present in current app status"#,
+Reason: deployment not present in current app status",
             )?,
         }
 

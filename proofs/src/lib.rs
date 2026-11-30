@@ -62,6 +62,10 @@ pub const EXPECTED_EPHEMERAL_PUBLIC_KEY_LENGTH: usize = 130;
 
 /// Extract a DER encoded certificate from bytes representing a PEM encoded
 /// certificate.
+///
+/// # Errors
+///
+/// Returns an error if the PEM cannot be decoded.
 pub fn cert_from_pem(pem: &[u8]) -> Result<Vec<u8>, AttestError> {
     let (_, doc) = x509_cert::der::Document::from_pem(&String::from_utf8_lossy(pem))
         .map_err(|_| AttestError::PemDecodingError)?;
@@ -79,6 +83,11 @@ pub fn cert_from_pem(pem: &[u8]) -> Result<Vec<u8>, AttestError> {
 ///
 /// * `cose_sign1_der` - the DER encoded COSE Sign1 structure containing the
 ///   attestation document payload.
+///
+/// # Errors
+///
+/// Returns an error if the COSE structure or its attestation payload cannot be
+/// decoded.
 pub fn unsafe_attestation_doc_from_der(
     cose_sign1_der: &[u8],
 ) -> Result<AttestationDoc, AttestError> {
@@ -114,6 +123,11 @@ pub fn unsafe_attestation_doc_from_der(
 /// * `validation_time` - a moment in time that the certificates should be
 ///   valid. This is measured in seconds since the unix epoch. Most likely this
 ///   will be the current time.
+///
+/// # Errors
+///
+/// Returns an error if decoding or syntactic validation fails, or if the
+/// certificate chain or COSE signature fails verification.
 pub fn parse_and_verify_der_attestation(
     cose_sign1_der: &[u8],
     root_cert: &[u8],
@@ -128,9 +142,9 @@ pub fn parse_and_verify_der_attestation(
     syntactic_validation::pcrs(&attestation_doc.pcrs)?;
     syntactic_validation::cabundle(&attestation_doc.cabundle)?;
     syntactic_validation::timestamp(attestation_doc.timestamp)?;
-    syntactic_validation::public_key(&attestation_doc.public_key)?;
-    syntactic_validation::user_data(&attestation_doc.user_data)?;
-    syntactic_validation::nonce(&attestation_doc.nonce)?;
+    syntactic_validation::public_key(attestation_doc.public_key.as_ref())?;
+    syntactic_validation::user_data(attestation_doc.user_data.as_ref())?;
+    syntactic_validation::nonce(attestation_doc.nonce.as_ref())?;
 
     verify_certificate_chain(
         &attestation_doc.cabundle,
@@ -218,7 +232,7 @@ impl SigningPublicKey for P384PubKey {
         let verifier = VerifyingKey::from(self.0);
         verifier
             .verify_prehash(digest, &signature_wrapped)
-            .map(|_| true)
+            .map(|()| true)
             .map_err(|e| CoseError::SignatureError(Box::new(e)))
     }
 }
@@ -241,6 +255,16 @@ impl Hash for Sha2 {
 /// authenticity; it does NOT validate PCR identity, `user_data`, or manifest
 /// policy against expected/pinned values. See <https://github.com/tkhq/qos>
 /// for the canonical PCR, manifest, and attestation checks.
+///
+/// # Panics
+///
+/// Panics if the embedded AWS root certificate cannot be decoded or the validation time is
+/// before the Unix epoch.
+///
+/// # Errors
+///
+/// Returns an error if the attestation is not valid base64 or if
+/// [`parse_and_verify_der_attestation`] fails.
 pub fn parse_and_verify_aws_nitro_attestation<S: AsRef<str>>(
     encoded_attestation: S,
     validation_time: Option<std::time::SystemTime>,
@@ -264,6 +288,10 @@ pub fn parse_and_verify_aws_nitro_attestation<S: AsRef<str>>(
     )
 }
 
+/// # Errors
+///
+/// Returns an error if the proof payload cannot be parsed as JSON, or if its
+/// timestamp is missing or is not a string containing an unsigned integer.
 pub fn get_app_proof_time(app_proof: &AppProof) -> Result<std::time::SystemTime, AppProofError> {
     let parsed: serde_json::Value = serde_json::from_str(&app_proof.proof_payload)
         .map_err(|e| AppProofError::InvalidProofPayload(e.to_string()))?;
@@ -280,6 +308,9 @@ pub fn get_app_proof_time(app_proof: &AppProof) -> Result<std::time::SystemTime,
     Ok(std::time::UNIX_EPOCH + duration)
 }
 
+/// # Errors
+///
+/// Returns an error if the timestamp is missing, malformed, or out of range.
 pub fn get_boot_proof_time(
     boot_proof: &BootProof,
 ) -> Result<std::time::SystemTime, BootProofError> {
@@ -313,6 +344,11 @@ pub fn get_boot_proof_time(
 }
 
 /// Verify the app proof's signature
+///
+/// # Errors
+///
+/// Returns an error if the signature scheme is unsupported, the public key or
+/// signature is malformed, or the signature fails verification.
 pub fn verify_app_proof_signature(app_proof: &AppProof) -> Result<(), AppProofError> {
     if app_proof.scheme != SignatureScheme::EphemeralKeyP256 {
         return Err(AppProofError::InvalidSignatureScheme);
@@ -430,6 +466,11 @@ impl std::fmt::Display for EphemeralPublicKey {
 ///
 /// * `app_proof` - an app proof from an activity being verified.
 /// * `boot_proof` - the boot proof for the given app proof.
+///
+/// # Errors
+///
+/// Returns an error if the proof, attestation, or manifest checks fail, or if
+/// the manifests or ephemeral public keys do not match.
 pub fn verify(app_proof: &AppProof, boot_proof: &BootProof) -> Result<(), VerifyError> {
     // 1. Verify App Proof
     verify_app_proof_signature(app_proof)
@@ -574,7 +615,11 @@ fn verify_boot_binding(
     Ok(())
 }
 
-/// Wrapper around TurnkeyClient::get_boot_proof that fetches the boot proof for the given app proof
+/// Wrapper around `TurnkeyClient::get_boot_proof` that fetches the boot proof for the given app proof
+///
+/// # Errors
+///
+/// Propagates errors from [`TurnkeyClient::get_boot_proof`].
 pub async fn get_boot_proof_for_app_proof<S: Stamp>(
     client: &TurnkeyClient<S>,
     organization_id: String,
@@ -654,7 +699,7 @@ mod tests {
 
         let time = time_result.unwrap();
         let duration_since_epoch = time.duration_since(std::time::UNIX_EPOCH).unwrap();
-        assert_eq!(duration_since_epoch.as_millis(), 1758058763571);
+        assert_eq!(duration_since_epoch.as_millis(), 1_758_058_763_571);
     }
 
     #[test]
@@ -665,8 +710,8 @@ mod tests {
 
         let time = time_result.unwrap();
         let duration_since_epoch = time.duration_since(std::time::UNIX_EPOCH).unwrap();
-        assert_eq!(duration_since_epoch.as_secs(), 1758057949);
-        assert_eq!(duration_since_epoch.subsec_nanos(), 436158000);
+        assert_eq!(duration_since_epoch.as_secs(), 1_758_057_949);
+        assert_eq!(duration_since_epoch.subsec_nanos(), 436_158_000);
     }
 
     #[test]

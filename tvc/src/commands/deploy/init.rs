@@ -16,13 +16,13 @@ use std::fmt::{self, Display, Formatter};
 use std::path::PathBuf;
 use tracing::instrument;
 
-pub(crate) const LONG_ABOUT: &str = r#"
+pub(crate) const LONG_ABOUT: &str = r"
 Generate a deployment config file to edit, then pass to `tvc deploy create`.
 
 --from-deployment <DEPLOY_ID> copies every field from that deployment, including
 the expected pivot digest and debug mode (read from its manifest); a private-image
 pull secret cannot be recovered and must be re-supplied. Without the flag, a blank
-placeholder template is written."#;
+placeholder template is written.";
 
 /// Generate a template deployment configuration file.
 #[derive(Debug, ClapArgs)]
@@ -48,6 +48,10 @@ pub struct Args {
 }
 
 /// Run the deploy init command.
+///
+/// # Errors
+/// Returns an error if the source deployment cannot be loaded or converted, interactive input
+/// fails, the destination already exists, or the configuration cannot be serialized or written.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: turnkey::Config) -> Result<Outcome> {
     if args.interactive {
@@ -124,17 +128,17 @@ async fn execute(ctx: &mut StdCtx, args: Args, config: &turnkey::Config) -> Resu
     }))
 }
 
-const FROM_DEPLOYMENT_GUIDANCE: &str = r#"
+const FROM_DEPLOYMENT_GUIDANCE: &str = r"
 Seeded from an existing deployment. Before deploying:
   - expectedPivotDigest and debug mode were copied from the source deployment.
     The digest is tied to the container image, so if you change
     pivotContainerImageUrl you MUST recompute the digest to match.
-"#;
+";
 
-const PULL_SECRET_GUIDANCE: &str = r#"  - The source deployment used a private image. Its pull secret cannot be
+const PULL_SECRET_GUIDANCE: &str = r"  - The source deployment used a private image. Its pull secret cannot be
     recovered; pass `--pivot-pull-secret <PATH>` to `tvc deploy create` (or
     remove pivotContainerEncryptedPullSecret if the new image is public).
-"#;
+";
 
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -170,20 +174,20 @@ impl Display for DeploymentConfigCreated {
         if self.interactive {
             write!(
                 f,
-                r#"
+                r"
 Run: tvc deploy create --config-file {}
 
-{PORT_GUIDANCE}"#,
+{PORT_GUIDANCE}",
                 self.path
             )
         } else {
             write!(
                 f,
-                r#"
+                r"
 Edit the file to fill in your values, then run:
   tvc deploy create --config-file {}
 
-{PORT_GUIDANCE}"#,
+{PORT_GUIDANCE}",
                 self.path
             )
         }
