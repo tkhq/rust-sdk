@@ -883,7 +883,7 @@ mod tests {
         }
     }
     fn operator_payload(role: usize, digests: &[String]) -> Value {
-        json!({"type":"APP_PROOF_TYPE_ADDRESS_DERIVATION", "timestampMs":"1793845997611", "requestContext":{"version":1,"verifiedSignatureDigests":digests}, "addressDerivationProof":{"organizationId":ORGANIZATION_ID,"walletId":"wallet-1","derivationPath":format!("m/0/{role}"),"address":point(role as u8 + 1)}})
+        json!({"type":"APP_PROOF_TYPE_ADDRESS_DERIVATION", "timestampMs":"1793845997611", "requestContext":{"version":1,"verifiedSignatureDigests":digests}, "addressDerivationProof":{"organizationId":ORGANIZATION_ID,"walletId":"wallet-1","derivationPath":format!("m/0/{role}"),"address":point(u8::try_from(role).expect("fixture role fits in u8") + 1)}})
     }
     fn quorum_payload(digests: &[String]) -> Value {
         json!({"type":"APP_PROOF_TYPE_TVC_QUORUM_KEY_CREATE", "timestampMs":"1793845997611", "requestContext":{"version":1,"verifiedSignatureDigests":digests}, "tvcQuorumKeyCreateProof":{"organizationId":ORGANIZATION_ID,"quorumKeyId":"11111111-1111-4111-8111-111111111111","quorumPublicKey":format!("{}{}",point(3),point(4)),"threshold":2,"operatorEncryptKeys":[point(1),point(2)]}})
@@ -902,7 +902,11 @@ mod tests {
             std::str::from_utf8(&request.body).unwrap(),
             stamp["signature"].as_str().unwrap(),
         ] {
-            hash.update((value.len() as u32).to_le_bytes());
+            hash.update(
+                u32::try_from(value.len())
+                    .expect("fixture field fits in u32")
+                    .to_le_bytes(),
+            );
             hash.update(value.as_bytes());
         }
         hex::encode(hash.finalize())
@@ -1523,12 +1527,12 @@ mod tests {
         ));
     }
 
-    fn operator_claim(organization: &str, wallet: &str, role: usize) -> ClaimEvidence {
+    fn operator_claim(organization: &str, wallet: &str, role: u8) -> ClaimEvidence {
         ClaimEvidence::Operator {
             organization: organization.into(),
             wallet: wallet.into(),
             path: format!("m/0/{role}"),
-            public_key: point(role as u8 + 1).parse().unwrap(),
+            public_key: point(role + 1).parse().unwrap(),
             digests: vec![],
         }
     }

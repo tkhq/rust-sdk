@@ -192,7 +192,12 @@ fn print_parse_error(error: &clap::Error) -> ExitCode {
     } else {
         let _ = write!(std::io::stdout(), "{text}");
     }
-    ExitCode::from(error.exit_code() as u8)
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "Preserve conversion to the process exit code's low eight bits"
+    )]
+    let code = error.exit_code() as u8;
+    ExitCode::from(code)
 }
 
 /// Check if the command args wanted `json` output.
