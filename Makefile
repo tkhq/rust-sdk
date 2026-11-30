@@ -65,6 +65,7 @@ CLIPPY_FLAGS += -D clippy::cast_sign_loss
 CLIPPY_FLAGS += -D clippy::unnecessary_debug_formatting
 CLIPPY_FLAGS += -D clippy::missing_fields_in_debug
 CLIPPY_FLAGS += -D clippy::return_self_not_must_use
+CLIPPY_FLAGS += -D clippy::format_push_string
 
 .PHONY: lint
 lint:
