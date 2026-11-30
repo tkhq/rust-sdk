@@ -27,12 +27,15 @@ check-generate:
 fmt:
 	cargo fmt --
 
+CLIPPY_FLAGS := -D warnings
+CLIPPY_FLAGS += -D clippy::uninlined_format_args
+
 .PHONY: lint
 lint:
 	# Check formatting
 	cargo fmt -- --check
 	# Run Clippy
-	cargo clippy --all-targets --all-features -- -D warnings
+	cargo clippy --all-targets --all-features -- $(CLIPPY_FLAGS)
 
 .PHONY: build
 build:
