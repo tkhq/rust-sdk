@@ -62,6 +62,7 @@ CLIPPY_FLAGS += -D clippy::needless_pass_by_value
 CLIPPY_FLAGS += -D clippy::cast_possible_truncation
 CLIPPY_FLAGS += -D clippy::cast_possible_wrap
 CLIPPY_FLAGS += -D clippy::cast_sign_loss
+CLIPPY_FLAGS += -D clippy::unnecessary_debug_formatting
 
 .PHONY: lint
 lint:

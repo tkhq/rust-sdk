@@ -2,7 +2,7 @@ use std::env;
 use std::error::Error;
 use turnkey_client::TurnkeyP256ApiKey;
 
-// Convenience function shared across examples to load a Turnkey API key from the local `examples/.env` file, or from env vars.
+/// Convenience function shared across examples to load a Turnkey API key from the local `examples/.env` file, or from env vars.
 ///
 /// # Panics
 ///
@@ -13,6 +13,10 @@ use turnkey_client::TurnkeyP256ApiKey;
 /// Returns an error if the current directory is unavailable, an existing
 /// environment file cannot be loaded, or the API keys are invalid or do not
 /// match.
+#[expect(
+    clippy::unnecessary_debug_formatting,
+    reason = "Preserve quoting and escaping in the example output"
+)]
 pub fn load_api_key_from_env() -> Result<TurnkeyP256ApiKey, Box<dyn Error>> {
     // Load .env file from the example folder (examples/.env)
     let current_dir = env::current_dir()?; // should be the workspace root
@@ -43,6 +47,10 @@ pub fn load_api_key_from_env() -> Result<TurnkeyP256ApiKey, Box<dyn Error>> {
 /// # Panics
 ///
 /// Panics if the current working directory cannot be determined.
+#[expect(
+    clippy::unnecessary_debug_formatting,
+    reason = "Preserve quoting and escaping in the example output"
+)]
 pub fn load_base_url_from_env() -> String {
     // Load .env file from the example folder (examples/.env)
     let current_dir =
