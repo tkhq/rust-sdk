@@ -36,6 +36,7 @@ CLIPPY_FLAGS += -D clippy::unreadable_literal
 CLIPPY_FLAGS += -D clippy::ignored_unit_patterns
 CLIPPY_FLAGS += -D clippy::unnested_or_patterns
 CLIPPY_FLAGS += -D clippy::default_trait_access
+CLIPPY_FLAGS += -D clippy::explicit_iter_loop
 
 .PHONY: lint
 lint:

@@ -1321,7 +1321,7 @@ fn review_pivot(ctx: &mut StdCtx, manifest: &VersionedManifest) -> anyhow::Resul
 
 fn render_quorum_members(members: &[QuorumMember]) -> String {
     let mut s = String::new();
-    for member in members.iter() {
+    for member in members {
         let alias = TerminalText(&member.alias).single_line();
         let _ = writeln!(s, "    {} ({})", alias, hex::encode(&member.pub_key));
     }

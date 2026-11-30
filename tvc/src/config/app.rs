@@ -155,7 +155,7 @@ impl AppConfig {
             if set_params.name.starts_with("<FILL_IN") {
                 set_params.name = prompts::required_text("Manifest set name", None)?;
             }
-            for op in set_params.new_operators.iter_mut() {
+            for op in &mut set_params.new_operators {
                 if op.public_key.starts_with("<FILL_IN") {
                     let prompt = format!("Operator '{}' public key", op.name);
                     op.public_key = prompts::required_text(&prompt, saved_operator_public_key)?;
@@ -166,7 +166,7 @@ impl AppConfig {
             if set_params.name.starts_with("<FILL_IN") {
                 set_params.name = prompts::required_text("Share set name", None)?;
             }
-            for op in set_params.new_operators.iter_mut() {
+            for op in &mut set_params.new_operators {
                 if op.public_key.starts_with("<FILL_IN") {
                     let prompt = format!("Share set operator '{}' public key", op.name);
                     op.public_key = prompts::required_text(&prompt, None)?;
