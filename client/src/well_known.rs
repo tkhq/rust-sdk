@@ -28,7 +28,7 @@ impl From<DateTime<Utc>> for Timestamp {
     fn from(value: DateTime<Utc>) -> Self {
         Self {
             seconds: value.timestamp(),
-            nanos: value.timestamp_subsec_nanos() as i32,
+            nanos: value.timestamp_subsec_nanos().cast_signed(),
         }
     }
 }
