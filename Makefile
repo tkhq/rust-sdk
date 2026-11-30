@@ -56,6 +56,7 @@ CLIPPY_FLAGS += -D clippy::missing_errors_doc
 CLIPPY_FLAGS += -D clippy::doc_markdown
 CLIPPY_FLAGS += -D clippy::duration_suboptimal_units
 CLIPPY_FLAGS += -D clippy::unnecessary_trailing_comma
+CLIPPY_FLAGS += -D clippy::manual_assert
 
 .PHONY: lint
 lint:
