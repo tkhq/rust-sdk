@@ -465,15 +465,17 @@ fn should_add_default(ty: &syn::Type) -> bool {
 
             matches!(
                 ident.as_deref(),
-                Some("Option")
-                    | Some("Vec")
-                    | Some("bool")
-                    | Some("u32")
-                    | Some("i32")
-                    | Some("u64")
-                    | Some("i64")
-                    | Some("HashMap")
-                    | Some("BTreeMap")
+                Some(
+                    "Option"
+                        | "Vec"
+                        | "bool"
+                        | "u32"
+                        | "i32"
+                        | "u64"
+                        | "i64"
+                        | "HashMap"
+                        | "BTreeMap"
+                )
             )
         }
         _ => false,
