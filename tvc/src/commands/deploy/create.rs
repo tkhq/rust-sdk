@@ -214,8 +214,10 @@ async fn build_inputs_interactive(
                 .with_context(|| format!("failed to parse config file: {}", path.display()))
         })
         .transpose()?
-        .map(|deploy_config| (deploy_config, true))
-        .unwrap_or_else(|| (flag_only_template(), false));
+        .map_or_else(
+            || (flag_only_template(), false),
+            |deploy_config| (deploy_config, true),
+        );
 
     apply_overrides(&mut deploy_config, &overrides);
 

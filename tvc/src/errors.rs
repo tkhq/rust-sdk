@@ -187,8 +187,10 @@ pub(crate) fn binary_name() -> String {
     arg0.as_deref()
         .map(Path::new)
         .and_then(Path::file_stem)
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "tvc".to_string())
+        .map_or_else(
+            || "tvc".to_string(),
+            |stem| stem.to_string_lossy().into_owned(),
+        )
 }
 
 /// Summarize saved-creation failures or render the complete cause chain, with a size cap.

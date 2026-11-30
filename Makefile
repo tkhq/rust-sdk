@@ -44,6 +44,7 @@ CLIPPY_FLAGS += -D clippy::if_not_else
 CLIPPY_FLAGS += -D clippy::match_same_arms
 CLIPPY_FLAGS += -D clippy::manual_let_else
 CLIPPY_FLAGS += -D clippy::single_match_else
+CLIPPY_FLAGS += -D clippy::map_unwrap_or
 
 .PHONY: lint
 lint:

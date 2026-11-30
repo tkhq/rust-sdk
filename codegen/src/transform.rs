@@ -201,8 +201,7 @@ fn mutate_struct(struct_value: &syn::ItemStruct) -> TokenStream {
             if field
                 .ident
                 .as_ref()
-                .map(|i| i == "inner" || i == "token_or_claims")
-                .unwrap_or(false)
+                .is_some_and(|i| i == "inner" || i == "token_or_claims")
             {
                 field.attrs.push(syn::parse_quote!(
                     #[serde(flatten)]

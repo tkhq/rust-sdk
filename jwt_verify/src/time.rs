@@ -58,8 +58,7 @@ pub fn check_times(iat: u64, exp: u64, now: u64, rules: &TimeRules) -> Result<()
 pub fn unix_now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(u64::MAX)
+        .map_or(u64::MAX, |d| d.as_secs())
 }
 
 #[cfg(test)]

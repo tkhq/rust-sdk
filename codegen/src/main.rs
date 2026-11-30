@@ -446,8 +446,7 @@ fn validate_activity_version_caps(
 
 fn resolve_activity_type<'a>(activity_type: &'a str, pins: &'a HashMap<String, String>) -> &'a str {
     pins.get(activity_base(activity_type))
-        .map(String::as_str)
-        .unwrap_or(activity_type)
+        .map_or(activity_type, String::as_str)
 }
 
 fn parse_rpcs(proto: &str) -> Vec<Rpc> {
