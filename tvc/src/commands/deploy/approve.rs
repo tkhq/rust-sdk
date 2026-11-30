@@ -411,7 +411,9 @@ impl Run for Args {
             };
             let selected_key = candidate.public_key;
 
-            let expected_operator = if !args.skip_post {
+            let expected_operator = if args.skip_post {
+                None
+            } else {
                 fetched.as_ref().map(|fetched| {
                     let matches = fetched
                         .operators
@@ -435,8 +437,6 @@ impl Run for Args {
                     }
                 })
                 .transpose()?
-            } else {
-                None
             };
             let post_operator_id = expected_operator
                 .as_ref()
