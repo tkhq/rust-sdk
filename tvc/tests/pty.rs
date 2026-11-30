@@ -42,17 +42,14 @@ fn spawn(args: &str) -> PtySession {
 /// terminal width gets a line break injected at an arbitrary point, so the
 /// text is matched as a regex that accepts a break between any two characters.
 fn exp_wrapped(session: &mut PtySession, text: &str) {
-    let pattern: String = text
-        .chars()
-        .map(|c| {
-            let escaped = if r"\.+*?()|[]{}^$".contains(c) {
-                format!(r"\{c}")
-            } else {
-                c.to_string()
-            };
-            format!("{escaped}[\r\n]*")
-        })
-        .collect();
+    let mut pattern = String::new();
+    for c in text.chars() {
+        if r"\.+*?()|[]{}^$".contains(c) {
+            pattern.push('\\');
+        }
+        pattern.push(c);
+        pattern.push_str("[\r\n]*");
+    }
     session
         .exp_regex(&pattern)
         .unwrap_or_else(|e| panic!("expected (wrap-tolerant) {text:?}: {e}"));
