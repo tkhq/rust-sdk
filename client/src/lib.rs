@@ -1102,7 +1102,7 @@ mod test {
                 assert_eq!(
                     res.sub_organization_id,
                     "d047f3a2-6c66-40ee-ab71-95f8a0148fe3"
-                )
+                );
             }
             _other => {
                 panic!("didn't match on the right type!")
@@ -1145,7 +1145,7 @@ mod test {
                 assert_eq!(
                     res.sub_organization_uuid,
                     "35e5c619-ba95-417c-bb48-b16f1543aea0"
-                )
+                );
             }
             _other => {
                 panic!("didn't match on the right type!")

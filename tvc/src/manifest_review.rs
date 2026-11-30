@@ -54,7 +54,7 @@ impl ManifestReview {
     ) -> Result<Reviewed<T>> {
         match self.0 {
             Mode::Interactive => {
-                interactive_approve(ctx, &value.manifest_envelope().clone().manifest())?
+                interactive_approve(ctx, &value.manifest_envelope().clone().manifest())?;
             }
             Mode::DangerousSkip => {}
         }

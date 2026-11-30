@@ -468,7 +468,7 @@ mod tests {
                     hex::decode(format!("{}{}", fixture::point(12), fixture::point(9)))
                         .unwrap()
                         .into(),
-                )
+                );
             },
             |doc| doc.pcrs.get_mut(&17).unwrap()[0] ^= 1,
             |doc| doc.pcrs.get_mut(&0).unwrap()[0] ^= 1,
