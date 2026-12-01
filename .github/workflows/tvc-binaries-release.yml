@@ -2,7 +2,6 @@ name: TVC binaries release
 
 on:
   pull_request:
-    branches: [ main ]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -122,6 +121,7 @@ jobs:
             awk '/__stack_chk_fail/ { found = 1; print } END { exit !found }'
 
       - name: Upload build artifacts
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: tvc-${{ matrix.target }}
