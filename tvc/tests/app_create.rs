@@ -1,8 +1,9 @@
-//! Integration tests for `tvc app create`'s operator-reuse decision.
+//! Integration tests for app creation validation and operator reuse.
 
-use assert_cmd::cargo::cargo_bin_cmd;
+use assert_cmd::{Command, cargo::cargo_bin_cmd};
 use predicates::prelude::*;
 use qos_p256::P256Pair;
+use serde_json::json;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use tempfile::TempDir;
@@ -266,4 +267,63 @@ fn piped_stdin_preserves_an_unmatched_new_operator_key() {
             )
             .not(),
         );
+}
+
+/// Configure app creation with egress disabled and optional static IPs.
+fn static_egress_without_egress_command(static_ips_in_file: bool) -> (TempDir, Command) {
+    let temp = TempDir::new().unwrap();
+    let composite = write_two_candidate_config(temp.path());
+    let app_config_path = temp.path().join("app.json");
+    std::fs::write(
+        &app_config_path,
+        serde_json::to_vec(&json!({
+            "name": "test-app",
+            "quorumPublicKey": KNOWN_QUORUM_KEY,
+            "enableEgress": false,
+            "enableStaticEgressIps": static_ips_in_file,
+            "manifestSetParams": {
+                "name": "manifest-set",
+                "threshold": 1,
+                "newOperators": [{
+                    "name": "operator-1",
+                    "publicKey": composite
+                }]
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let mut command = cargo_bin_cmd!("tvc");
+    command
+        .env("HOME", temp.path())
+        .env_remove("TVC_ENABLE_STATIC_EGRESS_IPS")
+        .env_remove("TVC_NO_OPERATOR_REUSE")
+        .env(NON_INTERACTIVE_ENV, "1")
+        .args(["--color", "never", "app", "create", "--config-file"])
+        .arg(app_config_path);
+    (temp, command)
+}
+
+#[test]
+fn static_egress_flag_rejected_when_egress_is_disabled() {
+    let (_temp, mut command) = static_egress_without_egress_command(false);
+    command.arg("--enable-static-egress-ips");
+
+    command.assert().failure();
+}
+
+#[test]
+fn static_egress_environment_rejected_when_egress_is_disabled() {
+    let (_temp, mut command) = static_egress_without_egress_command(false);
+    command.env("TVC_ENABLE_STATIC_EGRESS_IPS", "true");
+
+    command.assert().failure();
+}
+
+#[test]
+fn static_egress_file_rejected_when_egress_is_disabled() {
+    let (_temp, mut command) = static_egress_without_egress_command(true);
+
+    command.assert().failure();
 }

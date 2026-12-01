@@ -33,7 +33,7 @@ tvc app create --config-file app.json --message-format json
 
 `enableStaticEgressIps` in `app.json` enables static IPs for outbound connections. The scaffold writes `"enableStaticEgressIps": false`; omitting the key also means `false`. Pass `--enable-static-egress-ips` (env `TVC_ENABLE_STATIC_EGRESS_IPS=true`) on `app create` to enable it regardless of the file value. Omitting the flag preserves the file value; the flag cannot disable it.
 
-Static egress IPs require `enableEgress: true` and are fixed at app creation. `app create` reports the choice as `enableStaticEgressIps`; `app list` reports it as `staticEgressIpsEnabled`.
+Static egress IPs require `enableEgress: true` and are fixed at app creation. If static egress IPs are enabled by the file, flag, or environment while `enableEgress` is `false`, `app create` rejects the configuration locally before operator selection or authentication. `app create` reports the choice as `enableStaticEgressIps`; `app list` reports it as `staticEgressIpsEnabled`.
 
 ### Wiring the operator into `app.json`
 

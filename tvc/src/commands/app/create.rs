@@ -75,6 +75,9 @@ pub async fn run(ctx: &mut StdCtx, args: Args, config: turnkey::Config) -> Resul
     };
 
     let mut app_config = apply_overrides(app_config, &args.overrides);
+    if let Err(errors) = app_config.validate() {
+        return Err(invalid_app_config_error(&args.config_file, errors));
+    }
 
     // Reuse a known operator only when its key proves it is the identity the
     // config requested. Bare IDs remembered from older app creation cannot
@@ -527,6 +530,19 @@ mod tests {
         assert!(config.dangerous_enable_debug_mode_deployments);
         assert_eq!(config.region, Region::ApSoutheast1);
         assert!(config.enable_static_egress_ips);
+    }
+
+    #[test]
+    fn static_egress_override_is_invalid_when_egress_is_disabled() {
+        let config = apply_overrides(
+            valid_config(),
+            &Overrides {
+                enable_static_egress_ips: true,
+                ..Default::default()
+            },
+        );
+
+        assert!(config.validate().is_err());
     }
 
     #[test]
