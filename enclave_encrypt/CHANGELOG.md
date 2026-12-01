@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.21.0](https://github.com/tkhq/rust-sdk/compare/turnkey_enclave_encrypt-v0.20.0...turnkey_enclave_encrypt-v0.21.0) - 2026-12-01
+
+### Added
+
+- *(proofs)* authenticate request-bound TVC key claims
+
 ## [0.20.0](https://github.com/tkhq/rust-sdk/compare/turnkey_enclave_encrypt-v0.19.0...turnkey_enclave_encrypt-v0.20.0) - 2026-11-19
 
 ### Added

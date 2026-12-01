@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.21.0](https://github.com/tkhq/rust-sdk/compare/turnkey_api_key_stamper-v0.20.0...turnkey_api_key_stamper-v0.21.0) - 2026-12-01
+
+### Added
+
+- *(stamper)* randomize built-in API request stamps
+
+### Other
+
+- *(client)* rm table tests from Rust code
+- *(client)* address TVC receipt review feedback
+
 ## [0.17.2](https://github.com/tkhq/rust-sdk/compare/turnkey_api_key_stamper-v0.17.1...turnkey_api_key_stamper-v0.17.2) - 2026-11-09
 
 ### Other
