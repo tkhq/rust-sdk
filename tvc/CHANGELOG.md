@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.21.0](https://github.com/tkhq/rust-sdk/compare/tvc-v0.20.0...tvc-v0.21.0) - 2026-12-01
+
+### Added
+
+- *(tvc)* add optional verbose proof presentation
+- *(tvc)* verify-result subcommand on hosted operator and quorum key creation
+- *(client)* support resumable TVC submission receipts
+- *(client)* return request receipts for TVC creation
+
+### Fixed
+
+- *(client)* return the original checkpoint save error with recovery state
+
+### Other
+
+- *(proofs)* address PR comments
+- *(client)* rm table tests from Rust code
+- *(client)* address TVC receipt review feedback
+
 ### Added
 
 - Hosted creation and `verify-result` accept `--verbose-proofs` to explain proof checks in human output.
