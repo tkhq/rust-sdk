@@ -368,7 +368,7 @@ impl CreationClient {
     pub(crate) fn ensure_configured_org(&self, configured_org_id: &str) -> Result<()> {
         let configured_id = Uuid::parse_str(configured_org_id)
             .context("configured organization ID must be a UUID")?;
-        ensure_authenticated_org(self.org_id, configured_id)
+        ensure_authenticated_org(&self.org_id, &configured_id)
     }
 }
 

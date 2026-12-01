@@ -498,7 +498,7 @@ pub fn verify(app_proof: &AppProof, boot_proof: &BootProof) -> Result<(), Verify
     verify_boot_binding(
         &app_ephemeral_pub_key,
         parsed_boot_proof,
-        attestation_doc,
+        &attestation_doc,
         None,
     )
 }
@@ -539,7 +539,7 @@ impl ParsedBootProof {
 fn verify_boot_binding(
     app_ephemeral_pub_key: &EphemeralPublicKey,
     boot_proof: ParsedBootProof,
-    attestation_doc: AttestationDoc,
+    attestation_doc: &AttestationDoc,
     signer_quorum_pub_key: Option<&QuorumPublicKey>,
 ) -> Result<(), VerifyError> {
     let ParsedBootProof {
@@ -601,7 +601,7 @@ fn verify_boot_binding(
     let envelope_manifest = manifest_envelope.manifest();
     let enclave = envelope_manifest.enclave();
     verify_attestation_doc_against_manifest_live(
-        &attestation_doc,
+        attestation_doc,
         ManifestAttestationInput {
             manifest_hash: &manifest_hash,
             pcr0: &enclave.pcr0,
@@ -836,13 +836,13 @@ mod tests {
             assert_eq!(pcr, &attestation.pcrs[&index].to_vec());
         }
         let app_key = app.public_key.parse::<EphemeralPublicKey>().unwrap();
-        verify_boot_binding(&app_key, parsed, attestation.clone(), None).unwrap();
+        verify_boot_binding(&app_key, parsed, &attestation, None).unwrap();
 
         let quorum_key = QuorumPublicKey::from_bytes(&details.manifest_quorum_key).unwrap();
         verify_boot_binding(
             &app_key,
             ParsedBootProof::parse(&boot).unwrap(),
-            attestation.clone(),
+            &attestation,
             Some(&quorum_key),
         )
         .unwrap();
@@ -852,7 +852,7 @@ mod tests {
             verify_boot_binding(
                 &app_key,
                 ParsedBootProof::parse(&boot).unwrap(),
-                attestation,
+                &attestation,
                 Some(&wrong_key),
             ),
             Err(VerifyError::InvalidBootProof(_))
@@ -871,7 +871,7 @@ mod tests {
             verify_boot_binding(
                 &app_key,
                 ParsedBootProof::parse(&boot).unwrap(),
-                missing,
+                &missing,
                 None,
             ),
             Err(VerifyError::InvalidAttestation(_))
@@ -884,7 +884,7 @@ mod tests {
             verify_boot_binding(
                 &app_key,
                 ParsedBootProof::parse(&boot).unwrap(),
-                wrong,
+                &wrong,
                 None
             ),
             Err(VerifyError::DifferentManifest(_))
@@ -900,7 +900,7 @@ mod tests {
             verify_boot_binding(
                 &other_key.parse::<EphemeralPublicKey>().unwrap(),
                 ParsedBootProof::parse(&boot).unwrap(),
-                attestation.clone(),
+                &attestation,
                 None,
             ),
             Err(VerifyError::DifferentEphemeralKey(_))
@@ -911,7 +911,7 @@ mod tests {
         };
         let wrong_parsed = ParsedBootProof::parse(&wrong_boot).unwrap();
         assert!(matches!(
-            verify_boot_binding(&app_key, wrong_parsed, attestation.clone(), None),
+            verify_boot_binding(&app_key, wrong_parsed, &attestation, None),
             Err(VerifyError::DifferentEphemeralKey(_))
         ));
         let wrong_attestation = AttestationDoc {
@@ -922,7 +922,7 @@ mod tests {
             verify_boot_binding(
                 &app_key,
                 ParsedBootProof::parse(&boot).unwrap(),
-                wrong_attestation,
+                &wrong_attestation,
                 None,
             ),
             Err(VerifyError::DifferentEphemeralKey(_))
@@ -935,7 +935,7 @@ mod tests {
             verify_boot_binding(
                 &app_key,
                 ParsedBootProof::parse(&boot).unwrap(),
-                missing,
+                &missing,
                 None
             ),
             Err(VerifyError::InvalidAttestation(_))
@@ -954,7 +954,7 @@ mod tests {
                     verify_boot_binding(
                         &app_key,
                         ParsedBootProof::parse(&boot).unwrap(),
-                        wrong,
+                        &wrong,
                         None,
                     ),
                     Err(VerifyError::InvalidAttestation(_))

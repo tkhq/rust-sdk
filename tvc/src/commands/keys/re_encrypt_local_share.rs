@@ -128,7 +128,7 @@ pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result
     let operator_seed_source =
         LocalOperatorSeedSource::from_args(args.operator_seed, args.operator_seed_path)?;
 
-    let manifest_review = ManifestReview::from_args(args.manifest_review, can_prompt)?;
+    let manifest_review = ManifestReview::from_args(&args.manifest_review, can_prompt)?;
 
     if args.dangerous_skip_verification {
         shell_eprintln!(

@@ -229,7 +229,7 @@ async fn build_inputs_interactive(
         match deploy_config.validate() {
             Ok(()) => break,
             Err(errors) if errors.has_non_placeholder_error() => {
-                return Err(invalid_deploy_config_error(errors));
+                return Err(invalid_deploy_config_error(&errors));
             }
             _ => {
                 config_updated = true;
@@ -274,7 +274,7 @@ async fn build_inputs_non_interactive(args: Args) -> Result<ResolvedDeployInputs
     apply_overrides(&mut config, &overrides);
 
     if let Err(errors) = config.validate() {
-        return Err(invalid_deploy_config_error(errors));
+        return Err(invalid_deploy_config_error(&errors));
     }
 
     Ok(ResolvedDeployInputs {
@@ -327,22 +327,22 @@ fn flag_only_template() -> DeployConfig {
 
 fn apply_overrides(config: &mut DeployConfig, overrides: &Overrides) {
     if let Some(v) = &overrides.app_id {
-        config.app_id = v.clone();
+        config.app_id.clone_from(v);
     }
     if let Some(v) = &overrides.qos_version {
-        config.qos_version = v.clone();
+        config.qos_version.clone_from(v);
     }
     if let Some(v) = &overrides.pivot_image_url {
-        config.pivot_container_image_url = v.clone();
+        config.pivot_container_image_url.clone_from(v);
     }
     if let Some(v) = &overrides.expected_pivot_digest {
-        config.expected_pivot_digest = v.clone();
+        config.expected_pivot_digest.clone_from(v);
     }
     if let Some(v) = &overrides.pivot_path {
-        config.pivot_path = v.clone();
+        config.pivot_path.clone_from(v);
     }
     if !overrides.pivot_args.is_empty() {
-        config.pivot_args = overrides.pivot_args.clone();
+        config.pivot_args.clone_from(&overrides.pivot_args);
     }
     // One-way: only ever flips false -> true.
     if overrides.dangerous_deploy_debug_mode {
@@ -360,7 +360,7 @@ fn apply_overrides(config: &mut DeployConfig, overrides: &Overrides) {
     }
 }
 
-fn invalid_deploy_config_error(errors: DeployConfigValidationErrors) -> anyhow::Error {
+fn invalid_deploy_config_error(errors: &DeployConfigValidationErrors) -> anyhow::Error {
     anyhow!("invalid deploy config: {}", errors)
 }
 
@@ -659,7 +659,7 @@ mod tests {
                 };
                 apply_overrides(&mut config, &args.overrides);
                 if let Err(errors) = config.validate() {
-                    return Err(invalid_deploy_config_error(errors));
+                    return Err(invalid_deploy_config_error(&errors));
                 }
                 anyhow::Ok(config)
             })
