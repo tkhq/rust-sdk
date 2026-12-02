@@ -601,7 +601,7 @@ pub struct UsageControl {
     pub data_source: ::core::option::Option<UsageControlDataSource>,
     #[serde(default)]
     pub budget: ::core::option::Option<UsageControlBudget>,
-    /// Scope of the usage control. Defines the boundaries within which the Usage Control operates.
+    /// Scope of the Usage Control. Defines the boundaries within which the Usage Control operates.
     #[serde(default)]
     pub applies_to: ::core::option::Option<UsageControlScope>,
     /// Time when the Usage Control was created.
@@ -721,7 +721,7 @@ pub struct UsageControlAggregationWindowRolling {
 #[derive(Clone, Copy, PartialEq)]
 pub struct UsageControlAggregationWindowInfinite {}
 #[derive(Debug)]
-/// Scope of the usage control. Defines the boundaries within which the Usage Control operates.
+/// Scope of the Usage Control. Defines the boundaries within which the Usage Control operates.
 #[derive(::serde::Serialize, ::serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[derive(Clone, PartialEq)]
@@ -1051,6 +1051,8 @@ pub struct TvcApp {
     #[serde(default)]
     pub enable_debug_mode_deployments: bool,
     pub region: ::prost::alloc::string::String,
+    #[serde(default)]
+    pub enable_static_egress_ips: bool,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
