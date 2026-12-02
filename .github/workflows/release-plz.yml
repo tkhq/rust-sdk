@@ -1,13 +1,7 @@
-name: Release-plz
-
-permissions:
-  pull-requests: write
-  issues: write # needed for labels
-  contents: write
+name: Release-plz Publish
 
 on:
-  pull_request:
-    types: [ closed ]
+  push:
     branches: [ main ]
 
 jobs:
@@ -18,11 +12,10 @@ jobs:
     timeout-minutes: 30
     # Publishes to crates.io through trusted publishing in this environment.
     environment: release
-    # only trigger this job if the push to main is from a merged PR with a "release" label
-    if: >
-      github.repository_owner == 'tkhq' &&
-      github.event.pull_request.merged == true &&
-      contains(github.event.pull_request.labels.*.name, 'release')
+    # release_always = false in release-plz.toml limits publishing to release PR merges.
+    if: github.repository_owner == 'tkhq'
+    outputs:
+      tvc_tag: ${{ steps.tvc.outputs.tag }}
     permissions:
       contents: write
       # Required for trusted publishing, see https://release-plz.dev/docs/github/quickstart#2-set-the-cargo_registry_token-secret
@@ -31,8 +24,7 @@ jobs:
       - name: git checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          # `fetch-depth: 0` is needed to clone all the git history, which is necessary to
-          # release from the latest commit of the release PR.
+          # Release-plz needs the full history to resolve tags.
           fetch-depth: 0
       - name: install Rust
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
@@ -42,43 +34,27 @@ jobs:
       - name: install PC/SC headers (linked by the yubikey crate)
         run: sudo apt-get update && sudo apt-get install -y libpcsclite-dev
       - name: Run release-plz
+        id: release-plz
         uses: release-plz/action@f708778669256143d984cce4b23592637532e040 # v0.5.127
         with:
           command: release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Create a PR with the new versions and changelog, preparing the next release.
-  release-plz-pr:
-    name: Release-plz PR
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # A PR closed without merging leaves main unchanged, so there is no new
-    # release to prepare.
-    if: >
-      github.repository_owner == 'tkhq' &&
-      github.event.pull_request.merged == true
+      - name: Read TVC release tag
+        id: tvc
+        if: steps.release-plz.outputs.releases_created == 'true'
+        env:
+          RELEASES: ${{ steps.release-plz.outputs.releases }}
+        run: |
+          tag=$(jq -r '.[] | select(.package_name == "tvc") | .tag' <<< "${RELEASES}")
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+
+  tvc-binaries:
+    needs: release-plz-release
+    if: needs.release-plz-release.outputs.tvc_tag != ''
+    uses: ./.github/workflows/tvc-binaries-release.yml
+    with:
+      release_tag: ${{ needs.release-plz-release.outputs.tvc_tag }}
     permissions:
       contents: write
-      pull-requests: write
-    concurrency:
-      group: release-plz-${{ github.ref }}
-      cancel-in-progress: false
-    steps:
-      - name: git checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          # `fetch-depth: 0` is needed to clone all the git history, which is necessary to
-          # determine the next version and build the changelog.
-          fetch-depth: 0
-      - name: install Rust
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
-        with:
-          toolchain: stable
-          components: clippy,rustfmt
-      - name: Run release-plz
-        uses: release-plz/action@f708778669256143d984cce4b23592637532e040 # v0.5.127
-        with:
-          command: release-pr
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
