@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.21.0](https://github.com/tkhq/rust-sdk/compare/turnkey_jwt_profiles-v0.20.0...turnkey_jwt_profiles-v0.21.0) - 2026-12-02
+
+### Other
+
+- release v0.21.0
+
 ## [0.17.1](https://github.com/tkhq/rust-sdk/compare/turnkey_jwt_profiles-v0.16.0...turnkey_jwt_profiles-v0.17.1) - 2026-10-30
 
 ### Other
