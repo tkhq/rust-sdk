@@ -13,6 +13,7 @@ use p256::elliptic_curve::sec1::ToEncodedPoint;
 
 pub mod client;
 pub mod errors;
+pub mod pq;
 pub mod purpose_binding;
 mod quorum_public_key;
 pub mod server;

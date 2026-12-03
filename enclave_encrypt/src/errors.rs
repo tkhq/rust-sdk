@@ -108,4 +108,13 @@ pub enum EnclaveEncryptError {
 
     #[error("Purpose binding field is longer than u32::MAX bytes")]
     PurposeBindingFieldTooLong,
+
+    #[error("Error while deserializing the post-quantum encapsulated key")]
+    InvalidPostQuantumEncappedKey(hpke::HpkeError),
+
+    #[error("Error while deserializing the post-quantum target key")]
+    InvalidPostQuantumTarget(hpke::HpkeError),
+
+    #[error("Input key material is {0} bytes, shorter than the 32 bytes required")]
+    InputKeyMaterialTooShort(usize),
 }

@@ -2,7 +2,7 @@
 use crate::{
     ClientSendMsg, DATA_VERSION, Kem, P256Public, ServerSendData, ServerSendMsg, ServerSendMsgV0,
     ServerSendMsgV1, ServerTargetData, ServerTargetMsg, ServerTargetMsgV0, ServerTargetMsgV1,
-    TURNKEY_HPKE_INFO, decompress_p256_public, decrypt, encrypt, errors::EnclaveEncryptError,
+    TURNKEY_HPKE_INFO, decompress_p256_public, decrypt, encrypt, errors::EnclaveEncryptError, pq,
     purpose_binding, quorum_public_key::QuorumPublicKey,
 };
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
@@ -15,7 +15,7 @@ use rand_core::OsRng;
 use std::str::from_utf8;
 
 /// Expected length (in bytes) for imported private keys
-const EXPECTED_PRIVATE_KEY_BYTE_LENGTH: usize = 32;
+pub(crate) const EXPECTED_PRIVATE_KEY_BYTE_LENGTH: usize = 32;
 
 /// Abstraction over `EnclaveEncryptClient` for authentication flows.
 pub struct AuthenticationClient {
@@ -179,6 +179,9 @@ impl ExportClient {
 }
 
 /// Abstraction over `EnclaveEncryptClient` for private key or wallet import flows.
+///
+/// Encrypts to `v2.0.0` import bundles with the post-quantum scheme in [`pq`], and to older
+/// bundles with the classic scheme.
 pub struct ImportClient {
     encrypt_client: EnclaveEncryptClient,
 }
@@ -248,15 +251,13 @@ impl ImportClient {
             return Err(EnclaveEncryptError::InvalidPrivateKeyByteLength);
         }
 
-        let encrypted = self.encrypt_client.encrypt(
+        self.encrypt_to_bundle(
             private_key.as_ref(),
-            import_bundle.as_ref().as_bytes(),
+            import_bundle.as_ref(),
             organization_id.as_ref(),
             user_id.as_ref(),
-        )?;
-
-        serde_json::to_string(&encrypted)
-            .map_err(|e| EnclaveEncryptError::CannotSerializeBundle(e.to_string()))
+            &[],
+        )
     }
 
     /// Encrypts a wallet mnemonic phrase to the public key contained in an import bundle.
@@ -280,15 +281,13 @@ impl ImportClient {
         organization_id: U,
         user_id: V,
     ) -> Result<String, EnclaveEncryptError> {
-        let encrypted = self.encrypt_client.encrypt(
+        self.encrypt_to_bundle(
             mnemonic_phrase.as_ref().as_bytes(),
-            import_bundle.as_ref().as_bytes(),
+            import_bundle.as_ref(),
             organization_id.as_ref(),
             user_id.as_ref(),
-        )?;
-
-        serde_json::to_string(&encrypted)
-            .map_err(|e| EnclaveEncryptError::CannotSerializeBundle(e.to_string()))
+            &[],
+        )
     }
 
     /// Encrypts a secret to the public key contained in a secrets import bundle.
@@ -316,16 +315,46 @@ impl ImportClient {
         static_properties: &[(&str, &str)],
     ) -> Result<String, EnclaveEncryptError> {
         let binding = purpose_binding::import_secrets(name, static_properties)?;
-        let encrypted = self.encrypt_client.encrypt_with_purpose_binding(
+        self.encrypt_to_bundle(
             secret.as_ref().as_bytes(),
-            import_bundle.as_ref().as_bytes(),
+            import_bundle.as_ref(),
             organization_id.as_ref(),
             "",
             &binding,
-        )?;
+        )
+    }
 
-        serde_json::to_string(&encrypted)
-            .map_err(|e| EnclaveEncryptError::CannotSerializeBundle(e.to_string()))
+    /// Encrypts `plaintext` to `import_bundle` with the scheme its version names, and returns the
+    /// JSON-encoded ciphertext.
+    fn encrypt_to_bundle(
+        &self,
+        plaintext: &[u8],
+        import_bundle: &str,
+        organization_id: &str,
+        user_id: &str,
+        purpose_binding: &[u8],
+    ) -> Result<String, EnclaveEncryptError> {
+        let msg: ServerTargetMsg = serde_json::from_str(import_bundle)
+            .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
+        let encrypted = if msg.version.as_deref() == Some(pq::DATA_VERSION) {
+            serde_json::to_string(&pq::encrypt_to_import_bundle(
+                &self.encrypt_client.enclave_auth_key,
+                plaintext,
+                import_bundle,
+                organization_id,
+                user_id,
+                purpose_binding,
+            )?)
+        } else {
+            serde_json::to_string(&self.encrypt_client.encrypt_with_purpose_binding(
+                plaintext,
+                import_bundle.as_bytes(),
+                organization_id,
+                user_id,
+                purpose_binding,
+            )?)
+        };
+        encrypted.map_err(|e| EnclaveEncryptError::CannotSerializeBundle(e.to_string()))
     }
 }
 
