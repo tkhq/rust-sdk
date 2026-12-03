@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
+      tvc_sha:
+        type: string
+        required: true
       release_tag:
         type: string
         required: true
@@ -42,6 +45,18 @@ jobs:
         with:
           # drop creds since we don't need them later - https://release-plz.dev/docs/github/persist-credentials
           persist-credentials: false
+          ref: ${{ inputs.tvc_sha || github.sha }}
+
+      - name: Verify checkout matches the pinned TVC commit
+        if: inputs.release_tag != ''
+        env:
+          TVC_SHA: ${{ inputs.tvc_sha }}
+        run: |
+          actual=$(git rev-parse HEAD)
+          if [[ "${actual}" != "${TVC_SHA}" ]]; then
+            echo "::error::Expected TVC commit ${TVC_SHA}, checked out ${actual}"
+            exit 1
+          fi
 
       - name: Install Rust target
         run: |
@@ -143,19 +158,10 @@ jobs:
     permissions:
       contents: write
     env:
+      GH_REPO: ${{ github.repository }}
+      TVC_SHA: ${{ inputs.tvc_sha }}
       RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
-      - name: Verify TVC release tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag_sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${RELEASE_TAG}" --jq .sha)
-          if [[ "${tag_sha}" != "${GITHUB_SHA}" ]]; then
-            echo "${RELEASE_TAG} points at ${tag_sha}, not the release commit ${GITHUB_SHA}" >&2
-            exit 1
-          fi
-
       - name: Download build artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -163,18 +169,23 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: Upload tvc release assets
+      - name: Upload assets and publish the TVC draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release view "${RELEASE_TAG}" >/dev/null
+          verify_tag() {
+            local tag_sha
+            tag_sha=$(gh api "repos/${GH_REPO}/commits/refs/tags/${RELEASE_TAG}" --jq .sha)
+            if [[ "${tag_sha}" != "${TVC_SHA}" ]]; then
+              echo "::error::${RELEASE_TAG} now points to ${tag_sha}. The binaries were built from ${TVC_SHA}."
+              exit 1
+            fi
+          }
+
+          verify_tag
           gh release upload "${RELEASE_TAG}" \
             artifacts/*.tar.gz \
             artifacts/*.tar.gz.sha256
-
-      # Publish the draft release after its binaries are uploaded. Published releases are immutable.
-      - name: Publish draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release edit "${RELEASE_TAG}" --draft=false
+          verify_tag
+          gh release edit "${RELEASE_TAG}" --draft=false
