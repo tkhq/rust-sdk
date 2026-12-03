@@ -16,8 +16,10 @@ jobs:
     if: github.repository_owner == 'tkhq'
     outputs:
       tvc_tag: ${{ steps.tvc.outputs.tag }}
+      tvc_sha: ${{ steps.tvc.outputs.sha }}
     permissions:
       contents: write
+      pull-requests: read
       # Required for trusted publishing, see https://release-plz.dev/docs/github/quickstart#2-set-the-cargo_registry_token-secret
       id-token: write
     steps:
@@ -40,15 +42,34 @@ jobs:
           command: release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Log the commit-to-PR lookup used to decide whether to publish.
+          RELEASE_PLZ_LOG: info,release_plz_core::git::forge=debug
 
-      - name: Read TVC release tag
+      - name: Resolve TVC release tag
         id: tvc
         if: steps.release-plz.outputs.releases_created == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           RELEASES: ${{ steps.release-plz.outputs.releases }}
         run: |
           tag=$(jq -r '.[] | select(.package_name == "tvc") | .tag' <<< "${RELEASES}")
+          if [[ -z "${tag}" ]]; then exit 0; fi
+          sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/refs/tags/${tag}" --jq .sha)
+          if [[ "${sha}" != "${GITHUB_SHA}" ]]; then
+            pulls=$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls")
+            if ! jq -e --arg sha "${sha}" 'any(.[][]; .merged_at and .merge_commit_sha == env.GITHUB_SHA and
+              .base.ref == env.GITHUB_REF_NAME and .head.repo.full_name == env.GITHUB_REPOSITORY and
+              (.head.ref | startswith("release-plz-")) and .head.sha == $sha)' <<< "${pulls}" > /dev/null; then
+              echo "::error::Could not verify ${tag} at ${sha} as the release PR head merged at ${GITHUB_SHA}."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "${sha}" "${GITHUB_SHA}"; then
+              echo "::error::${tag} points to ${sha}, which was not merged into ${GITHUB_SHA}."
+              exit 1
+            fi
+          fi
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
 
   tvc-binaries:
     needs: release-plz-release
@@ -56,5 +77,6 @@ jobs:
     uses: ./.github/workflows/tvc-binaries-release.yml
     with:
       release_tag: ${{ needs.release-plz-release.outputs.tvc_tag }}
+      tvc_sha: ${{ needs.release-plz-release.outputs.tvc_sha }}
     permissions:
       contents: write
