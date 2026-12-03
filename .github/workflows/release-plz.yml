@@ -42,8 +42,8 @@ jobs:
           command: release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Log the commit-to-PR lookup used to decide whether to publish.
-          RELEASE_PLZ_LOG: info,release_plz_core::git::forge=debug
+          # Log the associated PRs and the resulting publish decision.
+          RELEASE_PLZ_LOG: info,release_plz_core::git::forge=debug,release_plz_core::command::release=debug
 
       - name: Resolve TVC release tag
         id: tvc
