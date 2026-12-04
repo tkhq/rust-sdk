@@ -35,6 +35,8 @@ tvc app create --config-file app.json --message-format json
 
 Static egress IPs require `enableEgress: true` and are fixed at app creation. If static egress IPs are enabled by the file, flag, or environment while `enableEgress` is `false`, `app create` rejects the configuration locally before operator selection or authentication. `app create` reports the choice as `enableStaticEgressIps`; `app list` reports it as `staticEgressIpsEnabled`.
 
+`app list` and `app status` also report the API-returned addresses as `staticEgressIps` in JSON and `Static Egress Addresses` in human output. Both omit the list when empty. These are all possible shared static egress addresses for the app's environment and region; they are not dedicated to an individual deployment.
+
 ### Wiring the operator into `app.json`
 
 The scaffold prefills `manifestSetParams.newOperators[0].publicKey` with your profile's saved default operator when the profile resolves exactly one; otherwise it drops a `<FILL_IN_OPERATOR_PUBLIC_KEY>` sentinel. Branch on which you got:

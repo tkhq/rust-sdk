@@ -57,6 +57,10 @@ message TvcApp {
     (google.api.field_behavior) = REQUIRED,
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Whether this TVC app has static egress IPs enabled. Set at app creation."}
   ];
+  repeated string static_egress_ips = 15 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "All possible shared static egress addresses for this TVC app's environment and region, if app has static IP enabled."}
+  ];
 }
 
 message TvcDeployment {
