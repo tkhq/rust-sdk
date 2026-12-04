@@ -10,7 +10,7 @@ use crate::{
     verify_boot_binding, verify_payload_signature,
 };
 use aws_nitro_enclaves_nsm_api::api::AttestationDoc;
-use p256::ecdsa::{Signature, signature::Verifier};
+use p256::ecdsa::{Signature, VerifyingKey, signature::Verifier};
 use turnkey_client::generated::external::data::v1::{AppProof, BootProof, SignatureScheme};
 use turnkey_enclave_encrypt::QuorumPublicKey;
 
@@ -94,10 +94,12 @@ impl VerifiedBoot {
         if self.key != parsed.ephemeral_key || proof.scheme != SignatureScheme::EphemeralKeyP256 {
             return Err(TvcProvenanceError::EndorsementFailure);
         }
+        let verifying_key = VerifyingKey::from_sec1_bytes(&self.key.0.signing_public_key_bytes())
+            .map_err(|_| TvcProvenanceError::EndorsementFailure)?;
         verify_payload_signature(
             proof.proof_payload.as_bytes(),
             &proof.signature,
-            self.key.0.signing_key(),
+            &verifying_key,
         )
         .map_err(|_| TvcProvenanceError::EndorsementFailure)?;
         Ok(AuthenticatedPayload {

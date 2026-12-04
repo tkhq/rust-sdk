@@ -757,8 +757,8 @@ pub(crate) mod test_support;
 mod tests {
     use super::test_support::{FakeDevice, PIN};
     use super::*;
-    use p256::ecdh::diffie_hellman;
     use p256::{PublicKey, ecdsa::SigningKey};
+    use p256_qos::ecdh::diffie_hellman;
     use qos_p256::{P256Pair, P256Public};
 
     fn certificate_metadata() -> SlotMetadata {
@@ -998,11 +998,15 @@ mod tests {
         let sender = P256Pair::generate().unwrap();
 
         let secret = device
-            .key_agreement(&default_pin(), sender.encryption_key().public_key())
+            .key_agreement(
+                &default_pin(),
+                PublicKey::from_sec1_bytes(&sender.public_key().encryption_public_key_bytes())
+                    .unwrap(),
+            )
             .unwrap();
 
         let composite = hex::decode(device.operator_public_key().to_string()).unwrap();
-        let device_encrypt_public = PublicKey::from_sec1_bytes(&composite[..65]).unwrap();
+        let device_encrypt_public = p256_qos::PublicKey::from_sec1_bytes(&composite[..65]).unwrap();
         let expected = diffie_hellman(
             sender.encryption_key().to_nonzero_scalar(),
             device_encrypt_public.as_affine(),
@@ -1017,7 +1021,11 @@ mod tests {
         let sender = P256Pair::generate().unwrap();
 
         let error = device
-            .key_agreement(&default_pin(), sender.encryption_key().public_key())
+            .key_agreement(
+                &default_pin(),
+                PublicKey::from_sec1_bytes(&sender.public_key().encryption_public_key_bytes())
+                    .unwrap(),
+            )
             .unwrap_err();
 
         assert!(matches!(
@@ -1142,9 +1150,13 @@ mod tests {
 
         let sender = P256Pair::generate().unwrap();
         let secret = yubikey
-            .key_agreement(&pin, sender.encryption_key().public_key())
+            .key_agreement(
+                &pin,
+                PublicKey::from_sec1_bytes(&sender.public_key().encryption_public_key_bytes())
+                    .unwrap(),
+            )
             .unwrap();
-        let device_encrypt_public = PublicKey::from_sec1_bytes(&composite[..65]).unwrap();
+        let device_encrypt_public = p256_qos::PublicKey::from_sec1_bytes(&composite[..65]).unwrap();
         let expected = diffie_hellman(
             sender.encryption_key().to_nonzero_scalar(),
             device_encrypt_public.as_affine(),

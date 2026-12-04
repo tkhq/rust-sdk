@@ -2,7 +2,8 @@
 
 use super::{DeviceError, DeviceOps, Pin, QosSlot, SlotStatus};
 use crate::config::turnkey::{QosOperatorPublicKey, YubiKeySerial};
-use p256::{PublicKey, ecdh::diffie_hellman};
+use p256::PublicKey;
+use p256_qos::ecdh::diffie_hellman;
 use qos_client::yubikey::YubiKeyError;
 use qos_p256::P256Pair;
 use zeroize::Zeroizing;
@@ -101,6 +102,8 @@ impl DeviceOps for FakeDevice {
     ) -> Result<Zeroizing<Vec<u8>>, DeviceError> {
         self.checked_slot(pin, QosSlot::KeyAgreement)?;
 
+        let sender_public = p256_qos::PublicKey::from_sec1_bytes(&sender_public.to_sec1_bytes())
+            .expect("P-256 public key round-trips through SEC1");
         let secret = diffie_hellman(
             self.pair.encryption_key().to_nonzero_scalar(),
             sender_public.as_affine(),

@@ -2,7 +2,6 @@
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
 use hybrid_array::Array;
 use p256::ecdsa::{Signature, SigningKey, signature::Signer};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use std::mem;
 use zeroize::Zeroizing;
@@ -289,13 +288,8 @@ impl TryFrom<&qos_p256::P256Pair> for ReusableEnclaveEncryptServerRecv {
 
     /// Create a server receiver from QOS `P256Pair`.
     fn try_from(qos_pair: &qos_p256::P256Pair) -> Result<Self, Self::Error> {
-        let encryption_secret = qos_pair.encryption_key();
-        let target_public_bytes = encryption_secret
-            .public_key()
-            .to_encoded_point(false)
-            .to_bytes();
-
-        let target_private_bytes = Zeroizing::new(encryption_secret.to_bytes());
+        let target_public_bytes = qos_pair.public_key().encryption_public_key_bytes();
+        let target_private_bytes = Zeroizing::new(qos_pair.encryption_key().to_bytes());
 
         let target_private = <Kem as KemTrait>::PrivateKey::from_bytes(&target_private_bytes)
             .map_err(EnclaveEncryptError::InvalidTargetPrivateKey)?;
