@@ -33,9 +33,9 @@ pub use quorum_public_key::QuorumPublicKey;
 /// See the [readme](README.md#hpke-configuration) for how to configure these value.
 /// HPKE Key encapsulation mechanism
 type Kem = hpke::kem::DhP256HkdfSha256;
-/// HPKE Key encapsulation mechanism of `v2.0.0` bundles: `MLKEM768-P256`, KEM ID `0x0050`
+/// HPKE Key encapsulation mechanism of `v2.0.0` bundles: `MLKEM1024-P384`, KEM ID `0x0051`
 /// (<https://www.iana.org/assignments/hpke/hpke.xhtml#hpke-kem-ids>).
-type PostQuantumKem = hpke::kem::MlKem768P256;
+type PostQuantumKem = hpke::kem::MlKem1024P384;
 /// HPKE Authenticated Encryption Scheme
 type Aead = hpke::aead::AesGcm256;
 /// HPKE Key Derivation Function
@@ -208,7 +208,7 @@ pub struct ServerTargetMsgV1 {
 #[derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerTargetData {
-    /// Target public key for client to encrypt to: P-256 in `v1.0.0` bundles, `MLKEM768-P256` in
+    /// Target public key for client to encrypt to: P-256 in `v1.0.0` bundles, `MLKEM1024-P384` in
     /// `v2.0.0` bundles.
     #[serde(with = "hex::serde")]
     pub target_public: Vec<u8>,
