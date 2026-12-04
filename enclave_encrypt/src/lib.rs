@@ -10,7 +10,6 @@ use std::ops::Deref;
 
 use hpke::{Kem as KemTrait, OpModeR, OpModeS, Serializable};
 use p256::elliptic_curve::sec1::ToEncodedPoint;
-use rand_core::OsRng;
 
 pub mod client;
 pub mod errors;
@@ -225,13 +224,9 @@ fn encrypt(
     info_string: &[u8],
     purpose_binding: &[u8],
 ) -> Result<(Vec<u8>, <Kem as KemTrait>::EncappedKey), EnclaveEncryptError> {
-    let (encapped_public, mut sender_ctx) = hpke::setup_sender::<Aead, Kdf, Kem, _>(
-        &OpModeS::Base,
-        receiver_public,
-        info_string,
-        &mut OsRng,
-    )
-    .map_err(|_| EnclaveEncryptError::FailedToSetupSendCtx)?;
+    let (encapped_public, mut sender_ctx) =
+        hpke::setup_sender::<Aead, Kdf, Kem>(&OpModeS::Base, receiver_public, info_string)
+            .map_err(|_| EnclaveEncryptError::FailedToSetupSendCtx)?;
 
     let aad = additional_associated_data(receiver_public, &encapped_public, purpose_binding);
     let ciphertext = sender_ctx
@@ -358,7 +353,7 @@ mod tests {
         // Persist server receiving side
         let mut server_recv = server.into_recv();
 
-        let (target_private, target_public) = Kem::gen_keypair(&mut OsRng);
+        let (target_private, target_public) = Kem::gen_keypair();
         let client = EnclaveEncryptClient::from_enclave_auth_key_and_target_key(
             quorum_pub(),
             target_public,
@@ -415,7 +410,7 @@ mod tests {
         let client_target = client.target().unwrap();
 
         let organization_id = "b676ee7c-7eb4-47f1-8e1c-ff0e68e376cd";
-        let (target_private, target_public) = Kem::gen_keypair(&mut OsRng);
+        let (target_private, target_public) = Kem::gen_keypair();
         let server = EnclaveEncryptServer::from_enclave_auth_key_and_target_key(
             quorum_priv(),
             target_public,
