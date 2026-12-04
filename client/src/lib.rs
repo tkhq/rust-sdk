@@ -607,7 +607,7 @@ impl<S: Stamp> TurnkeyClient<S> {
             name.as_deref(),
             &bound_properties,
         )?;
-        let target_public_key = hex::encode(*target_data.target_public);
+        let target_public_key = hex::encode(target_data.target_public);
 
         let batch = self
             .import_secrets(
@@ -1415,7 +1415,7 @@ mod test {
             let secret = &body["parameters"]["secrets"][0];
             assert_eq!(
                 secret["targetPublicKey"],
-                hex::encode(*target_data(&target).unwrap().target_public)
+                hex::encode(target_data(&target).unwrap().target_public)
             );
 
             let payload = secret["secretPayload"].as_str().unwrap();

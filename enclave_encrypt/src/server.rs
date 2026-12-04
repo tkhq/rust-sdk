@@ -7,7 +7,7 @@ use zeroize::Zeroizing;
 
 use crate::{
     ClientSendMsg, DATA_VERSION, Kem, P256Public, POST_QUANTUM_DATA_VERSION, PostQuantumKem,
-    ServerSendData, ServerSendMsgV1, ServerTargetMsgV1, TURNKEY_HPKE_INFO, TargetData,
+    ServerSendData, ServerSendMsgV1, ServerTargetData, ServerTargetMsgV1, TURNKEY_HPKE_INFO,
     TargetKeyPair, compress_p256_public, decrypt, encrypt, errors::EnclaveEncryptError,
     sign_envelope,
 };
@@ -164,7 +164,7 @@ impl EnclaveEncryptServer {
             .as_ref()
             .ok_or(EnclaveEncryptError::InvalidUser)?
             .clone();
-        let data = TargetData {
+        let data = ServerTargetData {
             target_public: self
                 .target
                 .public_bytes()
