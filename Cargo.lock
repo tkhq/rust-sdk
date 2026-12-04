@@ -4601,6 +4601,7 @@ dependencies = [
  "turnkey_enclave_encrypt",
  "uuid",
  "wiremock",
+ "zeroize",
 ]
 
 [[package]]

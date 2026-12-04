@@ -8,12 +8,19 @@ use crate::errors::EnclaveEncryptError;
 
 use std::ops::Deref;
 
-use hpke::{Kem as KemTrait, OpModeR, OpModeS, Serializable};
+use hpke::{Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable};
+use hybrid_array::Array;
+use p256::PublicKey;
+use p256::ecdsa::{
+    DerSignature, Signature, SigningKey, VerifyingKey,
+    signature::{Signer, Verifier},
+};
 use p256::elliptic_curve::sec1::ToEncodedPoint;
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+use zeroize::Zeroizing;
 
 pub mod client;
 pub mod errors;
-pub mod pq;
 pub mod purpose_binding;
 mod quorum_public_key;
 pub mod server;
@@ -26,6 +33,8 @@ pub use quorum_public_key::QuorumPublicKey;
 /// See the [readme](README.md#hpke-configuration) for how to configure these value.
 /// HPKE Key encapsulation mechanism
 type Kem = hpke::kem::DhP256HkdfSha256;
+/// HPKE Key encapsulation mechanism of `v2.0.0` bundles: `MLKEM768-P256`, KEM ID `0x0050`.
+type PostQuantumKem = hpke::kem::MlKem768P256;
 /// HPKE Authenticated Encryption Scheme
 type Aead = hpke::aead::AesGcm256;
 /// HPKE Key Derivation Function
@@ -34,6 +43,8 @@ type Kdf = hpke::kdf::HkdfSha256;
 const TURNKEY_HPKE_INFO: &[u8] = b"turnkey_hpke";
 /// Version of data sent in messages from server.
 const DATA_VERSION: &str = "v1.0.0";
+/// Version of data sent in messages from server, for bundles encrypted with [`PostQuantumKem`].
+const POST_QUANTUM_DATA_VERSION: &str = "v2.0.0";
 
 fn compress_p256_public(uncompressed_public: &[u8]) -> Result<Box<[u8]>, EnclaveEncryptError> {
     Ok(p256::PublicKey::from_sec1_bytes(uncompressed_public)
@@ -140,7 +151,8 @@ pub struct ServerSendMsgV1 {
 #[serde(rename_all = "camelCase")]
 pub struct ServerSendData {
     /// Encapsulation key used to generate the ciphertext.
-    encapped_public: P256Public,
+    #[serde(with = "hex::serde")]
+    encapped_public: Vec<u8>,
     /// Ciphertext from the server.
     /// This attribute serializes/deserializes between a hex-encoded string and bytes.
     #[serde(with = "hex::serde")]
@@ -203,6 +215,17 @@ pub struct ServerTargetData {
     pub user_id: String,
 }
 
+/// Signed `data` of an import bundle of any version. Same JSON as [`ServerTargetData`], whose
+/// `P256Public` only fits `v1.0.0` target keys.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TargetData {
+    #[serde(with = "hex::serde")]
+    target_public: Vec<u8>,
+    organization_id: String,
+    user_id: String,
+}
+
 /// Message from the client containing ciphertext and the associated
 /// encapsulated key.
 /// These attributes make the struct interoperable with JSON objects created
@@ -212,24 +235,208 @@ pub struct ServerTargetData {
 pub struct ClientSendMsg {
     /// We assume this public key can be trusted because the request went through
     /// checks in the policy engine.
-    encapped_public: P256Public,
+    #[serde(with = "hex::serde")]
+    encapped_public: Vec<u8>,
     /// The encrypted message from the client.
     /// This attribute serializes/deserializes between a hex-encoded string and bytes.
     #[serde(with = "hex::serde")]
     ciphertext: Vec<u8>,
 }
 
-fn encrypt(
-    receiver_public: &<Kem as KemTrait>::PublicKey,
+/// Target key pair that a client or the enclave decrypts one message with: a P-256 pair for
+/// `v1.0.0` and earlier bundles, or an [`PostQuantumKem`] private key for `v2.0.0` bundles.
+///
+/// Signers persist it in org data as `EnclaveEncryptServerRecv`. The P-256 fields keep the layout
+/// of `hpke` 0.10's `serde_impls`, and the post-quantum field is left out when empty, so P-256
+/// key pairs serialize as they did in earlier releases.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct TargetKeyPair {
+    // The underlying types are zero on drop
+    #[serde(serialize_with = "serialize_key", deserialize_with = "deserialize_key")]
+    target_private: Option<<Kem as KemTrait>::PrivateKey>,
+    #[serde(serialize_with = "serialize_key", deserialize_with = "deserialize_key")]
+    target_public: Option<<Kem as KemTrait>::PublicKey>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_key",
+        deserialize_with = "deserialize_key"
+    )]
+    post_quantum_target_private: Option<<PostQuantumKem as KemTrait>::PrivateKey>,
+}
+
+impl TargetKeyPair {
+    fn p256(
+        target_private: <Kem as KemTrait>::PrivateKey,
+        target_public: <Kem as KemTrait>::PublicKey,
+    ) -> Self {
+        Self {
+            target_private: Some(target_private),
+            target_public: Some(target_public),
+            post_quantum_target_private: None,
+        }
+    }
+
+    fn post_quantum(target_private: <PostQuantumKem as KemTrait>::PrivateKey) -> Self {
+        Self {
+            target_private: None,
+            target_public: None,
+            post_quantum_target_private: Some(target_private),
+        }
+    }
+
+    /// Returns the version of the bundles this key pair decrypts, or `None` once it decrypted a
+    /// message.
+    fn data_version(&self) -> Option<&'static str> {
+        if self.target_public.is_some() {
+            Some(DATA_VERSION)
+        } else if self.post_quantum_target_private.is_some() {
+            Some(POST_QUANTUM_DATA_VERSION)
+        } else {
+            None
+        }
+    }
+
+    /// Returns the target public key bytes, or `None` once the key pair decrypted a message.
+    fn public_bytes(&self) -> Option<Vec<u8>> {
+        if let Some(target_public) = &self.target_public {
+            return Some(target_public.to_bytes().to_vec());
+        }
+        let target_private = self.post_quantum_target_private.as_ref()?;
+        Some(PostQuantumKem::sk_to_pk(target_private).to_bytes().to_vec())
+    }
+
+    /// Decrypts `ciphertext` sent to this key pair with `purpose_binding`, then wipes the key
+    /// pair. Returns `already_used` if it was wiped before.
+    fn decrypt(
+        &mut self,
+        encapped_public: &[u8],
+        ciphertext: &[u8],
+        purpose_binding: &[u8],
+        already_used: EnclaveEncryptError,
+    ) -> Result<Vec<u8>, EnclaveEncryptError> {
+        let plaintext = match (
+            &self.target_private,
+            &self.target_public,
+            &self.post_quantum_target_private,
+        ) {
+            (Some(target_private), Some(target_public), None) => {
+                let encapped_public = <Kem as KemTrait>::EncappedKey::from_bytes(encapped_public)
+                    .map_err(EnclaveEncryptError::InvalidEncappedKey)?;
+                decrypt::<Kem>(
+                    &encapped_public,
+                    target_private,
+                    target_public,
+                    ciphertext,
+                    TURNKEY_HPKE_INFO,
+                    purpose_binding,
+                )
+            }
+            (None, None, Some(target_private)) => {
+                let encapped_public =
+                    <PostQuantumKem as KemTrait>::EncappedKey::from_bytes(encapped_public)
+                        .map_err(EnclaveEncryptError::InvalidEncappedKey)?;
+                decrypt::<PostQuantumKem>(
+                    &encapped_public,
+                    target_private,
+                    &PostQuantumKem::sk_to_pk(target_private),
+                    ciphertext,
+                    TURNKEY_HPKE_INFO,
+                    purpose_binding,
+                )
+            }
+            // A wiped key pair, or a mix of both schemes, which only a tampered record holds
+            _ => return Err(already_used),
+        };
+
+        self.target_private = None;
+        self.target_public = None;
+        self.post_quantum_target_private = None;
+
+        plaintext
+    }
+}
+
+/// Serializes an HPKE key in the layout of `hpke` 0.10's `serde_impls`: a tuple of the
+/// key's bytes, which `Array` produces. See [Migrating away from the serde_impls feature].
+///
+/// [Migrating away from the serde_impls feature]: https://github.com/rozbb/rust-hpke/wiki/Migrating-away-from-the-serde_impls-feature/b8adfe94d526458924e48f4d88811d59ed03fb51
+#[expect(
+    clippy::ref_option,
+    reason = "serde passes the field by reference, so the signature must take `&Option<K>`"
+)]
+fn serialize_key<K: Serializable, S: Serializer>(
+    key: &Option<K>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let bytes = key.as_ref().map(|key| Zeroizing::new(key.to_bytes()));
+    bytes.as_deref().serialize(serializer)
+}
+
+/// Deserializes a HPKE key written by [`serialize_key`]
+fn deserialize_key<'de, K: Deserializable, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<K>, D::Error> {
+    let Some(bytes) = Option::<Array<u8, K::OutputSize>>::deserialize(deserializer)? else {
+        return Ok(None);
+    };
+    let bytes = Zeroizing::new(bytes);
+    let key = K::from_bytes(&bytes).map_err(de::Error::custom)?;
+    Ok(Some(key))
+}
+
+/// Signs bundle `data` with `enclave_auth_key`. Returns the DER signature and the uncompressed
+/// quorum public key for the bundle envelope.
+fn sign_envelope(
+    enclave_auth_key: &SigningKey,
+    data: &[u8],
+) -> Result<(P256Signature, P256Public), EnclaveEncryptError> {
+    let data_signature: Signature = enclave_auth_key.sign(data);
+    let enclave_quorum_public = enclave_auth_key
+        .verifying_key()
+        .to_encoded_point(false)
+        .to_bytes()
+        .to_vec()
+        .try_into()?;
+    Ok((
+        data_signature.to_der().to_bytes().to_vec().into(),
+        enclave_quorum_public,
+    ))
+}
+
+/// Checks that bundle `data` is signed by `enclave_auth_key`, which the envelope must also name
+/// as `enclave_quorum_public`. A signature that isn't DER returns `invalid_signature`, and one
+/// that doesn't verify returns `verification_failed`.
+fn verify_envelope(
+    enclave_auth_key: &VerifyingKey,
+    data: &[u8],
+    data_signature: &P256Signature,
+    enclave_quorum_public: &P256Public,
+    invalid_signature: EnclaveEncryptError,
+    verification_failed: EnclaveEncryptError,
+) -> Result<(), EnclaveEncryptError> {
+    let signature = DerSignature::try_from(&data_signature[..]).map_err(|_| invalid_signature)?;
+    let enclave_quorum_public = PublicKey::from_sec1_bytes(&**enclave_quorum_public)
+        .map_err(|_| EnclaveEncryptError::InvalidEnclaveQuorumPublicKey)?;
+    if VerifyingKey::from(enclave_quorum_public) != *enclave_auth_key {
+        return Err(EnclaveEncryptError::InvalidEnclaveQuorumPublicKey);
+    }
+    enclave_auth_key
+        .verify(data, &signature)
+        .map_err(|_| verification_failed)
+}
+
+fn encrypt<K: KemTrait>(
+    receiver_public: &K::PublicKey,
     plaintext: &[u8],
     info_string: &[u8],
     purpose_binding: &[u8],
-) -> Result<(Vec<u8>, <Kem as KemTrait>::EncappedKey), EnclaveEncryptError> {
+) -> Result<(Vec<u8>, K::EncappedKey), EnclaveEncryptError> {
     let (encapped_public, mut sender_ctx) =
-        hpke::setup_sender::<Aead, Kdf, Kem>(&OpModeS::Base, receiver_public, info_string)
+        hpke::setup_sender::<Aead, Kdf, K>(&OpModeS::Base, receiver_public, info_string)
             .map_err(|_| EnclaveEncryptError::FailedToSetupSendCtx)?;
 
-    let aad = additional_associated_data(receiver_public, &encapped_public, purpose_binding);
+    let aad = additional_associated_data::<K>(receiver_public, &encapped_public, purpose_binding);
     let ciphertext = sender_ctx
         .seal(plaintext, &aad)
         .map_err(|_| EnclaveEncryptError::FailedToEncrypt)?;
@@ -237,15 +444,15 @@ fn encrypt(
     Ok((ciphertext, encapped_public))
 }
 
-fn decrypt(
-    encapped_public: &<Kem as KemTrait>::EncappedKey,
-    receiver_private: &<Kem as KemTrait>::PrivateKey,
-    receiver_public: &<Kem as KemTrait>::PublicKey,
+fn decrypt<K: KemTrait>(
+    encapped_public: &K::EncappedKey,
+    receiver_private: &K::PrivateKey,
+    receiver_public: &K::PublicKey,
     ciphertext: &[u8],
     info_string: &[u8],
     purpose_binding: &[u8],
 ) -> Result<Vec<u8>, EnclaveEncryptError> {
-    let mut receiver_ctx = hpke::setup_receiver::<Aead, Kdf, Kem>(
+    let mut receiver_ctx = hpke::setup_receiver::<Aead, Kdf, K>(
         &OpModeR::Base,
         receiver_private,
         encapped_public,
@@ -253,15 +460,15 @@ fn decrypt(
     )
     .map_err(|_| EnclaveEncryptError::ReceiveCtxSetupFail)?;
 
-    let aad = additional_associated_data(receiver_public, encapped_public, purpose_binding);
+    let aad = additional_associated_data::<K>(receiver_public, encapped_public, purpose_binding);
     receiver_ctx
         .open(ciphertext, &aad)
         .map_err(|_| EnclaveEncryptError::FailedToDecrypt)
 }
 
-fn additional_associated_data(
-    receiver_public: &<Kem as KemTrait>::PublicKey,
-    sender_public: &<Kem as KemTrait>::EncappedKey,
+fn additional_associated_data<K: KemTrait>(
+    receiver_public: &K::PublicKey,
+    sender_public: &K::EncappedKey,
     purpose_binding: &[u8],
 ) -> Vec<u8> {
     sender_public
