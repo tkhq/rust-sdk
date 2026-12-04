@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.21.1](https://github.com/tkhq/rust-sdk/compare/turnkey_enclave_encrypt-v0.21.0...turnkey_enclave_encrypt-v0.21.1) - 2026-12-04
+
+### Other
+
+- Upgrade hpke to 0.15.2
+
 ## [0.21.0](https://github.com/tkhq/rust-sdk/compare/turnkey_enclave_encrypt-v0.20.0...turnkey_enclave_encrypt-v0.21.0) - 2026-12-01
 
 ### Added
