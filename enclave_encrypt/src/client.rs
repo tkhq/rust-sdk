@@ -1,8 +1,8 @@
 //! Enclave Encrypt Client
 use crate::{
     ClientSendMsg, DATA_VERSION, Kem, P256Public, POST_QUANTUM_DATA_VERSION, PostQuantumKem,
-    ServerSendData, ServerSendMsg, ServerSendMsgV0, ServerSendMsgV1, ServerTargetMsg,
-    ServerTargetMsgV0, ServerTargetMsgV1, TURNKEY_HPKE_INFO, TargetData, TargetKeyPair,
+    ServerSendData, ServerSendMsg, ServerSendMsgV0, ServerSendMsgV1, ServerTargetData,
+    ServerTargetMsg, ServerTargetMsgV0, ServerTargetMsgV1, TURNKEY_HPKE_INFO, TargetKeyPair,
     decompress_p256_public, encrypt, errors::EnclaveEncryptError, purpose_binding,
     quorum_public_key::QuorumPublicKey, verify_envelope,
 };
@@ -14,8 +14,9 @@ use zeroize::Zeroizing;
 
 /// Expected length (in bytes) for imported private keys
 const EXPECTED_PRIVATE_KEY_BYTE_LENGTH: usize = 32;
-/// Minimum input key material for `ExportClient::dangerous_from_bytes_post_quantum`: the 32-byte
-/// seed size of an `MLKEM768-P256` private key.
+
+/// Minimum input key material for `ExportClient::dangerous_from_bytes_post_quantum`
+/// (an `MLKEM768-P256` private key is 32 byte long)
 const MIN_POST_QUANTUM_IKM_BYTE_LENGTH: usize = 32;
 
 /// Abstraction over `EnclaveEncryptClient` for authentication flows.
@@ -500,7 +501,7 @@ impl EnclaveEncryptClient {
                     EnclaveEncryptError::ServerTargetSignatureVerificationFail,
                 )?;
 
-                let parsed_data = serde_json::from_slice::<TargetData>(&msg_v1.data)
+                let parsed_data = serde_json::from_slice::<ServerTargetData>(&msg_v1.data)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
                 if !parsed_data.organization_id.eq(organization_id) {
@@ -628,17 +629,17 @@ impl EnclaveEncryptClient {
     }
 }
 
-/// Encrypts `plaintext` to `target_public`, the bytes of a `K` public key. Returns the ciphertext
-/// and the encapsulated key bytes.
+/// Encrypts `plaintext` to `target_public` and returns the ciphertext and encapsulated key bytes.
 fn encrypt_to_target<K: KemTrait>(
     target_public: &[u8],
     plaintext: &[u8],
     purpose_binding: &[u8],
 ) -> Result<(Vec<u8>, Vec<u8>), EnclaveEncryptError> {
-    // The bundle's version, outside its signed data, names the wrong scheme for this key.
     if target_public.len() != K::PublicKey::size() {
+        // If this happens it means the bundle likely declared the wrong scheme for the key
         return Err(EnclaveEncryptError::InvalidDataVersion);
     }
+
     let receiver_public = K::PublicKey::from_bytes(target_public)
         .map_err(EnclaveEncryptError::InvalidServerTarget)?;
     let (ciphertext, encapped_public) = encrypt::<K>(
@@ -1093,9 +1094,11 @@ mod test {
         );
     }
 
-    /// Export bundle holding the private key `[0x67; 32]` for `org-id`, encrypted to the
-    /// post-quantum target key derived from the input key material `[7; 32]` and signed by the
-    /// quorum key `[42; 32]`.
+    /// Input key material of the post-quantum export client
+    const POST_QUANTUM_INPUT_KEY_MATERIAL: [u8; 32] = [7; 32];
+
+    /// Export bundle written by `v2.0.0`: `example_credential()` for `org-id`, signed by `test_quorum_private_key()`.
+    /// Persisted in testdata to ensure stability over time.
     const POST_QUANTUM_EXPORT_BUNDLE: &str =
         include_str!("../testdata/post_quantum_export_bundle.json");
 
@@ -1144,11 +1147,13 @@ mod test {
     #[test]
     fn post_quantum_export_bundle_has_v2_version_and_mlkem768_p256_sizes() {
         let customer = ExportClient::new_post_quantum(&test_quorum_public_key());
+
         let bundle: ServerSendMsgV1 = serde_json::from_str(&post_quantum_export_bundle(
             &customer,
             &example_credential(),
         ))
         .unwrap();
+
         let data: ServerSendData = serde_json::from_slice(&bundle.data).unwrap();
 
         assert_eq!(bundle.version, "v2.0.0");
@@ -1160,37 +1165,37 @@ mod test {
     // still rebuild a client that decrypts its bundle.
     #[test]
     fn post_quantum_export_decrypts_static_bundle() {
-        let signing_public = SigningKey::from_slice(&[42; 32])
-            .unwrap()
-            .verifying_key()
-            .to_sec1_point(false);
-        // The first half is the quorum encryption key, which export bundles don't use.
-        let quorum_public_key = QuorumPublicKey::from_bytes(
-            [signing_public.as_bytes(), signing_public.as_bytes()].concat(),
+        let mut customer = ExportClient::dangerous_from_bytes_post_quantum(
+            POST_QUANTUM_INPUT_KEY_MATERIAL,
+            &test_quorum_public_key(),
         )
         .unwrap();
-        let mut customer =
-            ExportClient::dangerous_from_bytes_post_quantum([7; 32], &quorum_public_key).unwrap();
 
         assert_eq!(
             *customer
                 .decrypt_private_key(POST_QUANTUM_EXPORT_BUNDLE, "org-id")
                 .unwrap(),
-            [0x67; 32]
+            example_credential()
         );
     }
 
     #[test]
     fn post_quantum_export_client_rebuilt_from_same_bytes_decrypts() {
-        let requesting_customer =
-            ExportClient::dangerous_from_bytes_post_quantum([3; 32], &test_quorum_public_key())
-                .unwrap();
+        let requesting_customer = ExportClient::dangerous_from_bytes_post_quantum(
+            POST_QUANTUM_INPUT_KEY_MATERIAL,
+            &test_quorum_public_key(),
+        )
+        .unwrap();
+
         let bundle = post_quantum_export_bundle(&requesting_customer, &example_credential());
         drop(requesting_customer);
 
-        let mut rebuilt_customer =
-            ExportClient::dangerous_from_bytes_post_quantum([3; 32], &test_quorum_public_key())
-                .unwrap();
+        let mut rebuilt_customer = ExportClient::dangerous_from_bytes_post_quantum(
+            POST_QUANTUM_INPUT_KEY_MATERIAL,
+            &test_quorum_public_key(),
+        )
+        .unwrap();
+
         assert_eq!(
             *rebuilt_customer
                 .decrypt_private_key(bundle, "org-id")
@@ -1202,7 +1207,7 @@ mod test {
     #[test]
     fn post_quantum_export_client_rejects_short_input_key_material() {
         assert_eq!(
-            ExportClient::dangerous_from_bytes_post_quantum([3; 31], &test_quorum_public_key())
+            ExportClient::dangerous_from_bytes_post_quantum([7; 31], &test_quorum_public_key())
                 .err(),
             Some(EnclaveEncryptError::InputKeyMaterialTooShort(31))
         );

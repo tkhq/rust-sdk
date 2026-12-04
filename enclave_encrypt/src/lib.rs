@@ -33,7 +33,8 @@ pub use quorum_public_key::QuorumPublicKey;
 /// See the [readme](README.md#hpke-configuration) for how to configure these value.
 /// HPKE Key encapsulation mechanism
 type Kem = hpke::kem::DhP256HkdfSha256;
-/// HPKE Key encapsulation mechanism of `v2.0.0` bundles: `MLKEM768-P256`, KEM ID `0x0050`.
+/// HPKE Key encapsulation mechanism of `v2.0.0` bundles: `MLKEM768-P256`, KEM ID `0x0050`
+/// (<https://www.iana.org/assignments/hpke/hpke.xhtml#hpke-kem-ids>).
 type PostQuantumKem = hpke::kem::MlKem768P256;
 /// HPKE Authenticated Encryption Scheme
 type Aead = hpke::aead::AesGcm256;
@@ -207,23 +208,14 @@ pub struct ServerTargetMsgV1 {
 #[derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerTargetData {
-    /// Target public key for client to encrypt to.
-    pub target_public: P256Public,
+    /// Target public key for client to encrypt to: P-256 in `v1.0.0` bundles, `MLKEM768-P256` in
+    /// `v2.0.0` bundles.
+    #[serde(with = "hex::serde")]
+    pub target_public: Vec<u8>,
     /// Organization making the request
     pub organization_id: String,
     /// User making the request
     pub user_id: String,
-}
-
-/// Signed `data` of an import bundle of any version. Same JSON as [`ServerTargetData`], whose
-/// `P256Public` only fits `v1.0.0` target keys.
-#[derive(serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct TargetData {
-    #[serde(with = "hex::serde")]
-    target_public: Vec<u8>,
-    organization_id: String,
-    user_id: String,
 }
 
 /// Message from the client containing ciphertext and the associated
