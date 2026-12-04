@@ -1,11 +1,12 @@
 //! Enclave Encrypt Client
 use crate::{
-    ClientSendMsg, DATA_VERSION, Kem, P256Public, POST_QUANTUM_DATA_VERSION, PostQuantumKem,
-    ServerSendData, ServerSendMsg, ServerSendMsgV0, ServerSendMsgV1, ServerTargetData,
-    ServerTargetMsg, ServerTargetMsgV0, ServerTargetMsgV1, TURNKEY_HPKE_INFO, TargetKeyPair,
-    decompress_p256_public, encrypt, errors::EnclaveEncryptError, purpose_binding,
-    quorum_public_key::QuorumPublicKey, verify_envelope,
+    ClientSendMsg, DATA_VERSION, Kem, ML_KEM_1024_P384_DATA_VERSION, P256Public, ServerSendData,
+    ServerSendMsg, ServerSendMsgV0, ServerSendMsgV1, ServerTargetData, ServerTargetMsg,
+    ServerTargetMsgV0, ServerTargetMsgV1, TURNKEY_HPKE_INFO, TargetKeyPair, decompress_p256_public,
+    encrypt, errors::EnclaveEncryptError, purpose_binding, quorum_public_key::QuorumPublicKey,
+    verify_envelope,
 };
+use hpke::kem::MlKem1024P384;
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
 use p256::ecdsa::{DerSignature, SigningKey, VerifyingKey, signature::Verifier};
 use p256::elliptic_curve::sec1::ToEncodedPoint;
@@ -16,9 +17,9 @@ use zeroize::Zeroizing;
 /// Expected length (in bytes) for imported private keys
 const EXPECTED_PRIVATE_KEY_BYTE_LENGTH: usize = 32;
 
-/// Minimum input key material for `ExportClient::dangerous_from_bytes_post_quantum`
+/// Minimum input key material for `ExportClient::dangerous_from_bytes_ml_kem_1024_p384`
 /// (an `MLKEM1024-P384` private key is 32 byte long)
-const MIN_POST_QUANTUM_IKM_BYTE_LENGTH: usize = 32;
+const MIN_ML_KEM_1024_P384_IKM_BYTE_LENGTH: usize = 32;
 
 /// Abstraction over `EnclaveEncryptClient` for authentication flows.
 pub struct AuthenticationClient {
@@ -104,14 +105,14 @@ impl ExportClient {
     /// # Panics
     /// Not expected, unless you are using an invalid quorum key
     #[must_use]
-    pub fn new_post_quantum(quorum_public_key: &QuorumPublicKey) -> Self {
+    pub fn new_ml_kem_1024_p384(quorum_public_key: &QuorumPublicKey) -> Self {
         let verifying_key = quorum_public_key
             .verifying_key()
             .expect("quorum public key should yield a valid verifying key");
-        let (target_private, _) = PostQuantumKem::gen_keypair();
+        let (target_private, _) = MlKem1024P384::gen_keypair();
         let encrypt_client = EnclaveEncryptClient {
             enclave_auth_key: verifying_key,
-            target: TargetKeyPair::post_quantum(target_private),
+            target: TargetKeyPair::ml_kem_1024_p384(target_private),
         };
         Self { encrypt_client }
     }
@@ -148,27 +149,27 @@ impl ExportClient {
     ///
     /// # Panics
     /// Not expected, unless you are using an invalid quorum key
-    pub fn dangerous_from_bytes_post_quantum<B: AsRef<[u8]>>(
+    pub fn dangerous_from_bytes_ml_kem_1024_p384<B: AsRef<[u8]>>(
         ikm: B,
         quorum_public_key: &QuorumPublicKey,
     ) -> Result<Self, EnclaveEncryptError> {
         let ikm = ikm.as_ref();
-        if ikm.len() < MIN_POST_QUANTUM_IKM_BYTE_LENGTH {
+        if ikm.len() < MIN_ML_KEM_1024_P384_IKM_BYTE_LENGTH {
             return Err(EnclaveEncryptError::InputKeyMaterialTooShort(ikm.len()));
         }
-        let (target_private, _) = PostQuantumKem::derive_keypair(ikm);
+        let (target_private, _) = MlKem1024P384::derive_keypair(ikm);
         let encrypt_client = EnclaveEncryptClient {
             enclave_auth_key: quorum_public_key
                 .verifying_key()
                 .expect("quorum public key should yield a valid verifying key"),
-            target: TargetKeyPair::post_quantum(target_private),
+            target: TargetKeyPair::ml_kem_1024_p384(target_private),
         };
         Ok(Self { encrypt_client })
     }
 
     /// Returns the target public key bytes, hex-encoded: SEC1 bytes (04 || X || Y), or an
-    /// `MLKEM1024-P384` public key for clients created with `new_post_quantum` or
-    /// `dangerous_from_bytes_post_quantum`.
+    /// `MLKEM1024-P384` public key for clients created with `new_ml_kem_1024_p384` or
+    /// `dangerous_from_bytes_ml_kem_1024_p384`.
     ///
     /// This value is returned as a string, ready to be inserted in `EXPORT_WALLET` or `EXPORT_PRIVATE_KEY` activity params.
     pub fn target_public_key(&self) -> Result<String, EnclaveEncryptError> {
@@ -240,7 +241,7 @@ fn into_utf8(mut plaintext: Zeroizing<Vec<u8>>) -> Result<Zeroizing<String>, Enc
 
 /// Abstraction over `EnclaveEncryptClient` for private key or wallet import flows.
 ///
-/// Encrypts with the scheme of the import bundle's version: post-quantum for `v2.0.0` bundles.
+/// Encrypts with the scheme of the import bundle's version: `MLKEM1024-P384` for `v2.0.0` bundles.
 pub struct ImportClient {
     encrypt_client: EnclaveEncryptClient,
 }
@@ -488,7 +489,7 @@ impl EnclaveEncryptClient {
 
                 encrypt_to_target::<Kem>(&*msg_v0.target_public, plaintext, purpose_binding)?
             }
-            Some(version @ (DATA_VERSION | POST_QUANTUM_DATA_VERSION)) => {
+            Some(version @ (DATA_VERSION | ML_KEM_1024_P384_DATA_VERSION)) => {
                 let msg_v1: ServerTargetMsgV1 = serde_json::from_slice(msg_bytes)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
@@ -512,8 +513,8 @@ impl EnclaveEncryptClient {
                     return Err(EnclaveEncryptError::InvalidUser);
                 }
 
-                if version == POST_QUANTUM_DATA_VERSION {
-                    encrypt_to_target::<PostQuantumKem>(
+                if version == ML_KEM_1024_P384_DATA_VERSION {
+                    encrypt_to_target::<MlKem1024P384>(
                         &parsed_data.target_public,
                         plaintext,
                         purpose_binding,
@@ -569,7 +570,7 @@ impl EnclaveEncryptClient {
 
                 (msg_v0.encapped_public.to_vec(), msg_v0.ciphertext)
             }
-            Some(DATA_VERSION | POST_QUANTUM_DATA_VERSION) => {
+            Some(DATA_VERSION | ML_KEM_1024_P384_DATA_VERSION) => {
                 let msg_v1: ServerSendMsgV1 = serde_json::from_slice(msg_bytes)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
@@ -1094,15 +1095,15 @@ mod test {
         );
     }
 
-    /// Input key material of the post-quantum export client
-    const POST_QUANTUM_INPUT_KEY_MATERIAL: [u8; 32] = [7; 32];
+    /// Input key material of the `MLKEM1024-P384` export client
+    const ML_KEM_1024_P384_INPUT_KEY_MATERIAL: [u8; 32] = [7; 32];
 
     /// Export bundle written by `v2.0.0`: `example_credential()` for `org-id`, signed by `test_quorum_private_key()`.
     /// Persisted in testdata to ensure stability over time.
-    const POST_QUANTUM_EXPORT_BUNDLE: &str =
-        include_str!("../testdata/post_quantum_export_bundle.json");
+    const ML_KEM_1024_P384_EXPORT_BUNDLE: &str =
+        include_str!("../testdata/ml_kem_1024_p384_export_bundle.json");
 
-    fn post_quantum_export_bundle(customer: &ExportClient, plaintext: &[u8]) -> String {
+    fn ml_kem_1024_p384_export_bundle(customer: &ExportClient, plaintext: &[u8]) -> String {
         let enclave = EnclaveEncryptServer::from_enclave_auth_key(
             test_quorum_private_key(),
             "org-id".to_string(),
@@ -1110,19 +1111,19 @@ mod test {
         );
         let customer_target = hex::decode(customer.target_public_key().unwrap()).unwrap();
         let bundle = enclave
-            .encrypt_post_quantum(&customer_target, plaintext)
+            .encrypt_ml_kem_1024_p384(&customer_target, plaintext)
             .unwrap();
         serde_json::to_string(&bundle).unwrap()
     }
 
-    fn post_quantum_import_bundle(enclave: &EnclaveEncryptServer) -> String {
+    fn ml_kem_1024_p384_import_bundle(enclave: &EnclaveEncryptServer) -> String {
         serde_json::to_string(&enclave.publish_target().unwrap()).unwrap()
     }
 
     #[test]
-    fn post_quantum_export_private_key_round_trips() {
-        let mut customer = ExportClient::new_post_quantum(&test_quorum_public_key());
-        let bundle = post_quantum_export_bundle(&customer, &example_credential());
+    fn ml_kem_1024_p384_export_private_key_round_trips() {
+        let mut customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key());
+        let bundle = ml_kem_1024_p384_export_bundle(&customer, &example_credential());
 
         assert_eq!(
             *customer.decrypt_private_key(bundle, "org-id").unwrap(),
@@ -1131,10 +1132,10 @@ mod test {
     }
 
     #[test]
-    fn post_quantum_export_wallet_round_trips() {
+    fn ml_kem_1024_p384_export_wallet_round_trips() {
         let mnemonic = "remember wallet wallet remember";
-        let mut customer = ExportClient::new_post_quantum(&test_quorum_public_key());
-        let bundle = post_quantum_export_bundle(&customer, mnemonic.as_bytes());
+        let mut customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key());
+        let bundle = ml_kem_1024_p384_export_bundle(&customer, mnemonic.as_bytes());
 
         assert_eq!(
             *customer
@@ -1145,10 +1146,10 @@ mod test {
     }
 
     #[test]
-    fn post_quantum_export_bundle_has_v2_version_and_mlkem1024_p384_sizes() {
-        let customer = ExportClient::new_post_quantum(&test_quorum_public_key());
+    fn ml_kem_1024_p384_export_bundle_has_v2_version_and_key_sizes() {
+        let customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key());
 
-        let bundle: ServerSendMsgV1 = serde_json::from_str(&post_quantum_export_bundle(
+        let bundle: ServerSendMsgV1 = serde_json::from_str(&ml_kem_1024_p384_export_bundle(
             &customer,
             &example_credential(),
         ))
@@ -1164,34 +1165,34 @@ mod test {
     // Also pins the key derivation: input key material persisted by a released version must
     // still rebuild a client that decrypts its bundle.
     #[test]
-    fn post_quantum_export_decrypts_static_bundle() {
-        let mut customer = ExportClient::dangerous_from_bytes_post_quantum(
-            POST_QUANTUM_INPUT_KEY_MATERIAL,
+    fn ml_kem_1024_p384_export_decrypts_static_bundle() {
+        let mut customer = ExportClient::dangerous_from_bytes_ml_kem_1024_p384(
+            ML_KEM_1024_P384_INPUT_KEY_MATERIAL,
             &test_quorum_public_key(),
         )
         .unwrap();
 
         assert_eq!(
             *customer
-                .decrypt_private_key(POST_QUANTUM_EXPORT_BUNDLE, "org-id")
+                .decrypt_private_key(ML_KEM_1024_P384_EXPORT_BUNDLE, "org-id")
                 .unwrap(),
             example_credential()
         );
     }
 
     #[test]
-    fn post_quantum_export_client_rebuilt_from_same_bytes_decrypts() {
-        let requesting_customer = ExportClient::dangerous_from_bytes_post_quantum(
-            POST_QUANTUM_INPUT_KEY_MATERIAL,
+    fn ml_kem_1024_p384_export_client_rebuilt_from_same_bytes_decrypts() {
+        let requesting_customer = ExportClient::dangerous_from_bytes_ml_kem_1024_p384(
+            ML_KEM_1024_P384_INPUT_KEY_MATERIAL,
             &test_quorum_public_key(),
         )
         .unwrap();
 
-        let bundle = post_quantum_export_bundle(&requesting_customer, &example_credential());
+        let bundle = ml_kem_1024_p384_export_bundle(&requesting_customer, &example_credential());
         drop(requesting_customer);
 
-        let mut rebuilt_customer = ExportClient::dangerous_from_bytes_post_quantum(
-            POST_QUANTUM_INPUT_KEY_MATERIAL,
+        let mut rebuilt_customer = ExportClient::dangerous_from_bytes_ml_kem_1024_p384(
+            ML_KEM_1024_P384_INPUT_KEY_MATERIAL,
             &test_quorum_public_key(),
         )
         .unwrap();
@@ -1205,18 +1206,20 @@ mod test {
     }
 
     #[test]
-    fn post_quantum_export_client_rejects_short_input_key_material() {
+    fn ml_kem_1024_p384_export_client_rejects_short_input_key_material() {
         assert_eq!(
-            ExportClient::dangerous_from_bytes_post_quantum([7; 31], &test_quorum_public_key())
+            ExportClient::dangerous_from_bytes_ml_kem_1024_p384([7; 31], &test_quorum_public_key())
                 .err(),
             Some(EnclaveEncryptError::InputKeyMaterialTooShort(31))
         );
     }
 
     #[test]
-    fn p256_export_client_rejects_post_quantum_bundle() {
-        let post_quantum_customer = ExportClient::new_post_quantum(&test_quorum_public_key());
-        let bundle = post_quantum_export_bundle(&post_quantum_customer, &example_credential());
+    fn p256_export_client_rejects_ml_kem_1024_p384_bundle() {
+        let ml_kem_1024_p384_customer =
+            ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key());
+        let bundle =
+            ml_kem_1024_p384_export_bundle(&ml_kem_1024_p384_customer, &example_credential());
         let mut p256_customer = ExportClient::new(&test_quorum_public_key());
 
         assert_eq!(
@@ -1228,8 +1231,9 @@ mod test {
     }
 
     #[test]
-    fn post_quantum_export_client_rejects_p256_bundle() {
-        let mut post_quantum_customer = ExportClient::new_post_quantum(&test_quorum_public_key());
+    fn ml_kem_1024_p384_export_client_rejects_p256_bundle() {
+        let mut ml_kem_1024_p384_customer =
+            ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key());
         let p256_customer = ExportClient::new(&test_quorum_public_key());
         let enclave = EnclaveEncryptServer::from_enclave_auth_key(
             test_quorum_private_key(),
@@ -1245,7 +1249,7 @@ mod test {
             .unwrap();
 
         assert_eq!(
-            post_quantum_customer
+            ml_kem_1024_p384_customer
                 .decrypt_private_key(serde_json::to_string(&bundle).unwrap(), "org-id")
                 .unwrap_err(),
             EnclaveEncryptError::InvalidDataVersion
@@ -1253,8 +1257,8 @@ mod test {
     }
 
     #[test]
-    fn post_quantum_import_private_key_round_trips() {
-        let enclave = EnclaveEncryptServer::from_enclave_auth_key_post_quantum(
+    fn ml_kem_1024_p384_import_private_key_round_trips() {
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_ml_kem_1024_p384(
             test_quorum_private_key(),
             "org-id".to_string(),
             Some("user-id".to_string()),
@@ -1262,7 +1266,7 @@ mod test {
         let encrypted_key = ImportClient::new(&test_quorum_public_key())
             .encrypt_private_key_with_bundle(
                 example_credential(),
-                post_quantum_import_bundle(&enclave),
+                ml_kem_1024_p384_import_bundle(&enclave),
                 "org-id",
                 "user-id",
             )
@@ -1278,9 +1282,9 @@ mod test {
     }
 
     #[test]
-    fn post_quantum_import_wallet_round_trips() {
+    fn ml_kem_1024_p384_import_wallet_round_trips() {
         let mnemonic = "remember wallet wallet remember";
-        let enclave = EnclaveEncryptServer::from_enclave_auth_key_post_quantum(
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_ml_kem_1024_p384(
             test_quorum_private_key(),
             "org-id".to_string(),
             Some("user-id".to_string()),
@@ -1288,7 +1292,7 @@ mod test {
         let encrypted_wallet = ImportClient::new(&test_quorum_public_key())
             .encrypt_wallet_with_bundle(
                 mnemonic,
-                post_quantum_import_bundle(&enclave),
+                ml_kem_1024_p384_import_bundle(&enclave),
                 "org-id",
                 "user-id",
             )
@@ -1304,10 +1308,10 @@ mod test {
     }
 
     #[test]
-    fn post_quantum_import_secret_round_trips_with_its_binding() {
+    fn ml_kem_1024_p384_import_secret_round_trips_with_its_binding() {
         let properties = [("kind", "credit-card")];
         let secret = "4111111111111111";
-        let enclave = EnclaveEncryptServer::from_enclave_auth_key_post_quantum(
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_ml_kem_1024_p384(
             test_quorum_private_key(),
             "org-id".to_string(),
             Some(String::new()),
@@ -1315,7 +1319,7 @@ mod test {
         let encrypted_secret = ImportClient::new(&test_quorum_public_key())
             .encrypt_secret_bundle(
                 secret,
-                post_quantum_import_bundle(&enclave),
+                ml_kem_1024_p384_import_bundle(&enclave),
                 "org-id",
                 Some("card"),
                 &properties,
@@ -1336,8 +1340,8 @@ mod test {
     }
 
     #[test]
-    fn post_quantum_import_bundle_relabeled_v1_is_rejected() {
-        let enclave = EnclaveEncryptServer::from_enclave_auth_key_post_quantum(
+    fn ml_kem_1024_p384_import_bundle_relabeled_v1_is_rejected() {
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_ml_kem_1024_p384(
             test_quorum_private_key(),
             "org-id".to_string(),
             Some("user-id".to_string()),
