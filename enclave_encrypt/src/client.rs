@@ -17,7 +17,7 @@ use zeroize::Zeroizing;
 const EXPECTED_PRIVATE_KEY_BYTE_LENGTH: usize = 32;
 
 /// Minimum input key material for `ExportClient::dangerous_from_bytes_post_quantum`
-/// (an `MLKEM768-P256` private key is 32 byte long)
+/// (an `MLKEM1024-P384` private key is 32 byte long)
 const MIN_POST_QUANTUM_IKM_BYTE_LENGTH: usize = 32;
 
 /// Abstraction over `EnclaveEncryptClient` for authentication flows.
@@ -98,7 +98,7 @@ impl ExportClient {
         Self { encrypt_client }
     }
 
-    /// Like [`Self::new`], with an `MLKEM768-P256` target key: the enclave encrypts to it in a
+    /// Like [`Self::new`], with an `MLKEM1024-P384` target key: the enclave encrypts to it in a
     /// `v2.0.0` export bundle.
     ///
     /// # Panics
@@ -142,7 +142,7 @@ impl ExportClient {
         Self { encrypt_client }
     }
 
-    /// Like [`Self::dangerous_from_bytes`], with an `MLKEM768-P256` target key pair derived from
+    /// Like [`Self::dangerous_from_bytes`], with an `MLKEM1024-P384` target key pair derived from
     /// `ikm`, which must be at least 32 bytes. The same warning applies: decrypt at most one
     /// bundle per `ikm`.
     ///
@@ -167,7 +167,7 @@ impl ExportClient {
     }
 
     /// Returns the target public key bytes, hex-encoded: SEC1 bytes (04 || X || Y), or an
-    /// `MLKEM768-P256` public key for clients created with `new_post_quantum` or
+    /// `MLKEM1024-P384` public key for clients created with `new_post_quantum` or
     /// `dangerous_from_bytes_post_quantum`.
     ///
     /// This value is returned as a string, ready to be inserted in `EXPORT_WALLET` or `EXPORT_PRIVATE_KEY` activity params.
@@ -1145,7 +1145,7 @@ mod test {
     }
 
     #[test]
-    fn post_quantum_export_bundle_has_v2_version_and_mlkem768_p256_sizes() {
+    fn post_quantum_export_bundle_has_v2_version_and_mlkem1024_p384_sizes() {
         let customer = ExportClient::new_post_quantum(&test_quorum_public_key());
 
         let bundle: ServerSendMsgV1 = serde_json::from_str(&post_quantum_export_bundle(
@@ -1157,8 +1157,8 @@ mod test {
         let data: ServerSendData = serde_json::from_slice(&bundle.data).unwrap();
 
         assert_eq!(bundle.version, "v2.0.0");
-        assert_eq!(customer.target_public_key().unwrap().len(), 2 * 1249);
-        assert_eq!(data.encapped_public.len(), 1153);
+        assert_eq!(customer.target_public_key().unwrap().len(), 2 * 1665);
+        assert_eq!(data.encapped_public.len(), 1665);
     }
 
     // Also pins the key derivation: input key material persisted by a released version must
@@ -1345,7 +1345,7 @@ mod test {
         let mut bundle = enclave.publish_target().unwrap();
         bundle.version = DATA_VERSION.to_string();
 
-        // `version` is outside the signed `data`. The signed MLKEM768-P256 target key doesn't
+        // `version` is outside the signed `data`. The signed MLKEM1024-P384 target key doesn't
         // fit a `v1.0.0` bundle, so relabeling can't downgrade the scheme.
         assert_eq!(
             ImportClient::new(&test_quorum_public_key())

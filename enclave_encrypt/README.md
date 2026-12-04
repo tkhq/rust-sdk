@@ -154,13 +154,13 @@ Note there is no mechanism to prevent a faulty client from resubmitting the same
 
 `v2.0.0` export and import bundles follow the protocol flow above. They use this HPKE configuration:
 
-* KEM: `MLKEM768-P256` ([KEM ID `0x0050`](https://www.iana.org/assignments/hpke/hpke.xhtml#hpke-kem-ids), from [draft-ietf-hpke-pq-04](https://datatracker.ietf.org/doc/html/draft-ietf-hpke-pq-04), as implemented by [`hpke` 0.15.2](https://docs.rs/hpke/0.15.2/src/hpke/kem/mlkem_nistp.rs.html)). This is a hybrid of ML-KEM-768 and P-256 ECDH. It keeps the ciphertext confidential while either one is unbroken.
+* KEM: `MLKEM1024-P384` ([KEM ID `0x0051`](https://www.iana.org/assignments/hpke/hpke.xhtml#hpke-kem-ids), from [draft-ietf-hpke-pq-04](https://datatracker.ietf.org/doc/html/draft-ietf-hpke-pq-04), as implemented by [`hpke` 0.15.2](https://docs.rs/hpke/0.15.2/src/hpke/kem/mlkem_nistp.rs.html)). This is a hybrid of ML-KEM-1024 and P-384 ECDH. It keeps the ciphertext confidential while either one is unbroken.
 * KDF: `KDF_HKDF_SHA256`
 * AEAD: `AEAD_AES256GCM`
 * INFO: `b"turnkey_hpke"`
 * ADDITIONAL ASSOCIATED DATA: `EncappedPublicKey||ReceiverPublicKey||PurposeBinding`, as in `v1.0.0`
 
-The JSON envelope is the same as in `v1.0.0`: `version`, hex-encoded `data`, `dataSignature` and `enclaveQuorumPublic`. `version` is `v2.0.0`. The target public key is 1249 bytes and the encapsulated key is 1153 bytes.
+The JSON envelope is the same as in `v1.0.0`: `version`, hex-encoded `data`, `dataSignature` and `enclaveQuorumPublic`. `version` is `v2.0.0`. The target public key and the encapsulated key are both 1665 bytes.
 
 The quorum key still signs bundles with ECDSA P-256. A quantum attacker could forge these signatures only while the flow is in progress. Recorded bundles stay confidential.
 

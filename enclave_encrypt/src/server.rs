@@ -42,7 +42,7 @@ impl EnclaveEncryptServer {
         }
     }
 
-    /// Like [`Self::from_enclave_auth_key`], with an `MLKEM768-P256` target key, so
+    /// Like [`Self::from_enclave_auth_key`], with an `MLKEM1024-P384` target key, so
     /// [`Self::publish_target`] returns a `v2.0.0` import bundle.
     #[must_use]
     pub fn from_enclave_auth_key_post_quantum(
@@ -85,7 +85,7 @@ impl EnclaveEncryptServer {
         self.encrypt_to::<Kem>(DATA_VERSION, &**client_target, plaintext)
     }
 
-    /// Encrypt a message to `client_target`, an `MLKEM768-P256` public key, in a `v2.0.0` export
+    /// Encrypt a message to `client_target`, an `MLKEM1024-P384` public key, in a `v2.0.0` export
     /// bundle.
     pub fn encrypt_post_quantum(
         &self,
