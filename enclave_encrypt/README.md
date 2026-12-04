@@ -79,6 +79,25 @@ let encrypted_wallet = client.encrypt_wallet_with_bundle(
 ).expect("encryption should succeed");
 ```
 
+### Post-quantum export and import
+
+`v2.0.0` bundles are encrypted with a post-quantum hybrid KEM (see [post-quantum bundles](#post-quantum-bundles-v200)).
+
+`ImportClient` encrypts to a `v2.0.0` import bundle with the post-quantum scheme, so the import code above works unchanged.
+
+To export, create the client with `ExportClient::new_ml_kem_1024_p384`. Its target public key asks the enclave for a `v2.0.0` bundle.
+
+```rust,no_run
+use turnkey_enclave_encrypt::{ExportClient, QuorumPublicKey};
+
+let mut client = ExportClient::new_ml_kem_1024_p384(&QuorumPublicKey::production_signer());
+let target_public_key = client.target_public_key(); // use in EXPORT_WALLET or EXPORT_PRIVATE_KEY params
+
+let wallet_mnemonic_phrase = client.decrypt_wallet_mnemonic_phrase("<bundle>", "<organization id>");
+```
+
+If the export finishes in a later process, persist at least 32 bytes of random input key material and build the client from it with `ExportClient::dangerous_from_bytes_ml_kem_1024_p384` both times. Decrypt at most one bundle per input key material.
+
 ## Running test
 
 ```sh
@@ -130,6 +149,22 @@ Note there is no mechanism to prevent a faulty client from resubmitting the same
 1. Client sends `(ciphertext, clientEncappedPub)` to server and the client is cleared from memory.
 1. Server assumes the authenticity of `clientEncappedPub` has been verified by the Ump policy engine.
 1. Server recovers plaintext by computing `DECRYPT(ciphertext, clientEncappedPub, clientTargetPriv)` and server target pair is cleared from memory. If the target pair is used multiple times we increase the count of messages that an attacker with the compromised target private key can decrypt.
+
+### Post-quantum bundles (`v2.0.0`)
+
+`v2.0.0` export and import bundles follow the protocol flow above. They use this HPKE configuration:
+
+* KEM: `MLKEM1024-P384` ([KEM ID `0x0051`](https://www.iana.org/assignments/hpke/hpke.xhtml#hpke-kem-ids), from [draft-ietf-hpke-pq-04](https://datatracker.ietf.org/doc/html/draft-ietf-hpke-pq-04), as implemented by [`hpke` 0.15.2](https://docs.rs/hpke/0.15.2/src/hpke/kem/mlkem_nistp.rs.html)). This is a hybrid of ML-KEM-1024 and P-384 ECDH. It keeps the ciphertext confidential while either one is unbroken.
+* KDF: `KDF_HKDF_SHA256`
+* AEAD: `AEAD_AES256GCM`
+* INFO: `b"turnkey_hpke"`
+* ADDITIONAL ASSOCIATED DATA: `EncappedPublicKey||ReceiverPublicKey||PurposeBinding`, as in `v1.0.0`
+
+The JSON envelope is the same as in `v1.0.0`: `version`, hex-encoded `data`, `dataSignature` and `enclaveQuorumPublic`. `version` is `v2.0.0`. The target public key and the encapsulated key are both 1665 bytes.
+
+The quorum key still signs bundles with ECDSA P-256. A quantum attacker could forge these signatures only while the flow is in progress. Recorded bundles stay confidential.
+
+Authentication bundles and `ReusableEnclaveEncryptClientSend` still use the `v1.0.0` scheme.
 
 ### Security profile
 

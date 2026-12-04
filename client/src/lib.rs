@@ -26,6 +26,7 @@ use turnkey_enclave_encrypt::errors::EnclaveEncryptError;
 use turnkey_enclave_encrypt::{
     ExportClient, ImportClient, QuorumPublicKey, ServerTargetData, ServerTargetMsgV1,
 };
+use zeroize::Zeroizing;
 
 /// Result of an activity request, containing both the typed result and activity metadata.
 ///
@@ -606,7 +607,7 @@ impl<S: Stamp> TurnkeyClient<S> {
             name.as_deref(),
             &bound_properties,
         )?;
-        let target_public_key = hex::encode(*target_data.target_public);
+        let target_public_key = hex::encode(target_data.target_public);
 
         let batch = self
             .import_secrets(
@@ -644,7 +645,7 @@ impl<S: Stamp> TurnkeyClient<S> {
         organization_id: String,
         secret_ids: &[impl AsRef<str>],
         signer_quorum_public_key: &QuorumPublicKey,
-    ) -> Result<ActivityResult<Vec<String>>, TurnkeyClientError> {
+    ) -> Result<ActivityResult<Vec<Zeroizing<String>>>, TurnkeyClientError> {
         let timestamp_ms = self.current_timestamp();
 
         let mut recipients = Vec::with_capacity(secret_ids.len());
@@ -1414,7 +1415,7 @@ mod test {
             let secret = &body["parameters"]["secrets"][0];
             assert_eq!(
                 secret["targetPublicKey"],
-                hex::encode(*target_data(&target).unwrap().target_public)
+                hex::encode(target_data(&target).unwrap().target_public)
             );
 
             let payload = secret["secretPayload"].as_str().unwrap();
@@ -1495,7 +1496,8 @@ mod test {
                 .await
                 .unwrap();
 
-            assert_eq!(result.result, vec!["super secret", "other secret"]);
+            assert_eq!(*result.result[0], "super secret");
+            assert_eq!(*result.result[1], "other secret");
         }
     }
 

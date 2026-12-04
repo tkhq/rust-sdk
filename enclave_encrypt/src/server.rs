@@ -1,16 +1,15 @@
 //! Enclave Encryption Server
+use hpke::kem::MlKem1024P384;
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
-use hybrid_array::Array;
-use p256::ecdsa::{Signature, SigningKey, signature::Signer};
+use p256::ecdsa::SigningKey;
 use p256::elliptic_curve::sec1::ToEncodedPoint;
-use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use std::mem;
 use zeroize::Zeroizing;
 
 use crate::{
-    ClientSendMsg, DATA_VERSION, Kem, P256Public, ServerSendData, ServerSendMsgV1,
-    ServerTargetData, ServerTargetMsgV1, TURNKEY_HPKE_INFO, compress_p256_public, decrypt, encrypt,
-    errors::EnclaveEncryptError,
+    ClientSendMsg, DATA_VERSION, Kem, ML_KEM_1024_P384_DATA_VERSION, P256Public, ServerSendData,
+    ServerSendMsgV1, ServerTargetData, ServerTargetMsgV1, TURNKEY_HPKE_INFO, TargetKeyPair,
+    compress_p256_public, decrypt, encrypt, errors::EnclaveEncryptError, sign_envelope,
 };
 
 /// An instance of the server side for `EnclaveEncrypt`. This should only be used for either
@@ -18,9 +17,7 @@ use crate::{
 pub struct EnclaveEncryptServer {
     // The underlying type is zero on drop
     enclave_auth_key: SigningKey,
-    // The underlying type is zero on drop
-    target_public: <Kem as KemTrait>::PublicKey,
-    target_private: <Kem as KemTrait>::PrivateKey,
+    target: TargetKeyPair,
     // Organization
     organization_id: String,
     // User
@@ -39,8 +36,24 @@ impl EnclaveEncryptServer {
         let (target_private, target_public) = Kem::gen_keypair();
         Self {
             enclave_auth_key,
-            target_public,
-            target_private,
+            target: TargetKeyPair::p256(target_private, target_public),
+            organization_id,
+            user_id,
+        }
+    }
+
+    /// Like [`Self::from_enclave_auth_key`], with an `MLKEM1024-P384` target key, so
+    /// [`Self::publish_target`] returns a `v2.0.0` import bundle.
+    #[must_use]
+    pub fn from_enclave_auth_key_ml_kem_1024_p384(
+        enclave_auth_key: SigningKey,
+        organization_id: String,
+        user_id: Option<String>,
+    ) -> Self {
+        let (target_private, _) = MlKem1024P384::gen_keypair();
+        Self {
+            enclave_auth_key,
+            target: TargetKeyPair::ml_kem_1024_p384(target_private),
             organization_id,
             user_id,
         }
@@ -57,8 +70,7 @@ impl EnclaveEncryptServer {
     ) -> Self {
         Self {
             enclave_auth_key,
-            target_public: target_public_key,
-            target_private: target_private_key,
+            target: TargetKeyPair::p256(target_private_key, target_public_key),
             organization_id,
             user_id,
         }
@@ -70,31 +82,45 @@ impl EnclaveEncryptServer {
         client_target: &P256Public,
         plaintext: &[u8],
     ) -> Result<ServerSendMsgV1, EnclaveEncryptError> {
-        let client_target = <Kem as KemTrait>::PublicKey::from_bytes(&**client_target)
+        self.encrypt_to::<Kem>(DATA_VERSION, &**client_target, plaintext)
+    }
+
+    /// Encrypt a message to `client_target`, an `MLKEM1024-P384` public key, in a `v2.0.0` export
+    /// bundle.
+    pub fn encrypt_ml_kem_1024_p384(
+        &self,
+        client_target: &[u8],
+        plaintext: &[u8],
+    ) -> Result<ServerSendMsgV1, EnclaveEncryptError> {
+        self.encrypt_to::<MlKem1024P384>(ML_KEM_1024_P384_DATA_VERSION, client_target, plaintext)
+    }
+
+    fn encrypt_to<K: KemTrait>(
+        &self,
+        version: &str,
+        client_target: &[u8],
+        plaintext: &[u8],
+    ) -> Result<ServerSendMsgV1, EnclaveEncryptError> {
+        let client_target = K::PublicKey::from_bytes(client_target)
             .map_err(EnclaveEncryptError::InvalidClientTarget)?;
         let (ciphertext, encapped_public) =
-            encrypt(&client_target, plaintext, TURNKEY_HPKE_INFO, &[])?;
+            encrypt::<K>(&client_target, plaintext, TURNKEY_HPKE_INFO, &[])?;
 
         let data = ServerSendData {
-            encapped_public: encapped_public.to_bytes().to_vec().try_into()?,
+            encapped_public: encapped_public.to_bytes().to_vec(),
             ciphertext,
             organization_id: self.organization_id.clone(),
         };
         let data_bytes = serde_json::to_string(&data)
             .map_err(|_| EnclaveEncryptError::FailedToSerializeData)?
             .into_bytes();
-        let data_signature: Signature = self.enclave_auth_key.sign(&data_bytes);
-        let enclave_quorum_public_bytes = self
-            .enclave_auth_key
-            .verifying_key()
-            .to_encoded_point(false)
-            .to_bytes()
-            .to_vec();
+        let (data_signature, enclave_quorum_public) =
+            sign_envelope(&self.enclave_auth_key, &data_bytes)?;
         Ok(ServerSendMsgV1 {
-            version: DATA_VERSION.to_string(),
+            version: version.to_string(),
             data: data_bytes,
-            data_signature: data_signature.to_der().to_bytes().to_vec().into(),
-            enclave_quorum_public: enclave_quorum_public_bytes.try_into()?,
+            data_signature,
+            enclave_quorum_public,
         })
     }
 
@@ -115,7 +141,7 @@ impl EnclaveEncryptServer {
         let client_target = <Kem as KemTrait>::PublicKey::from_bytes(&**client_target)
             .map_err(EnclaveEncryptError::InvalidClientTarget)?;
         let (ciphertext, encapped_public) =
-            encrypt(&client_target, plaintext, TURNKEY_HPKE_INFO, &[])?;
+            encrypt::<Kem>(&client_target, plaintext, TURNKEY_HPKE_INFO, &[])?;
 
         let encapped_public_bytes = encapped_public.to_bytes().to_vec();
         let compressed_encapped_public = compress_p256_public(&encapped_public_bytes)?;
@@ -130,7 +156,8 @@ impl EnclaveEncryptServer {
     }
 
     /// Return the servers encryption target key and a signature over it from
-    /// the quorum key.
+    /// the quorum key. The bundle is `v2.0.0` if the server was created with
+    /// [`Self::from_enclave_auth_key_ml_kem_1024_p384`], and `v1.0.0` otherwise.
     pub fn publish_target(&self) -> Result<ServerTargetMsgV1, EnclaveEncryptError> {
         let user_id = self
             .user_id
@@ -138,25 +165,27 @@ impl EnclaveEncryptServer {
             .ok_or(EnclaveEncryptError::InvalidUser)?
             .clone();
         let data = ServerTargetData {
-            target_public: self.target_public.to_bytes().to_vec().try_into()?,
+            target_public: self
+                .target
+                .public_bytes()
+                .ok_or(EnclaveEncryptError::ServerAlreadyUsedToDecrypt)?,
             organization_id: self.organization_id.clone(),
             user_id,
         };
         let data_bytes = serde_json::to_string(&data)
             .map_err(|_| EnclaveEncryptError::FailedToSerializeData)?
             .into_bytes();
-        let data_signature: Signature = self.enclave_auth_key.sign(&data_bytes);
-        let enclave_quorum_public_bytes = self
-            .enclave_auth_key
-            .verifying_key()
-            .to_encoded_point(false)
-            .to_bytes()
-            .to_vec();
+        let (data_signature, enclave_quorum_public) =
+            sign_envelope(&self.enclave_auth_key, &data_bytes)?;
+        let version = self
+            .target
+            .data_version()
+            .ok_or(EnclaveEncryptError::ServerAlreadyUsedToDecrypt)?;
         Ok(ServerTargetMsgV1 {
-            version: DATA_VERSION.to_string(),
+            version: version.to_string(),
             data: data_bytes,
-            data_signature: data_signature.to_der().to_bytes().to_vec().into(),
-            enclave_quorum_public: enclave_quorum_public_bytes.try_into()?,
+            data_signature,
+            enclave_quorum_public,
         })
     }
 
@@ -165,8 +194,7 @@ impl EnclaveEncryptServer {
     #[must_use]
     pub fn into_recv(self) -> EnclaveEncryptServerRecv {
         EnclaveEncryptServerRecv {
-            target_private: Some(self.target_private),
-            target_public: Some(self.target_public),
+            target: self.target,
         }
     }
 }
@@ -177,40 +205,9 @@ impl EnclaveEncryptServer {
 ///
 /// N.B. Encrypt may only be called once; after encrypt is called the target key pair is wiped.
 #[derive(serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
 pub struct EnclaveEncryptServerRecv {
-    // The underlying type is zero on drop
-    #[serde(serialize_with = "serialize_key", deserialize_with = "deserialize_key")]
-    target_private: Option<<Kem as KemTrait>::PrivateKey>,
-    #[serde(serialize_with = "serialize_key", deserialize_with = "deserialize_key")]
-    target_public: Option<<Kem as KemTrait>::PublicKey>,
-}
-
-/// Serializes an HPKE key in the layout of `hpke` 0.10's `serde_impls`: a tuple of the
-/// key's bytes, which `Array` produces. See [Migrating away from the serde_impls feature].
-///
-/// [Migrating away from the serde_impls feature]: https://github.com/rozbb/rust-hpke/wiki/Migrating-away-from-the-serde_impls-feature/b8adfe94d526458924e48f4d88811d59ed03fb51
-#[expect(
-    clippy::ref_option,
-    reason = "serde passes the field by reference, so the signature must take `&Option<K>`"
-)]
-fn serialize_key<K: Serializable, S: Serializer>(
-    key: &Option<K>,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    let bytes = key.as_ref().map(|key| Zeroizing::new(key.to_bytes()));
-    bytes.as_deref().serialize(serializer)
-}
-
-/// Deserializes a HPKE key written by [`serialize_key`]
-fn deserialize_key<'de, K: Deserializable, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<K>, D::Error> {
-    let Some(bytes) = Option::<Array<u8, K::OutputSize>>::deserialize(deserializer)? else {
-        return Ok(None);
-    };
-    let bytes = Zeroizing::new(bytes);
-    let key = K::from_bytes(&bytes).map_err(de::Error::custom)?;
-    Ok(Some(key))
+    target: TargetKeyPair,
 }
 
 impl EnclaveEncryptServerRecv {
@@ -230,28 +227,14 @@ impl EnclaveEncryptServerRecv {
         msg: &ClientSendMsg,
         purpose_binding: &[u8],
     ) -> Result<Zeroizing<Vec<u8>>, EnclaveEncryptError> {
-        let encapped_public = <Kem as KemTrait>::EncappedKey::from_bytes(&*msg.encapped_public)
-            .map_err(EnclaveEncryptError::InvalidEncappedKey)?;
-
-        if let (Some(target_private), Some(target_public)) =
-            (self.target_private.as_ref(), self.target_public.as_ref())
-        {
-            let result = decrypt(
-                &encapped_public,
-                target_private,
-                target_public,
+        self.target
+            .decrypt(
+                &msg.encapped_public,
                 &msg.ciphertext,
-                TURNKEY_HPKE_INFO,
                 purpose_binding,
-            );
-
-            self.target_public = None;
-            self.target_private = None;
-
-            result.map(Zeroizing::new)
-        } else {
-            Err(EnclaveEncryptError::ServerAlreadyUsedToDecrypt)
-        }
+                EnclaveEncryptError::ServerAlreadyUsedToDecrypt,
+            )
+            .map(Zeroizing::new)
     }
 }
 
@@ -270,10 +253,10 @@ pub struct ReusableEnclaveEncryptServerRecv {
 impl ReusableEnclaveEncryptServerRecv {
     /// Decrypt a message from a client.
     pub fn decrypt(&self, msg: &ClientSendMsg) -> Result<Vec<u8>, EnclaveEncryptError> {
-        let encapped_public = <Kem as KemTrait>::EncappedKey::from_bytes(&*msg.encapped_public)
+        let encapped_public = <Kem as KemTrait>::EncappedKey::from_bytes(&msg.encapped_public)
             .map_err(EnclaveEncryptError::InvalidEncappedKey)?;
 
-        decrypt(
+        decrypt::<Kem>(
             &encapped_public,
             &self.target_private,
             &self.target_public,
@@ -370,6 +353,66 @@ mod tests {
         assert_eq!(
             recv.decrypt(&serde_json::from_str(ENCRYPTED_MSG).unwrap()),
             Err(EnclaveEncryptError::ServerAlreadyUsedToDecrypt)
+        );
+    }
+
+    /// `EnclaveEncryptServerRecv` holding the `MLKEM1024-P384` target key with seed `[9; 32]`.
+    const ML_KEM_1024_P384_RECEIVER_KEY: &str = r#"{"target_private":null,"target_public":null,"ml_kem_1024_p384_target_private":[9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9]}"#;
+
+    /// Example of a message encrypted to `ML_KEM_1024_P384_RECEIVER_KEY`
+    const ML_KEM_1024_P384_ENCRYPTED_MSG: &str =
+        include_str!("../testdata/ml_kem_1024_p384_import_msg.json");
+
+    /// Plaintext for `ML_KEM_1024_P384_ENCRYPTED_MSG`
+    const ML_KEM_1024_P384_PLAINTEXT_MSG: &[u8] = b"remember wallet wallet remember";
+
+    #[test]
+    fn ml_kem_1024_p384_receiver_key_decrypts_static_message() {
+        let mut receiver: EnclaveEncryptServerRecv =
+            serde_json::from_str(ML_KEM_1024_P384_RECEIVER_KEY).unwrap();
+        let encrypted = serde_json::from_str(ML_KEM_1024_P384_ENCRYPTED_MSG).unwrap();
+
+        assert_eq!(
+            receiver.decrypt(&encrypted).unwrap(),
+            ML_KEM_1024_P384_PLAINTEXT_MSG
+        );
+    }
+
+    #[test]
+    fn ml_kem_1024_p384_receiver_key_serializes_unchanged() {
+        let receiver: EnclaveEncryptServerRecv =
+            serde_json::from_str(ML_KEM_1024_P384_RECEIVER_KEY).unwrap();
+
+        assert_eq!(
+            serde_json::to_string(&receiver).unwrap(),
+            ML_KEM_1024_P384_RECEIVER_KEY
+        );
+    }
+
+    #[test]
+    fn ml_kem_1024_p384_receiver_key_round_trips_through_serde() {
+        let server = EnclaveEncryptServer::from_enclave_auth_key_ml_kem_1024_p384(
+            SigningKey::from_slice(&[42; 32]).unwrap(),
+            "org-id".to_string(),
+            Some("user-id".to_string()),
+        );
+        let client = crate::client::EnclaveEncryptClient::from_enclave_auth_key(
+            *SigningKey::from_slice(&[42; 32]).unwrap().verifying_key(),
+        );
+        let encrypted = client
+            .encrypt(
+                ML_KEM_1024_P384_PLAINTEXT_MSG,
+                &serde_json::to_vec(&server.publish_target().unwrap()).unwrap(),
+                "org-id",
+                "user-id",
+            )
+            .unwrap();
+        let persisted = serde_json::to_string(&server.into_recv()).unwrap();
+        let mut receiver: EnclaveEncryptServerRecv = serde_json::from_str(&persisted).unwrap();
+
+        assert_eq!(
+            receiver.decrypt(&encrypted).unwrap(),
+            ML_KEM_1024_P384_PLAINTEXT_MSG
         );
     }
 }
