@@ -288,7 +288,7 @@ impl TryFrom<&qos_p256::P256Pair> for ReusableEnclaveEncryptServerRecv {
 
     /// Create a server receiver from QOS `P256Pair`.
     fn try_from(qos_pair: &qos_p256::P256Pair) -> Result<Self, Self::Error> {
-        let target_public_bytes = qos_pair.public_key().encryption_public_key_bytes();
+        let target_public_bytes = qos_pair.encryption_key().public_key().to_sec1_bytes();
         let target_private_bytes = Zeroizing::new(qos_pair.encryption_key().to_bytes());
 
         let target_private = <Kem as KemTrait>::PrivateKey::from_bytes(&target_private_bytes)

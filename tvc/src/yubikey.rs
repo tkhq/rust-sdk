@@ -755,9 +755,9 @@ pub(crate) mod test_support;
 
 #[cfg(test)]
 mod tests {
-    use super::test_support::{FakeDevice, PIN};
+    use super::test_support::{FakeDevice, PIN, encryption_public_key};
     use super::*;
-    use p256::{PublicKey, ecdsa::SigningKey};
+    use p256::ecdsa::SigningKey;
     use p256_qos::ecdh::diffie_hellman;
     use qos_p256::{P256Pair, P256Public};
 
@@ -998,11 +998,7 @@ mod tests {
         let sender = P256Pair::generate().unwrap();
 
         let secret = device
-            .key_agreement(
-                &default_pin(),
-                PublicKey::from_sec1_bytes(&sender.public_key().encryption_public_key_bytes())
-                    .unwrap(),
-            )
+            .key_agreement(&default_pin(), encryption_public_key(&sender))
             .unwrap();
 
         let composite = hex::decode(device.operator_public_key().to_string()).unwrap();
@@ -1021,11 +1017,7 @@ mod tests {
         let sender = P256Pair::generate().unwrap();
 
         let error = device
-            .key_agreement(
-                &default_pin(),
-                PublicKey::from_sec1_bytes(&sender.public_key().encryption_public_key_bytes())
-                    .unwrap(),
-            )
+            .key_agreement(&default_pin(), encryption_public_key(&sender))
             .unwrap_err();
 
         assert!(matches!(
@@ -1150,11 +1142,7 @@ mod tests {
 
         let sender = P256Pair::generate().unwrap();
         let secret = yubikey
-            .key_agreement(
-                &pin,
-                PublicKey::from_sec1_bytes(&sender.public_key().encryption_public_key_bytes())
-                    .unwrap(),
-            )
+            .key_agreement(&pin, encryption_public_key(&sender))
             .unwrap();
         let device_encrypt_public = p256_qos::PublicKey::from_sec1_bytes(&composite[..65]).unwrap();
         let expected = diffie_hellman(

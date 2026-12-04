@@ -17,6 +17,12 @@ pub(crate) fn serial() -> YubiKeySerial {
     YubiKeySerial::from(0x01c9_5c1f)
 }
 
+/// The encryption half of `pair`'s composite public key.
+pub(crate) fn encryption_public_key(pair: &P256Pair) -> PublicKey {
+    PublicKey::from_sec1_bytes(&pair.public_key().encryption_public_key_bytes())
+        .expect("software encryption key is a valid P-256 point")
+}
+
 /// In-memory [`DeviceOps`] implementation: per-slot state and a software
 /// P-256 pair standing in for the on-device keys.
 pub(crate) struct FakeDevice {
