@@ -1,20 +1,22 @@
 //! Enclave Encrypt Client
 use crate::{
-    ClientSendMsg, DATA_VERSION, Kem, P256Public, ServerSendData, ServerSendMsg, ServerSendMsgV0,
-    ServerSendMsgV1, ServerTargetData, ServerTargetMsg, ServerTargetMsgV0, ServerTargetMsgV1,
-    TURNKEY_HPKE_INFO, decompress_p256_public, decrypt, encrypt, errors::EnclaveEncryptError, pq,
-    purpose_binding, quorum_public_key::QuorumPublicKey,
+    ClientSendMsg, DATA_VERSION, Kem, P256Public, POST_QUANTUM_DATA_VERSION, PostQuantumKem,
+    ServerSendData, ServerSendMsg, ServerSendMsgV0, ServerSendMsgV1, ServerTargetMsg,
+    ServerTargetMsgV0, ServerTargetMsgV1, TURNKEY_HPKE_INFO, TargetData, TargetKeyPair,
+    decompress_p256_public, encrypt, errors::EnclaveEncryptError, purpose_binding,
+    quorum_public_key::QuorumPublicKey, verify_envelope,
 };
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
+use p256::ecdsa::{DerSignature, SigningKey, VerifyingKey, signature::Verifier};
 use p256::elliptic_curve::{Generate as _, sec1::ToSec1Point};
-use p256::{
-    PublicKey,
-    ecdsa::{DerSignature, SigningKey, VerifyingKey, signature::Verifier},
-};
-use std::str::from_utf8;
+use std::mem;
+use zeroize::Zeroizing;
 
 /// Expected length (in bytes) for imported private keys
-pub(crate) const EXPECTED_PRIVATE_KEY_BYTE_LENGTH: usize = 32;
+const EXPECTED_PRIVATE_KEY_BYTE_LENGTH: usize = 32;
+/// Minimum input key material for `ExportClient::dangerous_from_bytes_post_quantum`: the 32-byte
+/// seed size of an `MLKEM768-P256` private key.
+const MIN_POST_QUANTUM_IKM_BYTE_LENGTH: usize = 32;
 
 /// Abstraction over `EnclaveEncryptClient` for authentication flows.
 pub struct AuthenticationClient {
@@ -95,6 +97,24 @@ impl ExportClient {
         Self { encrypt_client }
     }
 
+    /// Like [`Self::new`], with an `MLKEM768-P256` target key: the enclave encrypts to it in a
+    /// `v2.0.0` export bundle.
+    ///
+    /// # Panics
+    /// Not expected, unless you are using an invalid quorum key
+    #[must_use]
+    pub fn new_post_quantum(quorum_public_key: &QuorumPublicKey) -> Self {
+        let verifying_key = quorum_public_key
+            .verifying_key()
+            .expect("quorum public key should yield a valid verifying key");
+        let (target_private, _) = PostQuantumKem::gen_keypair();
+        let encrypt_client = EnclaveEncryptClient {
+            enclave_auth_key: verifying_key,
+            target: TargetKeyPair::post_quantum(target_private),
+        };
+        Self { encrypt_client }
+    }
+
     /// Note that these private bytes are NOT the same as the private key bytes of the target key pair.
     /// The private bytes are used as ikm (input key material) and used to derive a key pair.
     ///
@@ -121,7 +141,33 @@ impl ExportClient {
         Self { encrypt_client }
     }
 
-    /// Returns the target public key bytes, encoded as SEC1 bytes (04 || X || Y)
+    /// Like [`Self::dangerous_from_bytes`], with an `MLKEM768-P256` target key pair derived from
+    /// `ikm`, which must be at least 32 bytes. The same warning applies: decrypt at most one
+    /// bundle per `ikm`.
+    ///
+    /// # Panics
+    /// Not expected, unless you are using an invalid quorum key
+    pub fn dangerous_from_bytes_post_quantum<B: AsRef<[u8]>>(
+        ikm: B,
+        quorum_public_key: &QuorumPublicKey,
+    ) -> Result<Self, EnclaveEncryptError> {
+        let ikm = ikm.as_ref();
+        if ikm.len() < MIN_POST_QUANTUM_IKM_BYTE_LENGTH {
+            return Err(EnclaveEncryptError::InputKeyMaterialTooShort(ikm.len()));
+        }
+        let (target_private, _) = PostQuantumKem::derive_keypair(ikm);
+        let encrypt_client = EnclaveEncryptClient {
+            enclave_auth_key: quorum_public_key
+                .verifying_key()
+                .expect("quorum public key should yield a valid verifying key"),
+            target: TargetKeyPair::post_quantum(target_private),
+        };
+        Ok(Self { encrypt_client })
+    }
+
+    /// Returns the target public key bytes, hex-encoded: SEC1 bytes (04 || X || Y), or an
+    /// `MLKEM768-P256` public key for clients created with `new_post_quantum` or
+    /// `dangerous_from_bytes_post_quantum`.
     ///
     /// This value is returned as a string, ready to be inserted in `EXPORT_WALLET` or `EXPORT_PRIVATE_KEY` activity params.
     pub fn target_public_key(&self) -> Result<String, EnclaveEncryptError> {
@@ -137,10 +183,11 @@ impl ExportClient {
         &mut self,
         export_bundle: S,
         organization_id: T,
-    ) -> Result<Vec<u8>, EnclaveEncryptError> {
-        let decrypted_bytes = self
-            .encrypt_client
-            .decrypt(export_bundle.as_ref().as_bytes(), organization_id.as_ref())?;
+    ) -> Result<Zeroizing<Vec<u8>>, EnclaveEncryptError> {
+        let decrypted_bytes = Zeroizing::new(
+            self.encrypt_client
+                .decrypt(export_bundle.as_ref().as_bytes(), organization_id.as_ref())?,
+        );
         // We expect 32 bytes exactly
         if decrypted_bytes.len() != EXPECTED_PRIVATE_KEY_BYTE_LENGTH {
             return Err(EnclaveEncryptError::InvalidPrivateKeyByteLength);
@@ -155,14 +202,13 @@ impl ExportClient {
         &mut self,
         export_bundle: S,
         organization_id: T,
-    ) -> Result<String, EnclaveEncryptError> {
-        let decrypted_bytes = self
-            .encrypt_client
-            .decrypt(export_bundle.as_ref().as_bytes(), organization_id.as_ref())?;
+    ) -> Result<Zeroizing<String>, EnclaveEncryptError> {
+        let decrypted_bytes = Zeroizing::new(
+            self.encrypt_client
+                .decrypt(export_bundle.as_ref().as_bytes(), organization_id.as_ref())?,
+        );
         // The text should be "whatever word goes here etc..." (valid UTF-8 bytes)
-        let phrase = from_utf8(&decrypted_bytes)
-            .map_err(|e| EnclaveEncryptError::InvalidUtf8Bytes(e.to_string()))?;
-        Ok(phrase.to_string())
+        into_utf8(decrypted_bytes)
     }
 
     /// Decrypts a secret export bundle.
@@ -173,15 +219,27 @@ impl ExportClient {
         &mut self,
         export_bundle: S,
         organization_id: T,
-    ) -> Result<String, EnclaveEncryptError> {
+    ) -> Result<Zeroizing<String>, EnclaveEncryptError> {
         self.decrypt_wallet_mnemonic_phrase(export_bundle, organization_id)
+    }
+}
+
+/// Moves decrypted bytes into a `String` without copying them.
+fn into_utf8(mut plaintext: Zeroizing<Vec<u8>>) -> Result<Zeroizing<String>, EnclaveEncryptError> {
+    match String::from_utf8(mem::take(&mut *plaintext)) {
+        Ok(text) => Ok(Zeroizing::new(text)),
+        Err(e) => {
+            let error = EnclaveEncryptError::InvalidUtf8Bytes(e.utf8_error().to_string());
+            // Zeroizes the rejected plaintext, which `FromUtf8Error` hands back.
+            drop(Zeroizing::new(e.into_bytes()));
+            Err(error)
+        }
     }
 }
 
 /// Abstraction over `EnclaveEncryptClient` for private key or wallet import flows.
 ///
-/// Encrypts to `v2.0.0` import bundles with the post-quantum scheme in [`pq`], and to older
-/// bundles with the classic scheme.
+/// Encrypts with the scheme of the import bundle's version: post-quantum for `v2.0.0` bundles.
 pub struct ImportClient {
     encrypt_client: EnclaveEncryptClient,
 }
@@ -324,8 +382,7 @@ impl ImportClient {
         )
     }
 
-    /// Encrypts `plaintext` to `import_bundle` with the scheme its version names, and returns the
-    /// JSON-encoded ciphertext.
+    /// Encrypts `plaintext` to `import_bundle` and returns the JSON-encoded ciphertext.
     fn encrypt_to_bundle(
         &self,
         plaintext: &[u8],
@@ -334,27 +391,16 @@ impl ImportClient {
         user_id: &str,
         purpose_binding: &[u8],
     ) -> Result<String, EnclaveEncryptError> {
-        let msg: ServerTargetMsg = serde_json::from_str(import_bundle)
-            .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
-        let encrypted = if msg.version.as_deref() == Some(pq::DATA_VERSION) {
-            serde_json::to_string(&pq::encrypt_to_import_bundle(
-                &self.encrypt_client.enclave_auth_key,
-                plaintext,
-                import_bundle,
-                organization_id,
-                user_id,
-                purpose_binding,
-            )?)
-        } else {
-            serde_json::to_string(&self.encrypt_client.encrypt_with_purpose_binding(
-                plaintext,
-                import_bundle.as_bytes(),
-                organization_id,
-                user_id,
-                purpose_binding,
-            )?)
-        };
-        encrypted.map_err(|e| EnclaveEncryptError::CannotSerializeBundle(e.to_string()))
+        let encrypted = self.encrypt_client.encrypt_with_purpose_binding(
+            plaintext,
+            import_bundle.as_bytes(),
+            organization_id,
+            user_id,
+            purpose_binding,
+        )?;
+
+        serde_json::to_string(&encrypted)
+            .map_err(|e| EnclaveEncryptError::CannotSerializeBundle(e.to_string()))
     }
 }
 
@@ -364,9 +410,7 @@ impl ImportClient {
 /// Use `AuthenticationClient`, `ExportClient` or `ImportClient` for safer interfaces.
 pub struct EnclaveEncryptClient {
     enclave_auth_key: VerifyingKey,
-    target_public: Option<<Kem as KemTrait>::PublicKey>,
-    // The underlying type is zero on drop
-    target_private: Option<<Kem as KemTrait>::PrivateKey>,
+    target: TargetKeyPair,
 }
 
 impl EnclaveEncryptClient {
@@ -376,8 +420,7 @@ impl EnclaveEncryptClient {
         let (target_private, target_public) = Kem::gen_keypair();
         Self {
             enclave_auth_key,
-            target_public: Some(target_public),
-            target_private: Some(target_private),
+            target: TargetKeyPair::p256(target_private, target_public),
         }
     }
 
@@ -390,27 +433,20 @@ impl EnclaveEncryptClient {
     ) -> Self {
         Self {
             enclave_auth_key,
-            target_public: Some(target_public_key),
-            target_private: Some(target_private_key),
+            target: TargetKeyPair::p256(target_private_key, target_public_key),
         }
     }
 
     /// Get the encryption target of the client
     pub fn target(&self) -> Result<P256Public, EnclaveEncryptError> {
-        if let Some(target_public) = self.target_public.as_ref() {
-            target_public.to_bytes().to_vec().try_into()
-        } else {
-            Err(EnclaveEncryptError::ClientAlreadyUsedToDecrypt)
-        }
+        self.target_bytes()?.try_into()
     }
 
     /// Get the encryption target bytes for this client
     pub fn target_bytes(&self) -> Result<Vec<u8>, EnclaveEncryptError> {
-        if let Some(target_public) = self.target_public.as_ref() {
-            Ok(target_public.to_bytes().to_vec())
-        } else {
-            Err(EnclaveEncryptError::ClientAlreadyUsedToDecrypt)
-        }
+        self.target
+            .public_bytes()
+            .ok_or(EnclaveEncryptError::ClientAlreadyUsedToDecrypt)
     }
 
     /// Encrypt a message to the given server target.
@@ -434,13 +470,10 @@ impl EnclaveEncryptClient {
         user_id: &str,
         purpose_binding: &[u8],
     ) -> Result<ClientSendMsg, EnclaveEncryptError> {
-        let ciphertext;
-        let encapped_public: <Kem as KemTrait>::EncappedKey;
-
         let msg: ServerTargetMsg = serde_json::from_slice(msg_bytes)
             .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
-        match msg.version.as_ref() {
+        let (ciphertext, encapped_public) = match msg.version.as_deref() {
             None => {
                 let msg_v0: ServerTargetMsgV0 = serde_json::from_slice(msg_bytes)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
@@ -452,38 +485,23 @@ impl EnclaveEncryptClient {
                     .verify(&*msg_v0.target_public, &signature)
                     .map_err(|_| EnclaveEncryptError::ServerTargetSignatureVerificationFail)?;
 
-                let receiver_public =
-                    <Kem as KemTrait>::PublicKey::from_bytes(&*msg_v0.target_public)
-                        .map_err(EnclaveEncryptError::InvalidServerTarget)?;
-                (ciphertext, encapped_public) = encrypt(
-                    &receiver_public,
-                    plaintext,
-                    TURNKEY_HPKE_INFO,
-                    purpose_binding,
-                )?;
+                encrypt_to_target::<Kem>(&*msg_v0.target_public, plaintext, purpose_binding)?
             }
-            Some(s) if s.as_str() == DATA_VERSION => {
+            Some(version @ (DATA_VERSION | POST_QUANTUM_DATA_VERSION)) => {
                 let msg_v1: ServerTargetMsgV1 = serde_json::from_slice(msg_bytes)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
-                let signature = DerSignature::try_from(&msg_v1.data_signature[..])
-                    .map_err(|_| EnclaveEncryptError::InvalidServerTargetSignature)?;
+                verify_envelope(
+                    &self.enclave_auth_key,
+                    &msg_v1.data,
+                    &msg_v1.data_signature,
+                    &msg_v1.enclave_quorum_public,
+                    EnclaveEncryptError::InvalidServerTargetSignature,
+                    EnclaveEncryptError::ServerTargetSignatureVerificationFail,
+                )?;
 
-                let enclave_quorum_public = {
-                    let public = PublicKey::from_sec1_bytes(&*msg_v1.enclave_quorum_public)
-                        .map_err(|_| EnclaveEncryptError::InvalidEnclaveQuorumPublicKey)?;
-                    VerifyingKey::from(public)
-                };
-
-                if !enclave_quorum_public.eq(&self.enclave_auth_key) {
-                    return Err(EnclaveEncryptError::InvalidEnclaveQuorumPublicKey);
-                }
-
-                let parsed_data = serde_json::from_slice::<ServerTargetData>(&msg_v1.data)
+                let parsed_data = serde_json::from_slice::<TargetData>(&msg_v1.data)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
-                enclave_quorum_public
-                    .verify(&msg_v1.data, &signature)
-                    .map_err(|_| EnclaveEncryptError::ServerTargetSignatureVerificationFail)?;
 
                 if !parsed_data.organization_id.eq(organization_id) {
                     return Err(EnclaveEncryptError::InvalidOrganization);
@@ -493,21 +511,25 @@ impl EnclaveEncryptClient {
                     return Err(EnclaveEncryptError::InvalidUser);
                 }
 
-                let receiver_public =
-                    <Kem as KemTrait>::PublicKey::from_bytes(&*parsed_data.target_public)
-                        .map_err(EnclaveEncryptError::InvalidServerTarget)?;
-                (ciphertext, encapped_public) = encrypt(
-                    &receiver_public,
-                    plaintext,
-                    TURNKEY_HPKE_INFO,
-                    purpose_binding,
-                )?;
+                if version == POST_QUANTUM_DATA_VERSION {
+                    encrypt_to_target::<PostQuantumKem>(
+                        &parsed_data.target_public,
+                        plaintext,
+                        purpose_binding,
+                    )?
+                } else {
+                    encrypt_to_target::<Kem>(
+                        &parsed_data.target_public,
+                        plaintext,
+                        purpose_binding,
+                    )?
+                }
             }
             Some(_) => return Err(EnclaveEncryptError::InvalidDataVersion),
-        }
+        };
 
         Ok(ClientSendMsg {
-            encapped_public: encapped_public.to_bytes().to_vec().try_into()?,
+            encapped_public,
             ciphertext,
         })
     }
@@ -518,13 +540,21 @@ impl EnclaveEncryptClient {
         msg_bytes: &[u8],
         organization_id: &str,
     ) -> Result<Vec<u8>, EnclaveEncryptError> {
-        let ciphertext;
-        let encapped_public: <Kem as KemTrait>::EncappedKey;
-
         let msg: ServerSendMsg = serde_json::from_slice(msg_bytes)
             .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
-        match msg.version.as_ref() {
+        // A target key pair only decrypts bundles of its own scheme. `v0` bundles have no version
+        // and use P-256, like `v1.0.0`.
+        let scheme_version = msg.version.as_deref().unwrap_or(DATA_VERSION);
+        if self
+            .target
+            .data_version()
+            .is_some_and(|version| version != scheme_version)
+        {
+            return Err(EnclaveEncryptError::InvalidDataVersion);
+        }
+
+        let (encapped_public, ciphertext) = match msg.version.as_deref() {
             None => {
                 let msg_v0: ServerSendMsgV0 = serde_json::from_slice(msg_bytes)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
@@ -536,67 +566,39 @@ impl EnclaveEncryptClient {
                     .verify(&*msg_v0.encapped_public, &signature)
                     .map_err(|_| EnclaveEncryptError::ServerEncappedKeySignatureVerificationFail)?;
 
-                encapped_public =
-                    <Kem as KemTrait>::EncappedKey::from_bytes(&*msg_v0.encapped_public)
-                        .map_err(EnclaveEncryptError::InvalidEncappedKey)?;
-
-                ciphertext = msg_v0.ciphertext;
+                (msg_v0.encapped_public.to_vec(), msg_v0.ciphertext)
             }
-            Some(s) if s.as_str() == DATA_VERSION => {
+            Some(DATA_VERSION | POST_QUANTUM_DATA_VERSION) => {
                 let msg_v1: ServerSendMsgV1 = serde_json::from_slice(msg_bytes)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
-                let signature = DerSignature::try_from(&msg_v1.data_signature[..])
-                    .map_err(|_| EnclaveEncryptError::InvalidSeverEncappedKeySignature)?;
-
-                let enclave_quorum_public = {
-                    let public = PublicKey::from_sec1_bytes(&*msg_v1.enclave_quorum_public)
-                        .map_err(|_| EnclaveEncryptError::InvalidEnclaveQuorumPublicKey)?;
-                    VerifyingKey::from(public)
-                };
-
-                if !enclave_quorum_public.eq(&self.enclave_auth_key) {
-                    return Err(EnclaveEncryptError::InvalidEnclaveQuorumPublicKey);
-                }
+                verify_envelope(
+                    &self.enclave_auth_key,
+                    &msg_v1.data,
+                    &msg_v1.data_signature,
+                    &msg_v1.enclave_quorum_public,
+                    EnclaveEncryptError::InvalidSeverEncappedKeySignature,
+                    EnclaveEncryptError::ServerEncappedKeySignatureVerificationFail,
+                )?;
 
                 let parsed_data = serde_json::from_slice::<ServerSendData>(&msg_v1.data)
                     .map_err(|_| EnclaveEncryptError::FailedToSerializeData)?;
-                enclave_quorum_public
-                    .verify(&msg_v1.data, &signature)
-                    .map_err(|_| EnclaveEncryptError::ServerEncappedKeySignatureVerificationFail)?;
 
                 if !parsed_data.organization_id.eq(organization_id) {
                     return Err(EnclaveEncryptError::InvalidOrganization);
                 }
 
-                encapped_public =
-                    <Kem as KemTrait>::EncappedKey::from_bytes(&*parsed_data.encapped_public)
-                        .map_err(EnclaveEncryptError::InvalidEncappedKey)?;
-
-                ciphertext = parsed_data.ciphertext;
+                (parsed_data.encapped_public, parsed_data.ciphertext)
             }
             Some(_) => return Err(EnclaveEncryptError::InvalidDataVersion),
-        }
+        };
 
-        if let (Some(target_private), Some(target_public)) =
-            (self.target_private.as_ref(), self.target_public.as_ref())
-        {
-            let result = decrypt(
-                &encapped_public,
-                target_private,
-                target_public,
-                &ciphertext,
-                TURNKEY_HPKE_INFO,
-                &[],
-            );
-
-            self.target_public = None;
-            self.target_private = None;
-
-            result
-        } else {
-            Err(EnclaveEncryptError::ClientAlreadyUsedToDecrypt)
-        }
+        self.target.decrypt(
+            &encapped_public,
+            &ciphertext,
+            &[],
+            EnclaveEncryptError::ClientAlreadyUsedToDecrypt,
+        )
     }
 
     /// Decrypt a base58 serialized email recovery or auth payload.
@@ -616,32 +618,36 @@ impl EnclaveEncryptClient {
             .get(33..)
             .ok_or(EnclaveEncryptError::InvalidEmailRecoveryPayload)?;
 
-        let encapped_public = {
-            let encapped_public_bytes = decompress_p256_public(raw_encapped)?;
-            <Kem as KemTrait>::EncappedKey::from_bytes(&encapped_public_bytes)
-                .map_err(EnclaveEncryptError::InvalidEncappedKey)?
-        };
-
-        if let (Some(target_private), Some(target_public)) =
-            (self.target_private.as_ref(), self.target_public.as_ref())
-        {
-            let result = decrypt(
-                &encapped_public,
-                target_private,
-                target_public,
-                ciphertext,
-                TURNKEY_HPKE_INFO,
-                &[],
-            );
-
-            self.target_public = None;
-            self.target_private = None;
-
-            result
-        } else {
-            Err(EnclaveEncryptError::ClientAlreadyUsedToDecrypt)
-        }
+        let encapped_public = decompress_p256_public(raw_encapped)?;
+        self.target.decrypt(
+            &encapped_public,
+            ciphertext,
+            &[],
+            EnclaveEncryptError::ClientAlreadyUsedToDecrypt,
+        )
     }
+}
+
+/// Encrypts `plaintext` to `target_public`, the bytes of a `K` public key. Returns the ciphertext
+/// and the encapsulated key bytes.
+fn encrypt_to_target<K: KemTrait>(
+    target_public: &[u8],
+    plaintext: &[u8],
+    purpose_binding: &[u8],
+) -> Result<(Vec<u8>, Vec<u8>), EnclaveEncryptError> {
+    // The bundle's version, outside its signed data, names the wrong scheme for this key.
+    if target_public.len() != K::PublicKey::size() {
+        return Err(EnclaveEncryptError::InvalidDataVersion);
+    }
+    let receiver_public = K::PublicKey::from_bytes(target_public)
+        .map_err(EnclaveEncryptError::InvalidServerTarget)?;
+    let (ciphertext, encapped_public) = encrypt::<K>(
+        &receiver_public,
+        plaintext,
+        TURNKEY_HPKE_INFO,
+        purpose_binding,
+    )?;
+    Ok((ciphertext, encapped_public.to_bytes().to_vec()))
 }
 
 /// Client for encrypting messages directly to a quorum public key.
@@ -670,10 +676,10 @@ impl ReusableEnclaveEncryptClientSend {
             <Kem as KemTrait>::PublicKey::from_bytes(target_public_key_bytes.as_bytes())
                 .map_err(EnclaveEncryptError::InvalidServerTarget)?;
         let (ciphertext, encapped_public) =
-            encrypt(&receiver_public, plaintext, TURNKEY_HPKE_INFO, &[])?;
+            encrypt::<Kem>(&receiver_public, plaintext, TURNKEY_HPKE_INFO, &[])?;
 
         Ok(ClientSendMsg {
-            encapped_public: encapped_public.to_bytes().to_vec().try_into()?,
+            encapped_public: encapped_public.to_bytes().to_vec(),
             ciphertext,
         })
     }
@@ -812,7 +818,7 @@ mod test {
 
         // Decrypt the private key and get the same bytes than encrypted earlier
         assert_eq!(
-            customer
+            *customer
                 .decrypt_private_key(encoded_bundle, "org-id")
                 .unwrap(),
             example_credential()
@@ -839,7 +845,7 @@ mod test {
 
         // Decrypt the private key and get the same bytes than encrypted earlier
         assert_eq!(
-            customer
+            *customer
                 .decrypt_wallet_mnemonic_phrase(encoded_bundle, "org-id")
                 .unwrap(),
             mnemonic
@@ -1084,6 +1090,268 @@ mod test {
                 .decrypt_with_purpose_binding(&msg, &binding)
                 .unwrap(),
             secret.as_bytes(),
+        );
+    }
+
+    /// Export bundle holding the private key `[0x67; 32]` for `org-id`, encrypted to the
+    /// post-quantum target key derived from the input key material `[7; 32]` and signed by the
+    /// quorum key `[42; 32]`.
+    const POST_QUANTUM_EXPORT_BUNDLE: &str =
+        include_str!("../testdata/post_quantum_export_bundle.json");
+
+    fn post_quantum_export_bundle(customer: &ExportClient, plaintext: &[u8]) -> String {
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key(
+            test_quorum_private_key(),
+            "org-id".to_string(),
+            None,
+        );
+        let customer_target = hex::decode(customer.target_public_key().unwrap()).unwrap();
+        let bundle = enclave
+            .encrypt_post_quantum(&customer_target, plaintext)
+            .unwrap();
+        serde_json::to_string(&bundle).unwrap()
+    }
+
+    fn post_quantum_import_bundle(enclave: &EnclaveEncryptServer) -> String {
+        serde_json::to_string(&enclave.publish_target().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn post_quantum_export_private_key_round_trips() {
+        let mut customer = ExportClient::new_post_quantum(&test_quorum_public_key());
+        let bundle = post_quantum_export_bundle(&customer, &example_credential());
+
+        assert_eq!(
+            *customer.decrypt_private_key(bundle, "org-id").unwrap(),
+            example_credential()
+        );
+    }
+
+    #[test]
+    fn post_quantum_export_wallet_round_trips() {
+        let mnemonic = "remember wallet wallet remember";
+        let mut customer = ExportClient::new_post_quantum(&test_quorum_public_key());
+        let bundle = post_quantum_export_bundle(&customer, mnemonic.as_bytes());
+
+        assert_eq!(
+            *customer
+                .decrypt_wallet_mnemonic_phrase(bundle, "org-id")
+                .unwrap(),
+            mnemonic
+        );
+    }
+
+    #[test]
+    fn post_quantum_export_bundle_has_v2_version_and_mlkem768_p256_sizes() {
+        let customer = ExportClient::new_post_quantum(&test_quorum_public_key());
+        let bundle: ServerSendMsgV1 = serde_json::from_str(&post_quantum_export_bundle(
+            &customer,
+            &example_credential(),
+        ))
+        .unwrap();
+        let data: ServerSendData = serde_json::from_slice(&bundle.data).unwrap();
+
+        assert_eq!(bundle.version, "v2.0.0");
+        assert_eq!(customer.target_public_key().unwrap().len(), 2 * 1249);
+        assert_eq!(data.encapped_public.len(), 1153);
+    }
+
+    // Also pins the key derivation: input key material persisted by a released version must
+    // still rebuild a client that decrypts its bundle.
+    #[test]
+    fn post_quantum_export_decrypts_static_bundle() {
+        let signing_public = SigningKey::from_slice(&[42; 32])
+            .unwrap()
+            .verifying_key()
+            .to_sec1_point(false);
+        // The first half is the quorum encryption key, which export bundles don't use.
+        let quorum_public_key = QuorumPublicKey::from_bytes(
+            [signing_public.as_bytes(), signing_public.as_bytes()].concat(),
+        )
+        .unwrap();
+        let mut customer =
+            ExportClient::dangerous_from_bytes_post_quantum([7; 32], &quorum_public_key).unwrap();
+
+        assert_eq!(
+            *customer
+                .decrypt_private_key(POST_QUANTUM_EXPORT_BUNDLE, "org-id")
+                .unwrap(),
+            [0x67; 32]
+        );
+    }
+
+    #[test]
+    fn post_quantum_export_client_rebuilt_from_same_bytes_decrypts() {
+        let requesting_customer =
+            ExportClient::dangerous_from_bytes_post_quantum([3; 32], &test_quorum_public_key())
+                .unwrap();
+        let bundle = post_quantum_export_bundle(&requesting_customer, &example_credential());
+        drop(requesting_customer);
+
+        let mut rebuilt_customer =
+            ExportClient::dangerous_from_bytes_post_quantum([3; 32], &test_quorum_public_key())
+                .unwrap();
+        assert_eq!(
+            *rebuilt_customer
+                .decrypt_private_key(bundle, "org-id")
+                .unwrap(),
+            example_credential()
+        );
+    }
+
+    #[test]
+    fn post_quantum_export_client_rejects_short_input_key_material() {
+        assert_eq!(
+            ExportClient::dangerous_from_bytes_post_quantum([3; 31], &test_quorum_public_key())
+                .err(),
+            Some(EnclaveEncryptError::InputKeyMaterialTooShort(31))
+        );
+    }
+
+    #[test]
+    fn p256_export_client_rejects_post_quantum_bundle() {
+        let post_quantum_customer = ExportClient::new_post_quantum(&test_quorum_public_key());
+        let bundle = post_quantum_export_bundle(&post_quantum_customer, &example_credential());
+        let mut p256_customer = ExportClient::new(&test_quorum_public_key());
+
+        assert_eq!(
+            p256_customer
+                .decrypt_private_key(bundle, "org-id")
+                .unwrap_err(),
+            EnclaveEncryptError::InvalidDataVersion
+        );
+    }
+
+    #[test]
+    fn post_quantum_export_client_rejects_p256_bundle() {
+        let mut post_quantum_customer = ExportClient::new_post_quantum(&test_quorum_public_key());
+        let p256_customer = ExportClient::new(&test_quorum_public_key());
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key(
+            test_quorum_private_key(),
+            "org-id".to_string(),
+            None,
+        );
+        let p256_customer_target = hex::decode(p256_customer.target_public_key().unwrap()).unwrap();
+        let bundle = enclave
+            .encrypt(
+                &p256_customer_target.try_into().unwrap(),
+                &example_credential(),
+            )
+            .unwrap();
+
+        assert_eq!(
+            post_quantum_customer
+                .decrypt_private_key(serde_json::to_string(&bundle).unwrap(), "org-id")
+                .unwrap_err(),
+            EnclaveEncryptError::InvalidDataVersion
+        );
+    }
+
+    #[test]
+    fn post_quantum_import_private_key_round_trips() {
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_post_quantum(
+            test_quorum_private_key(),
+            "org-id".to_string(),
+            Some("user-id".to_string()),
+        );
+        let encrypted_key = ImportClient::new(&test_quorum_public_key())
+            .encrypt_private_key_with_bundle(
+                example_credential(),
+                post_quantum_import_bundle(&enclave),
+                "org-id",
+                "user-id",
+            )
+            .unwrap();
+
+        assert_eq!(
+            enclave
+                .into_recv()
+                .decrypt(&serde_json::from_str(&encrypted_key).unwrap())
+                .unwrap(),
+            example_credential(),
+        );
+    }
+
+    #[test]
+    fn post_quantum_import_wallet_round_trips() {
+        let mnemonic = "remember wallet wallet remember";
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_post_quantum(
+            test_quorum_private_key(),
+            "org-id".to_string(),
+            Some("user-id".to_string()),
+        );
+        let encrypted_wallet = ImportClient::new(&test_quorum_public_key())
+            .encrypt_wallet_with_bundle(
+                mnemonic,
+                post_quantum_import_bundle(&enclave),
+                "org-id",
+                "user-id",
+            )
+            .unwrap();
+
+        assert_eq!(
+            enclave
+                .into_recv()
+                .decrypt(&serde_json::from_str(&encrypted_wallet).unwrap())
+                .unwrap(),
+            mnemonic.as_bytes(),
+        );
+    }
+
+    #[test]
+    fn post_quantum_import_secret_round_trips_with_its_binding() {
+        let properties = [("kind", "credit-card")];
+        let secret = "4111111111111111";
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_post_quantum(
+            test_quorum_private_key(),
+            "org-id".to_string(),
+            Some(String::new()),
+        );
+        let encrypted_secret = ImportClient::new(&test_quorum_public_key())
+            .encrypt_secret_bundle(
+                secret,
+                post_quantum_import_bundle(&enclave),
+                "org-id",
+                Some("card"),
+                &properties,
+            )
+            .unwrap();
+        let binding = purpose_binding::import_secrets(Some("card"), &properties).unwrap();
+
+        assert_eq!(
+            *enclave
+                .into_recv()
+                .decrypt_with_purpose_binding(
+                    &serde_json::from_str(&encrypted_secret).unwrap(),
+                    &binding
+                )
+                .unwrap(),
+            secret.as_bytes(),
+        );
+    }
+
+    #[test]
+    fn post_quantum_import_bundle_relabeled_v1_is_rejected() {
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_post_quantum(
+            test_quorum_private_key(),
+            "org-id".to_string(),
+            Some("user-id".to_string()),
+        );
+        let mut bundle = enclave.publish_target().unwrap();
+        bundle.version = DATA_VERSION.to_string();
+
+        // `version` is outside the signed `data`. The signed MLKEM768-P256 target key doesn't
+        // fit a `v1.0.0` bundle, so relabeling can't downgrade the scheme.
+        assert_eq!(
+            ImportClient::new(&test_quorum_public_key())
+                .encrypt_wallet_with_bundle(
+                    "remember wallet wallet remember",
+                    serde_json::to_string(&bundle).unwrap(),
+                    "org-id",
+                    "user-id"
+                )
+                .unwrap_err(),
+            EnclaveEncryptError::InvalidDataVersion
         );
     }
 }

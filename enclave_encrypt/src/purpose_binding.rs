@@ -94,7 +94,7 @@ mod tests {
         let encapped =
             <Kem as KemTrait>::EncappedKey::from_bytes(&hex::decode(ENCAPPED_PUBLIC).unwrap())
                 .unwrap();
-        decrypt(
+        decrypt::<Kem>(
             &encapped,
             &private,
             &public,
@@ -229,9 +229,9 @@ mod tests {
                 .unwrap();
         let bound = oauth2_authenticate(CREDENTIAL_ID).unwrap();
         let (ciphertext, encapped) =
-            encrypt(&public, b"oauth inputs", TURNKEY_HPKE_INFO, &bound).unwrap();
+            encrypt::<Kem>(&public, b"oauth inputs", TURNKEY_HPKE_INFO, &bound).unwrap();
         let open = |binding: &[u8]| {
-            decrypt(
+            decrypt::<Kem>(
                 &encapped,
                 &private,
                 &public,

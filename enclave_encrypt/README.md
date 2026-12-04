@@ -85,18 +85,18 @@ let encrypted_wallet = client.encrypt_wallet_with_bundle(
 
 `ImportClient` encrypts to a `v2.0.0` import bundle with the post-quantum scheme, so the import code above works unchanged.
 
-To export, create a `pq::ExportClient`. Its target public key asks the enclave for a `v2.0.0` bundle.
+To export, create the client with `ExportClient::new_post_quantum`. Its target public key asks the enclave for a `v2.0.0` bundle.
 
 ```rust,no_run
-use turnkey_enclave_encrypt::{QuorumPublicKey, pq};
+use turnkey_enclave_encrypt::{ExportClient, QuorumPublicKey};
 
-let client = pq::ExportClient::new(&QuorumPublicKey::production_signer()).expect("valid quorum key");
+let mut client = ExportClient::new_post_quantum(&QuorumPublicKey::production_signer());
 let target_public_key = client.target_public_key(); // use in EXPORT_WALLET or EXPORT_PRIVATE_KEY params
 
 let wallet_mnemonic_phrase = client.decrypt_wallet_mnemonic_phrase("<bundle>", "<organization id>");
 ```
 
-If the export finishes in a later process, persist at least 32 bytes of random input key material and build the client from it with `pq::ExportClient::dangerous_from_bytes` both times. Decrypt at most one bundle per input key material.
+If the export finishes in a later process, persist at least 32 bytes of random input key material and build the client from it with `ExportClient::dangerous_from_bytes_post_quantum` both times. Decrypt at most one bundle per input key material.
 
 ## Running test
 
