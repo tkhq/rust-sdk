@@ -8,6 +8,7 @@ use crate::errors::EnclaveEncryptError;
 
 use std::ops::Deref;
 
+use hpke::kem::MlKem1024P384;
 use hpke::{Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable};
 use hybrid_array::Array;
 use p256::PublicKey;
@@ -33,9 +34,6 @@ pub use quorum_public_key::QuorumPublicKey;
 /// See the [readme](README.md#hpke-configuration) for how to configure these value.
 /// HPKE Key encapsulation mechanism
 type Kem = hpke::kem::DhP256HkdfSha256;
-/// HPKE Key encapsulation mechanism of `v2.0.0` bundles: `MLKEM1024-P384`, KEM ID `0x0051`
-/// (<https://www.iana.org/assignments/hpke/hpke.xhtml#hpke-kem-ids>).
-type PostQuantumKem = hpke::kem::MlKem1024P384;
 /// HPKE Authenticated Encryption Scheme
 type Aead = hpke::aead::AesGcm256;
 /// HPKE Key Derivation Function
@@ -44,8 +42,9 @@ type Kdf = hpke::kdf::HkdfSha256;
 const TURNKEY_HPKE_INFO: &[u8] = b"turnkey_hpke";
 /// Version of data sent in messages from server.
 const DATA_VERSION: &str = "v1.0.0";
-/// Version of data sent in messages from server, for bundles encrypted with [`PostQuantumKem`].
-const POST_QUANTUM_DATA_VERSION: &str = "v2.0.0";
+/// Version of data sent in messages from server, for bundles encrypted with `MLKEM1024-P384`, KEM
+/// ID `0x0051` (<https://www.iana.org/assignments/hpke/hpke.xhtml#hpke-kem-ids>).
+const ML_KEM_1024_P384_DATA_VERSION: &str = "v2.0.0";
 
 fn compress_p256_public(uncompressed_public: &[u8]) -> Result<Box<[u8]>, EnclaveEncryptError> {
     Ok(p256::PublicKey::from_sec1_bytes(uncompressed_public)
@@ -236,10 +235,10 @@ pub struct ClientSendMsg {
 }
 
 /// Target key pair that a client or the enclave decrypts one message with: a P-256 pair for
-/// `v1.0.0` and earlier bundles, or an [`PostQuantumKem`] private key for `v2.0.0` bundles.
+/// `v1.0.0` and earlier bundles, or an `MLKEM1024-P384` private key for `v2.0.0` bundles.
 ///
 /// Signers persist it in org data as `EnclaveEncryptServerRecv`. The P-256 fields keep the layout
-/// of `hpke` 0.10's `serde_impls`, and the post-quantum field is left out when empty, so P-256
+/// of `hpke` 0.10's `serde_impls`, and the `MLKEM1024-P384` field is left out when empty, so P-256
 /// key pairs serialize as they did in earlier releases.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct TargetKeyPair {
@@ -254,7 +253,7 @@ struct TargetKeyPair {
         serialize_with = "serialize_key",
         deserialize_with = "deserialize_key"
     )]
-    post_quantum_target_private: Option<<PostQuantumKem as KemTrait>::PrivateKey>,
+    ml_kem_1024_p384_target_private: Option<<MlKem1024P384 as KemTrait>::PrivateKey>,
 }
 
 impl TargetKeyPair {
@@ -265,15 +264,15 @@ impl TargetKeyPair {
         Self {
             target_private: Some(target_private),
             target_public: Some(target_public),
-            post_quantum_target_private: None,
+            ml_kem_1024_p384_target_private: None,
         }
     }
 
-    fn post_quantum(target_private: <PostQuantumKem as KemTrait>::PrivateKey) -> Self {
+    fn ml_kem_1024_p384(target_private: <MlKem1024P384 as KemTrait>::PrivateKey) -> Self {
         Self {
             target_private: None,
             target_public: None,
-            post_quantum_target_private: Some(target_private),
+            ml_kem_1024_p384_target_private: Some(target_private),
         }
     }
 
@@ -282,8 +281,8 @@ impl TargetKeyPair {
     fn data_version(&self) -> Option<&'static str> {
         if self.target_public.is_some() {
             Some(DATA_VERSION)
-        } else if self.post_quantum_target_private.is_some() {
-            Some(POST_QUANTUM_DATA_VERSION)
+        } else if self.ml_kem_1024_p384_target_private.is_some() {
+            Some(ML_KEM_1024_P384_DATA_VERSION)
         } else {
             None
         }
@@ -294,8 +293,8 @@ impl TargetKeyPair {
         if let Some(target_public) = &self.target_public {
             return Some(target_public.to_bytes().to_vec());
         }
-        let target_private = self.post_quantum_target_private.as_ref()?;
-        Some(PostQuantumKem::sk_to_pk(target_private).to_bytes().to_vec())
+        let target_private = self.ml_kem_1024_p384_target_private.as_ref()?;
+        Some(MlKem1024P384::sk_to_pk(target_private).to_bytes().to_vec())
     }
 
     /// Decrypts `ciphertext` sent to this key pair with `purpose_binding`, then wipes the key
@@ -310,7 +309,7 @@ impl TargetKeyPair {
         let plaintext = match (
             &self.target_private,
             &self.target_public,
-            &self.post_quantum_target_private,
+            &self.ml_kem_1024_p384_target_private,
         ) {
             (Some(target_private), Some(target_public), None) => {
                 let encapped_public = <Kem as KemTrait>::EncappedKey::from_bytes(encapped_public)
@@ -326,12 +325,12 @@ impl TargetKeyPair {
             }
             (None, None, Some(target_private)) => {
                 let encapped_public =
-                    <PostQuantumKem as KemTrait>::EncappedKey::from_bytes(encapped_public)
+                    <MlKem1024P384 as KemTrait>::EncappedKey::from_bytes(encapped_public)
                         .map_err(EnclaveEncryptError::InvalidEncappedKey)?;
-                decrypt::<PostQuantumKem>(
+                decrypt::<MlKem1024P384>(
                     &encapped_public,
                     target_private,
-                    &PostQuantumKem::sk_to_pk(target_private),
+                    &MlKem1024P384::sk_to_pk(target_private),
                     ciphertext,
                     TURNKEY_HPKE_INFO,
                     purpose_binding,
@@ -343,7 +342,7 @@ impl TargetKeyPair {
 
         self.target_private = None;
         self.target_public = None;
-        self.post_quantum_target_private = None;
+        self.ml_kem_1024_p384_target_private = None;
 
         plaintext
     }

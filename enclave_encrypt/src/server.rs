@@ -1,4 +1,5 @@
 //! Enclave Encryption Server
+use hpke::kem::MlKem1024P384;
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
 use p256::ecdsa::SigningKey;
 use p256::elliptic_curve::sec1::ToSec1Point;
@@ -6,10 +7,9 @@ use std::mem;
 use zeroize::Zeroizing;
 
 use crate::{
-    ClientSendMsg, DATA_VERSION, Kem, P256Public, POST_QUANTUM_DATA_VERSION, PostQuantumKem,
-    ServerSendData, ServerSendMsgV1, ServerTargetData, ServerTargetMsgV1, TURNKEY_HPKE_INFO,
-    TargetKeyPair, compress_p256_public, decrypt, encrypt, errors::EnclaveEncryptError,
-    sign_envelope,
+    ClientSendMsg, DATA_VERSION, Kem, ML_KEM_1024_P384_DATA_VERSION, P256Public, ServerSendData,
+    ServerSendMsgV1, ServerTargetData, ServerTargetMsgV1, TURNKEY_HPKE_INFO, TargetKeyPair,
+    compress_p256_public, decrypt, encrypt, errors::EnclaveEncryptError, sign_envelope,
 };
 
 /// An instance of the server side for `EnclaveEncrypt`. This should only be used for either
@@ -45,15 +45,15 @@ impl EnclaveEncryptServer {
     /// Like [`Self::from_enclave_auth_key`], with an `MLKEM1024-P384` target key, so
     /// [`Self::publish_target`] returns a `v2.0.0` import bundle.
     #[must_use]
-    pub fn from_enclave_auth_key_post_quantum(
+    pub fn from_enclave_auth_key_ml_kem_1024_p384(
         enclave_auth_key: SigningKey,
         organization_id: String,
         user_id: Option<String>,
     ) -> Self {
-        let (target_private, _) = PostQuantumKem::gen_keypair();
+        let (target_private, _) = MlKem1024P384::gen_keypair();
         Self {
             enclave_auth_key,
-            target: TargetKeyPair::post_quantum(target_private),
+            target: TargetKeyPair::ml_kem_1024_p384(target_private),
             organization_id,
             user_id,
         }
@@ -87,12 +87,12 @@ impl EnclaveEncryptServer {
 
     /// Encrypt a message to `client_target`, an `MLKEM1024-P384` public key, in a `v2.0.0` export
     /// bundle.
-    pub fn encrypt_post_quantum(
+    pub fn encrypt_ml_kem_1024_p384(
         &self,
         client_target: &[u8],
         plaintext: &[u8],
     ) -> Result<ServerSendMsgV1, EnclaveEncryptError> {
-        self.encrypt_to::<PostQuantumKem>(POST_QUANTUM_DATA_VERSION, client_target, plaintext)
+        self.encrypt_to::<MlKem1024P384>(ML_KEM_1024_P384_DATA_VERSION, client_target, plaintext)
     }
 
     fn encrypt_to<K: KemTrait>(
@@ -157,7 +157,7 @@ impl EnclaveEncryptServer {
 
     /// Return the servers encryption target key and a signature over it from
     /// the quorum key. The bundle is `v2.0.0` if the server was created with
-    /// [`Self::from_enclave_auth_key_post_quantum`], and `v1.0.0` otherwise.
+    /// [`Self::from_enclave_auth_key_ml_kem_1024_p384`], and `v1.0.0` otherwise.
     pub fn publish_target(&self) -> Result<ServerTargetMsgV1, EnclaveEncryptError> {
         let user_id = self
             .user_id
@@ -356,42 +356,42 @@ mod tests {
         );
     }
 
-    /// `EnclaveEncryptServerRecv` holding the post-quantum target key with seed `[9; 32]`.
-    const POST_QUANTUM_RECEIVER_KEY: &str = r#"{"target_private":null,"target_public":null,"post_quantum_target_private":[9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9]}"#;
+    /// `EnclaveEncryptServerRecv` holding the `MLKEM1024-P384` target key with seed `[9; 32]`.
+    const ML_KEM_1024_P384_RECEIVER_KEY: &str = r#"{"target_private":null,"target_public":null,"ml_kem_1024_p384_target_private":[9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9]}"#;
 
-    /// Example of a message encrypted to `POST_QUANTUM_RECEIVER_KEY`
-    const POST_QUANTUM_ENCRYPTED_MSG: &str =
-        include_str!("../testdata/post_quantum_import_msg.json");
+    /// Example of a message encrypted to `ML_KEM_1024_P384_RECEIVER_KEY`
+    const ML_KEM_1024_P384_ENCRYPTED_MSG: &str =
+        include_str!("../testdata/ml_kem_1024_p384_import_msg.json");
 
-    /// Plaintext for `POST_QUANTUM_ENCRYPTED_MSG`
-    const POST_QUANTUM_PLAINTEXT_MSG: &[u8] = b"remember wallet wallet remember";
+    /// Plaintext for `ML_KEM_1024_P384_ENCRYPTED_MSG`
+    const ML_KEM_1024_P384_PLAINTEXT_MSG: &[u8] = b"remember wallet wallet remember";
 
     #[test]
-    fn post_quantum_receiver_key_decrypts_static_message() {
+    fn ml_kem_1024_p384_receiver_key_decrypts_static_message() {
         let mut receiver: EnclaveEncryptServerRecv =
-            serde_json::from_str(POST_QUANTUM_RECEIVER_KEY).unwrap();
-        let encrypted = serde_json::from_str(POST_QUANTUM_ENCRYPTED_MSG).unwrap();
+            serde_json::from_str(ML_KEM_1024_P384_RECEIVER_KEY).unwrap();
+        let encrypted = serde_json::from_str(ML_KEM_1024_P384_ENCRYPTED_MSG).unwrap();
 
         assert_eq!(
             receiver.decrypt(&encrypted).unwrap(),
-            POST_QUANTUM_PLAINTEXT_MSG
+            ML_KEM_1024_P384_PLAINTEXT_MSG
         );
     }
 
     #[test]
-    fn post_quantum_receiver_key_serializes_unchanged() {
+    fn ml_kem_1024_p384_receiver_key_serializes_unchanged() {
         let receiver: EnclaveEncryptServerRecv =
-            serde_json::from_str(POST_QUANTUM_RECEIVER_KEY).unwrap();
+            serde_json::from_str(ML_KEM_1024_P384_RECEIVER_KEY).unwrap();
 
         assert_eq!(
             serde_json::to_string(&receiver).unwrap(),
-            POST_QUANTUM_RECEIVER_KEY
+            ML_KEM_1024_P384_RECEIVER_KEY
         );
     }
 
     #[test]
-    fn post_quantum_receiver_key_round_trips_through_serde() {
-        let server = EnclaveEncryptServer::from_enclave_auth_key_post_quantum(
+    fn ml_kem_1024_p384_receiver_key_round_trips_through_serde() {
+        let server = EnclaveEncryptServer::from_enclave_auth_key_ml_kem_1024_p384(
             SigningKey::from_slice(&[42; 32]).unwrap(),
             "org-id".to_string(),
             Some("user-id".to_string()),
@@ -401,7 +401,7 @@ mod tests {
         );
         let encrypted = client
             .encrypt(
-                POST_QUANTUM_PLAINTEXT_MSG,
+                ML_KEM_1024_P384_PLAINTEXT_MSG,
                 &serde_json::to_vec(&server.publish_target().unwrap()).unwrap(),
                 "org-id",
                 "user-id",
@@ -412,7 +412,7 @@ mod tests {
 
         assert_eq!(
             receiver.decrypt(&encrypted).unwrap(),
-            POST_QUANTUM_PLAINTEXT_MSG
+            ML_KEM_1024_P384_PLAINTEXT_MSG
         );
     }
 }
