@@ -15,6 +15,7 @@ categories = ["cryptography", "encoding"]
 bs58.workspace = true
 hex = { workspace = true, features = ["serde", "alloc"] }
 hpke.workspace = true
+hybrid-array = { workspace = true, features = ["serde", "zeroize"] }
 p256 = { workspace = true, features = ["ecdsa", "ecdsa-core", "std", "serde"] }
 rand_core = { workspace = true, default-features = false }
 serde = { workspace = true, features = ["derive"] }

@@ -1,8 +1,9 @@
 //! Enclave Encryption Server
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
+use hybrid_array::Array;
 use p256::ecdsa::{Signature, SigningKey, signature::Signer};
 use p256::elliptic_curve::sec1::ToEncodedPoint;
-use rand_core::OsRng;
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use std::mem;
 use zeroize::Zeroizing;
 
@@ -35,7 +36,7 @@ impl EnclaveEncryptServer {
         organization_id: String,
         user_id: Option<String>,
     ) -> Self {
-        let (target_private, target_public) = Kem::gen_keypair(&mut OsRng);
+        let (target_private, target_public) = Kem::gen_keypair();
         Self {
             enclave_auth_key,
             target_public,
@@ -178,8 +179,38 @@ impl EnclaveEncryptServer {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct EnclaveEncryptServerRecv {
     // The underlying type is zero on drop
+    #[serde(serialize_with = "serialize_key", deserialize_with = "deserialize_key")]
     target_private: Option<<Kem as KemTrait>::PrivateKey>,
+    #[serde(serialize_with = "serialize_key", deserialize_with = "deserialize_key")]
     target_public: Option<<Kem as KemTrait>::PublicKey>,
+}
+
+/// Serializes an HPKE key in the layout of `hpke` 0.10's `serde_impls`: a tuple of the
+/// key's bytes, which `Array` produces. See [Migrating away from the serde_impls feature].
+///
+/// [Migrating away from the serde_impls feature]: https://github.com/rozbb/rust-hpke/wiki/Migrating-away-from-the-serde_impls-feature/b8adfe94d526458924e48f4d88811d59ed03fb51
+#[expect(
+    clippy::ref_option,
+    reason = "serde passes the field by reference, so the signature must take `&Option<K>`"
+)]
+fn serialize_key<K: Serializable, S: Serializer>(
+    key: &Option<K>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let bytes = key.as_ref().map(|key| Zeroizing::new(key.to_bytes()));
+    bytes.as_deref().serialize(serializer)
+}
+
+/// Deserializes a HPKE key written by [`serialize_key`]
+fn deserialize_key<'de, K: Deserializable, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<K>, D::Error> {
+    let Some(bytes) = Option::<Array<u8, K::OutputSize>>::deserialize(deserializer)? else {
+        return Ok(None);
+    };
+    let bytes = Zeroizing::new(bytes);
+    let key = K::from_bytes(&bytes).map_err(de::Error::custom)?;
+    Ok(Some(key))
 }
 
 impl EnclaveEncryptServerRecv {
@@ -275,5 +306,70 @@ impl TryFrom<&qos_p256::P256Pair> for ReusableEnclaveEncryptServerRecv {
             target_private,
             target_public,
         })
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use p256::ecdsa::SigningKey;
+
+    use super::*;
+
+    /// `EnclaveEncryptServerRecv` for the key pair derived from `[5; 32]`, as serialized by releases
+    /// built on `hpke` 0.10. Ensures that consumers who persist JSON bytes can keep parsing them correctly.
+    const RECEIVER_KEY: &str = r#"{"target_private":[10,143,30,15,163,247,188,83,50,36,151,251,162,228,54,100,163,66,158,72,27,138,119,52,105,128,211,229,71,24,157,95],"target_public":[4,108,184,52,192,142,79,20,16,12,145,182,12,168,94,255,138,117,124,141,95,165,47,166,146,239,172,148,77,146,58,18,228,167,168,198,177,29,135,115,165,106,155,133,69,60,209,134,198,143,189,172,194,63,144,129,51,197,15,78,3,95,31,163,12]}"#;
+
+    /// `RECEIVER_KEY` after it decrypted a message ("zero'd out").
+    const RECEIVER_KEY_USED: &str = r#"{"target_private":null,"target_public":null}"#;
+
+    /// Example of a message encrypted to `RECEIVER_KEY`
+    const ENCRYPTED_MSG: &str = r#"{"encappedPublic":"04a200d7878f4c746314c2189b4ddb0bc660467f344a706f781c9082ab935f55df2dae9b494b523039f87a9f6af3167a031a788fc4911a2531363f57563e8ef3bf","ciphertext":"a6e10da3d3f571599416d00eeb278a7d231f3f40235a3c267b02b9ba83bd97baa458ab675b69"}"#;
+
+    /// Plaintext for `ENCRYPTED_MSG`
+    const PLAINTEXT_MSG: &[u8] = b"persisted by hpke 0.10";
+
+    #[test]
+    fn recv_persisted_by_hpke_0_10_decrypts() {
+        let mut receiver: EnclaveEncryptServerRecv = serde_json::from_str(RECEIVER_KEY).unwrap();
+        let encrypted = serde_json::from_str(ENCRYPTED_MSG).unwrap();
+
+        assert_eq!(receiver.decrypt(&encrypted).unwrap(), PLAINTEXT_MSG);
+    }
+
+    #[test]
+    fn receiver_key_serializes_like_hpke_0_10() {
+        let (target_private, target_public) = Kem::derive_keypair(&[5; 32]);
+        let server = EnclaveEncryptServer::from_enclave_auth_key_and_target_key(
+            SigningKey::from_slice(&[42; 32]).unwrap(),
+            target_public,
+            target_private,
+            "org-id".to_string(),
+            Some("user-id".to_string()),
+        );
+
+        assert_eq!(
+            serde_json::to_string(&server.into_recv()).unwrap(),
+            RECEIVER_KEY,
+        );
+    }
+
+    #[test]
+    fn used_key_serializes_like_hpke_0_10() {
+        let mut recv: EnclaveEncryptServerRecv = serde_json::from_str(RECEIVER_KEY).unwrap();
+        recv.decrypt(&serde_json::from_str(ENCRYPTED_MSG).unwrap())
+            .unwrap();
+
+        assert_eq!(serde_json::to_string(&recv).unwrap(), RECEIVER_KEY_USED);
+    }
+
+    #[test]
+    fn used_receiver_key_refuses_to_decrypt() {
+        let mut recv: EnclaveEncryptServerRecv = serde_json::from_str(RECEIVER_KEY_USED).unwrap();
+
+        assert_eq!(
+            recv.decrypt(&serde_json::from_str(ENCRYPTED_MSG).unwrap()),
+            Err(EnclaveEncryptError::ServerAlreadyUsedToDecrypt)
+        );
     }
 }
