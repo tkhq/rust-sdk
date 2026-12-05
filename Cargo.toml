@@ -20,6 +20,9 @@ members = [
 ]
 resolver = "2"
 
+[workspace.package]
+rust-version = "1.97"
+
 [workspace.dependencies]
 # QuorumOS
 qos_client = { version = "0.17.0", default-features = false, features = ["smartcard"] }
