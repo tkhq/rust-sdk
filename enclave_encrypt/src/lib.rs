@@ -437,12 +437,14 @@ mod tests {
 
     #[test]
     fn server_to_client_e2e_existing_target_key() {
-        let mut client = EnclaveEncryptClient::from_enclave_auth_key(quorum_pub());
+        let quorum_pair = P256Pair::generate().unwrap();
+        let mut client =
+            EnclaveEncryptClient::from_enclave_auth_key(*quorum_pair.public_key().signing_key());
         let client_target = client.target().unwrap();
 
         let organization_id = "b676ee7c-7eb4-47f1-8e1c-ff0e68e376cd";
         let server = EnclaveEncryptServer::from_enclave_auth_key(
-            quorum_priv(),
+            quorum_pair.signing_key().clone(),
             organization_id.to_string(),
             None,
         );

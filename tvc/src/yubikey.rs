@@ -16,7 +16,10 @@
 
 use crate::config::turnkey::{QosOperatorPublicKey, QosOperatorPublicKeyParseError, YubiKeySerial};
 use p256::{PublicKey, elliptic_curve::sec1::ToSec1Point};
-use p256_piv::ecdsa::{DerSignature, VerifyingKey, signature::Verifier};
+use p256_piv::{
+    NistP256,
+    ecdsa::{DerSignature, Error as EcdsaError, VerifyingKey, signature::Verifier},
+};
 use qos_client::{
     yubikey::{KEY_AGREEMENT_SLOT, SIGNING_SLOT, YubiKeyError},
     yubikey_crate as yubikey,
@@ -274,12 +277,9 @@ impl CertificateSlot {
             }
         })?;
 
-        let signer = Signer::<p256_piv::NistP256>::new(
-            yubikey,
-            slot.slot_id(),
-            public_key_info.owned_to_ref(),
-        )
-        .map_err(|source| DeviceError::CreateCertificateSigner { slot, source })?;
+        let signer =
+            Signer::<NistP256>::new(yubikey, slot.slot_id(), public_key_info.owned_to_ref())
+                .map_err(|source| DeviceError::CreateCertificateSigner { slot, source })?;
         let builder = CertificateBuilder::new(
             Profile::Manual { issuer: None },
             serial_number,
@@ -530,7 +530,7 @@ pub(crate) enum DeviceError {
     InvalidCertificateSignature {
         slot: QosSlot,
         #[source]
-        source: p256_piv::ecdsa::Error,
+        source: EcdsaError,
     },
     // qos_client's YubiKeyError implements neither Display nor Error, so it
     // is rendered by value instead of chained as a source.

@@ -791,28 +791,6 @@ mod test {
     }
 
     #[test]
-    fn qos_p256_quorum_keys_drive_server_and_client() {
-        let quorum_pair = qos_p256::P256Pair::generate().unwrap();
-        let mut client =
-            EnclaveEncryptClient::from_enclave_auth_key(*quorum_pair.public_key().signing_key());
-        let server = EnclaveEncryptServer::from_enclave_auth_key(
-            quorum_pair.signing_key().clone(),
-            "org-id".to_string(),
-            None,
-        );
-
-        let bundle = server
-            .encrypt(&client.target().unwrap(), &example_credential())
-            .unwrap();
-        let bundle = serde_json::to_vec(&bundle).unwrap();
-
-        assert_eq!(
-            client.decrypt(&bundle, "org-id").unwrap(),
-            example_credential()
-        );
-    }
-
-    #[test]
     fn produce_and_decrypt_wallet_export_bundle() {
         let mut customer = ExportClient::new(&test_quorum_public_key());
         let customer_target = hex::decode(customer.target_public_key().unwrap()).unwrap();

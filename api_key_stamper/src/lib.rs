@@ -12,7 +12,7 @@ use p256::{
     FieldBytes, SecretKey,
     ecdsa::{
         Signature as P256Signature, SigningKey as P256SigningKey, VerifyingKey as P256VerifyingKey,
-        signature::{RandomizedSigner as _, rand_core::UnwrapErr},
+        signature::RandomizedSigner as _,
     },
     elliptic_curve::{Generate as _, common::getrandom::SysRng},
 };
@@ -187,7 +187,7 @@ impl Stamp for TurnkeyP256ApiKey {
     fn stamp(&self, body: &[u8]) -> Result<StampHeader, StamperError> {
         let sig: P256Signature = self
             .signing_key
-            .try_sign_with_rng(&mut UnwrapErr(SysRng), body)
+            .try_sign_with_rng(&mut SysRng, body)
             .map_err(|_| StamperError::RandomizedSigningFailed)?;
         encode_stamp_header(
             &self.compressed_public_key(),
