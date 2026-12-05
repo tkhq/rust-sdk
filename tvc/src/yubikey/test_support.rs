@@ -2,8 +2,7 @@
 
 use super::{DeviceError, DeviceOps, Pin, QosSlot, SlotStatus};
 use crate::config::turnkey::{QosOperatorPublicKey, YubiKeySerial};
-use p256::PublicKey;
-use p256_qos::ecdh::diffie_hellman;
+use p256::{PublicKey, ecdh::diffie_hellman};
 use qos_client::yubikey::YubiKeyError;
 use qos_p256::P256Pair;
 use zeroize::Zeroizing;
@@ -15,12 +14,6 @@ pub(crate) const PIN: &[u8] = qos_client::yubikey::DEFAULT_PIN;
 /// Stable serial used by tests that register the fake as a device.
 pub(crate) fn serial() -> YubiKeySerial {
     YubiKeySerial::from(0x01c9_5c1f)
-}
-
-/// The encryption half of `pair`'s composite public key.
-pub(crate) fn encryption_public_key(pair: &P256Pair) -> PublicKey {
-    PublicKey::from_sec1_bytes(&pair.public_key().encryption_public_key_bytes())
-        .expect("software encryption key is a valid P-256 point")
 }
 
 /// In-memory [`DeviceOps`] implementation: per-slot state and a software
@@ -108,8 +101,6 @@ impl DeviceOps for FakeDevice {
     ) -> Result<Zeroizing<Vec<u8>>, DeviceError> {
         self.checked_slot(pin, QosSlot::KeyAgreement)?;
 
-        let sender_public = p256_qos::PublicKey::from_sec1_bytes(&sender_public.to_sec1_bytes())
-            .expect("P-256 public key round-trips through SEC1");
         let secret = diffie_hellman(
             self.pair.encryption_key().to_nonzero_scalar(),
             sender_public.as_affine(),

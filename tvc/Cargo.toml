@@ -36,6 +36,9 @@ hex = { workspace = true }
 indexmap = { workspace = true }
 inquire = { workspace = true }
 p256 = { workspace = true }
+# The YubiKey PIV certificate path: the yubikey crate and x509-cert 0.2 are
+# built on the p256 0.13 line.
+p256_piv = { package = "p256", version = "0.13.2", default-features = false, features = ["ecdsa"] }
 rand_core = { workspace = true }
 reqwest = { workspace = true }
 serde = { workspace = true }
@@ -55,8 +58,8 @@ displaydoc = { workspace = true }
 [dev-dependencies]
 assert_cmd = { workspace = true }
 hpke = { workspace = true }
-# The software ECDH in the yubikey device fake, on the p256 line qos_p256 uses.
-p256_qos = { package = "p256", version = "0.14.0", default-features = false, features = ["ecdh"] }
+# The software ECDH in the yubikey device fake.
+p256 = { workspace = true, features = ["ecdh"] }
 predicates = { workspace = true }
 qos_nsm = { workspace = true, features = ["mock"] }
 rexpect = { workspace = true }

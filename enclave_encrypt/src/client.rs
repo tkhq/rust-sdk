@@ -6,12 +6,11 @@ use crate::{
     purpose_binding, quorum_public_key::QuorumPublicKey,
 };
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
+use p256::elliptic_curve::{Generate as _, sec1::ToSec1Point};
 use p256::{
     PublicKey,
     ecdsa::{DerSignature, SigningKey, VerifyingKey, signature::Verifier},
 };
-use rand_core::OsRng;
 use std::str::from_utf8;
 
 /// Expected length (in bytes) for imported private keys
@@ -30,11 +29,12 @@ impl Default for AuthenticationClient {
 
 impl AuthenticationClient {
     /// Creates a new `AuthenticationClient` with a fresh target key pair.
+    #[must_use]
     pub fn new() -> Self {
         // A VerifyingKey is required to construct `EnclaveEncryptClient`, but unused when decrypting auth bundles.
         // This is safe not to verify auth bundles authenticity, because these bundles contain credential private key material.
         // If these bundles are bogus or tampered with they would contain "bad" bytes, which implies the decrypted bytes would either not result in a valid credential, or result in a credential that is not capable to sign Turnkey activities.
-        let random_key = SigningKey::random(&mut OsRng);
+        let random_key = SigningKey::generate();
         let encrypt_client =
             EnclaveEncryptClient::from_enclave_auth_key(*random_key.verifying_key());
         Self { encrypt_client }
@@ -51,7 +51,7 @@ impl AuthenticationClient {
     /// Indeed, enclave-to-end-user secure channels assume that encryption is "one-shot". After decryption is done, the key should not be reused.
     /// You may use this interface to allow for ikm persistence and loading if it's not realistic or convenient to hold ikm in memory between initialization and decryption.
     pub fn dangerous_from_bytes<B: AsRef<[u8]>>(private: B) -> Self {
-        let random_key = SigningKey::random(&mut OsRng);
+        let random_key = SigningKey::generate();
         let (pair_private_key, pair_public_key) = Kem::derive_keypair(private.as_ref());
         let encrypt_client = EnclaveEncryptClient::from_enclave_auth_key_and_target_key(
             *random_key.verifying_key(),
@@ -635,7 +635,7 @@ impl ReusableEnclaveEncryptClientSend {
         let target_public_key_bytes = self
             .quorum_public_key
             .encrypt_public_key()?
-            .to_encoded_point(false);
+            .to_sec1_point(false);
 
         let receiver_public =
             <Kem as KemTrait>::PublicKey::from_bytes(target_public_key_bytes.as_bytes())
@@ -696,13 +696,13 @@ mod test {
         // Sanity check: are test_quorum_private_key and test_quorum_public_key consistent?
         let derived_public_key = test_quorum_private_key()
             .verifying_key()
-            .to_encoded_point(false)
+            .to_sec1_point(false)
             .as_bytes()
             .to_vec();
         let public_key = test_quorum_public_key()
             .verifying_key()
             .unwrap()
-            .to_encoded_point(false)
+            .to_sec1_point(false)
             .as_bytes()
             .to_vec();
         assert_eq!(derived_public_key, public_key);
@@ -786,6 +786,28 @@ mod test {
             customer
                 .decrypt_private_key(encoded_bundle, "org-id")
                 .unwrap(),
+            example_credential()
+        );
+    }
+
+    #[test]
+    fn qos_p256_quorum_keys_drive_server_and_client() {
+        let quorum_pair = qos_p256::P256Pair::generate().unwrap();
+        let mut client =
+            EnclaveEncryptClient::from_enclave_auth_key(*quorum_pair.public_key().signing_key());
+        let server = EnclaveEncryptServer::from_enclave_auth_key(
+            quorum_pair.signing_key().clone(),
+            "org-id".to_string(),
+            None,
+        );
+
+        let bundle = server
+            .encrypt(&client.target().unwrap(), &example_credential())
+            .unwrap();
+        let bundle = serde_json::to_vec(&bundle).unwrap();
+
+        assert_eq!(
+            client.decrypt(&bundle, "org-id").unwrap(),
             example_credential()
         );
     }

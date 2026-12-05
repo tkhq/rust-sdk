@@ -66,7 +66,7 @@ impl From<TurnkeyClientError> for BootProofLookupError {
 
 /// A canonical, valid uncompressed P-256 public key.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct P256PublicKey(p256::EncodedPoint);
+pub struct P256PublicKey(p256::Sec1Point);
 
 impl FromStr for P256PublicKey {
     type Err = TvcProvenanceError;
@@ -96,8 +96,8 @@ impl FromStr for P256PublicKey {
 
 impl From<p256::PublicKey> for P256PublicKey {
     fn from(key: p256::PublicKey) -> Self {
-        use p256::elliptic_curve::sec1::ToEncodedPoint;
-        Self(key.to_encoded_point(false))
+        use p256::elliptic_curve::sec1::ToSec1Point;
+        Self(key.to_sec1_point(false))
     }
 }
 

@@ -26,7 +26,7 @@ use anyhow::{Context, Result, anyhow, bail, ensure};
 use hosted::HostedSigner;
 use p256::{
     PublicKey,
-    elliptic_curve::sec1::{Tag, ToEncodedPoint},
+    elliptic_curve::sec1::{Tag, ToSec1Point},
 };
 use qos_core::protocol::services::boot::Approval;
 use std::{
@@ -87,7 +87,7 @@ impl FromStr for OperatorPublicKey {
 
 impl Display for OperatorPublicKey {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&hex::encode(self.0.to_encoded_point(false).as_bytes()))
+        formatter.write_str(&hex::encode(self.0.to_sec1_point(false).as_bytes()))
     }
 }
 
@@ -969,7 +969,7 @@ mod tests {
 
         let (uncompressed, _) = public_keys();
         let public_key = PublicKey::from_sec1_bytes(&hex::decode(uncompressed).unwrap()).unwrap();
-        let compressed = hex::encode(public_key.to_encoded_point(true).as_bytes());
+        let compressed = hex::encode(public_key.to_sec1_point(true).as_bytes());
         assert_eq!(
             compressed.parse::<OperatorPublicKey>().unwrap_err(),
             OperatorPublicKeyParseError::InvalidEncoding

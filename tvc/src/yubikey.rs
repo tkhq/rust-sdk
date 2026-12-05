@@ -15,11 +15,8 @@
 //! certificates and never authenticates with a PIV management key.
 
 use crate::config::turnkey::{QosOperatorPublicKey, QosOperatorPublicKeyParseError, YubiKeySerial};
-use p256::{
-    PublicKey,
-    ecdsa::{DerSignature, VerifyingKey, signature::Verifier},
-    elliptic_curve::sec1::ToEncodedPoint,
-};
+use p256::{PublicKey, elliptic_curve::sec1::ToSec1Point};
+use p256_piv::ecdsa::{DerSignature, VerifyingKey, signature::Verifier};
 use qos_client::{
     yubikey::{KEY_AGREEMENT_SLOT, SIGNING_SLOT, YubiKeyError},
     yubikey_crate as yubikey,
@@ -277,9 +274,12 @@ impl CertificateSlot {
             }
         })?;
 
-        let signer =
-            Signer::<p256::NistP256>::new(yubikey, slot.slot_id(), public_key_info.owned_to_ref())
-                .map_err(|source| DeviceError::CreateCertificateSigner { slot, source })?;
+        let signer = Signer::<p256_piv::NistP256>::new(
+            yubikey,
+            slot.slot_id(),
+            public_key_info.owned_to_ref(),
+        )
+        .map_err(|source| DeviceError::CreateCertificateSigner { slot, source })?;
         let builder = CertificateBuilder::new(
             Profile::Manual { issuer: None },
             serial_number,
@@ -530,7 +530,7 @@ pub(crate) enum DeviceError {
     InvalidCertificateSignature {
         slot: QosSlot,
         #[source]
-        source: p256::ecdsa::Error,
+        source: p256_piv::ecdsa::Error,
     },
     // qos_client's YubiKeyError implements neither Display nor Error, so it
     // is rendered by value instead of chained as a source.
@@ -735,7 +735,7 @@ impl DeviceOps for YubiKey {
         pin: &Pin,
         sender_public: PublicKey,
     ) -> Result<Zeroizing<Vec<u8>>, DeviceError> {
-        let sender_point = sender_public.to_encoded_point(false);
+        let sender_point = sender_public.to_sec1_point(false);
 
         qos_client::yubikey::key_agreement(self, sender_point.as_bytes(), pin.as_bytes()).map_err(
             |error| match error {
@@ -755,10 +755,10 @@ pub(crate) mod test_support;
 
 #[cfg(test)]
 mod tests {
-    use super::test_support::{FakeDevice, PIN, encryption_public_key};
+    use super::test_support::{FakeDevice, PIN};
     use super::*;
-    use p256::ecdsa::SigningKey;
-    use p256_qos::ecdh::diffie_hellman;
+    use p256::ecdh::diffie_hellman;
+    use p256_piv::ecdsa::SigningKey;
     use qos_p256::{P256Pair, P256Public};
 
     fn certificate_metadata() -> SlotMetadata {
@@ -998,11 +998,11 @@ mod tests {
         let sender = P256Pair::generate().unwrap();
 
         let secret = device
-            .key_agreement(&default_pin(), encryption_public_key(&sender))
+            .key_agreement(&default_pin(), sender.encryption_key().public_key())
             .unwrap();
 
         let composite = hex::decode(device.operator_public_key().to_string()).unwrap();
-        let device_encrypt_public = p256_qos::PublicKey::from_sec1_bytes(&composite[..65]).unwrap();
+        let device_encrypt_public = PublicKey::from_sec1_bytes(&composite[..65]).unwrap();
         let expected = diffie_hellman(
             sender.encryption_key().to_nonzero_scalar(),
             device_encrypt_public.as_affine(),
@@ -1017,7 +1017,7 @@ mod tests {
         let sender = P256Pair::generate().unwrap();
 
         let error = device
-            .key_agreement(&default_pin(), encryption_public_key(&sender))
+            .key_agreement(&default_pin(), sender.encryption_key().public_key())
             .unwrap_err();
 
         assert!(matches!(
@@ -1142,9 +1142,9 @@ mod tests {
 
         let sender = P256Pair::generate().unwrap();
         let secret = yubikey
-            .key_agreement(&pin, encryption_public_key(&sender))
+            .key_agreement(&pin, sender.encryption_key().public_key())
             .unwrap();
-        let device_encrypt_public = p256_qos::PublicKey::from_sec1_bytes(&composite[..65]).unwrap();
+        let device_encrypt_public = PublicKey::from_sec1_bytes(&composite[..65]).unwrap();
         let expected = diffie_hellman(
             sender.encryption_key().to_nonzero_scalar(),
             device_encrypt_public.as_affine(),

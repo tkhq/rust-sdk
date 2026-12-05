@@ -6,13 +6,15 @@ use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use k256::ecdsa::{
     Signature as K256Signature, SigningKey as K256SigningKey, VerifyingKey as K256VerifyingKey,
+    signature::RandomizedSigner as _,
 };
 use p256::{
-    SecretKey,
+    FieldBytes, SecretKey,
     ecdsa::{
         Signature as P256Signature, SigningKey as P256SigningKey, VerifyingKey as P256VerifyingKey,
-        signature::RandomizedSigner as _,
+        signature::{RandomizedSigner as _, rand_core::UnwrapErr},
     },
+    elliptic_curve::{Generate as _, common::getrandom::SysRng},
 };
 use rand_core::OsRng;
 use serde::Serialize;
@@ -84,7 +86,7 @@ struct TurnkeyApiStamp {
 impl TurnkeyP256ApiKey {
     /// Generates a new random API key.
     pub fn generate() -> Self {
-        let signing_key = P256SigningKey::random(&mut OsRng);
+        let signing_key = P256SigningKey::generate();
         Self { signing_key }
     }
 
@@ -95,7 +97,9 @@ impl TurnkeyP256ApiKey {
         private_key_bytes: B,
         public_key_bytes: Option<B>,
     ) -> Result<Self, StamperError> {
-        let secret_key = SecretKey::from_bytes(private_key_bytes.as_ref().into())
+        let field_bytes = <&FieldBytes>::try_from(private_key_bytes.as_ref())
+            .map_err(|e| StamperError::InvalidPrivateKeyBytes(e.to_string()))?;
+        let secret_key = SecretKey::from_bytes(field_bytes)
             .map_err(|e| StamperError::InvalidPrivateKeyBytes(e.to_string()))?;
         let signing_key = P256SigningKey::from(secret_key);
 
@@ -105,8 +109,8 @@ impl TurnkeyP256ApiKey {
             let actual = signing_key.verifying_key();
             if expected != *actual {
                 return Err(StamperError::PublicKeyMismatch(
-                    hex::encode(expected.to_encoded_point(true).as_bytes()),
-                    hex::encode(actual.to_encoded_point(true).as_bytes()),
+                    hex::encode(expected.to_sec1_point(true).as_bytes()),
+                    hex::encode(actual.to_sec1_point(true).as_bytes()),
                 ));
             }
         }
@@ -162,7 +166,7 @@ impl TurnkeyP256ApiKey {
     pub fn compressed_public_key(&self) -> Vec<u8> {
         self.signing_key
             .verifying_key()
-            .to_encoded_point(true)
+            .to_sec1_point(true)
             .as_bytes()
             .to_vec()
     }
@@ -183,7 +187,7 @@ impl Stamp for TurnkeyP256ApiKey {
     fn stamp(&self, body: &[u8]) -> Result<StampHeader, StamperError> {
         let sig: P256Signature = self
             .signing_key
-            .try_sign_with_rng(&mut OsRng, body)
+            .try_sign_with_rng(&mut UnwrapErr(SysRng), body)
             .map_err(|_| StamperError::RandomizedSigningFailed)?;
         encode_stamp_header(
             &self.compressed_public_key(),
@@ -313,6 +317,7 @@ impl UniqueStamp for TurnkeySecp256k1ApiKey {}
 
 #[cfg(test)]
 mod tests {
+    use k256::ecdsa::signature::Verifier as _;
     use p256::ecdsa::signature::Verifier as _;
     use std::io::Write;
 

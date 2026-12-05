@@ -7,7 +7,7 @@ use super::{
 use crate::{
     AWS_ROOT_CERT_PEM, EXPECTED_EPHEMERAL_PUBLIC_KEY_LENGTH, EphemeralPublicKey, ParsedBootProof,
     cert_from_pem, parse_and_verify_der_attestation, unsafe_attestation_doc_from_der,
-    verify_boot_binding,
+    verify_boot_binding, verify_payload_signature,
 };
 use aws_nitro_enclaves_nsm_api::api::AttestationDoc;
 use p256::ecdsa::{Signature, signature::Verifier};
@@ -94,12 +94,12 @@ impl VerifiedBoot {
         if self.key != parsed.ephemeral_key || proof.scheme != SignatureScheme::EphemeralKeyP256 {
             return Err(TvcProvenanceError::EndorsementFailure);
         }
-        let signature =
-            hex::decode(&proof.signature).map_err(|_| TvcProvenanceError::EndorsementFailure)?;
-        self.key
-            .0
-            .verify(proof.proof_payload.as_bytes(), &signature)
-            .map_err(|_| TvcProvenanceError::EndorsementFailure)?;
+        verify_payload_signature(
+            proof.proof_payload.as_bytes(),
+            &proof.signature,
+            self.key.0.signing_key(),
+        )
+        .map_err(|_| TvcProvenanceError::EndorsementFailure)?;
         Ok(AuthenticatedPayload {
             payload: proof.proof_payload,
         })

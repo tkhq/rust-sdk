@@ -13,7 +13,7 @@ categories = ["cryptography", "authentication", "api-bindings"]
 [dependencies]
 base64.workspace = true
 hex.workspace = true
-p256.workspace = true
+p256 = { workspace = true, features = ["getrandom"] }
 k256.workspace = true
 rand_core.workspace = true
 serde.workspace = true

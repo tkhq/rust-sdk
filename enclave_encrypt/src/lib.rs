@@ -9,7 +9,7 @@ use crate::errors::EnclaveEncryptError;
 use std::ops::Deref;
 
 use hpke::{Kem as KemTrait, OpModeR, OpModeS, Serializable};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
+use p256::elliptic_curve::sec1::ToSec1Point;
 
 pub mod client;
 pub mod errors;
@@ -37,14 +37,14 @@ const DATA_VERSION: &str = "v1.0.0";
 fn compress_p256_public(uncompressed_public: &[u8]) -> Result<Box<[u8]>, EnclaveEncryptError> {
     Ok(p256::PublicKey::from_sec1_bytes(uncompressed_public)
         .map_err(|e| EnclaveEncryptError::InvalidP256PublicKeySec1Encoding(e.to_string()))?
-        .to_encoded_point(true)
+        .to_sec1_point(true)
         .to_bytes())
 }
 
 fn decompress_p256_public(compressed_public: &[u8]) -> Result<Box<[u8]>, EnclaveEncryptError> {
     Ok(p256::PublicKey::from_sec1_bytes(compressed_public)
         .map_err(|e| EnclaveEncryptError::InvalidP256PublicKeySec1Encoding(e.to_string()))?
-        .to_encoded_point(false)
+        .to_sec1_point(false)
         .to_bytes())
 }
 

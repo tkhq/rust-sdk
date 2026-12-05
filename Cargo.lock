@@ -771,7 +771,7 @@ dependencies = [
  "hybrid-array",
  "num-traits",
  "rand_core 0.10.1",
- "serdect 0.4.3",
+ "serdect",
  "subtle",
  "zeroize",
 ]
@@ -1061,7 +1061,6 @@ dependencies = [
  "digest 0.10.7",
  "elliptic-curve 0.13.8",
  "rfc6979 0.4.0",
- "serdect 0.2.0",
  "signature 2.2.0",
  "spki 0.7.3",
 ]
@@ -1076,6 +1075,7 @@ dependencies = [
  "digest 0.11.3",
  "elliptic-curve 0.14.3",
  "rfc6979 0.6.0",
+ "serdect",
  "signature 3.0.0",
  "spki 0.8.1",
  "zeroize",
@@ -1104,7 +1104,6 @@ dependencies = [
  "pkcs8 0.10.2",
  "rand_core 0.6.4",
  "sec1 0.7.3",
- "serdect 0.2.0",
  "subtle",
  "zeroize",
 ]
@@ -1126,6 +1125,7 @@ dependencies = [
  "pkcs8 0.11.0",
  "rand_core 0.10.1",
  "sec1 0.8.1",
+ "serdect",
  "subtle",
  "zeroize",
 ]
@@ -1139,7 +1139,7 @@ dependencies = [
  "elliptic-curve 0.14.3",
  "heapless",
  "serde",
- "serdect 0.4.3",
+ "serdect",
 ]
 
 [[package]]
@@ -2494,7 +2494,6 @@ dependencies = [
  "ecdsa 0.16.9",
  "elliptic-curve 0.13.8",
  "primeorder 0.13.6",
- "serdect 0.2.0",
  "sha2 0.10.8",
 ]
 
@@ -2508,6 +2507,7 @@ dependencies = [
  "elliptic-curve 0.14.3",
  "primefield",
  "primeorder 0.14.0",
+ "serdect",
  "sha2 0.11.3",
 ]
 
@@ -2781,7 +2781,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "353e1ca18966c16d9deb1c69278edbc5f194139612772bd9537af60ac231e1e6"
 dependencies = [
  "elliptic-curve 0.13.8",
- "serdect 0.2.0",
 ]
 
 [[package]]
@@ -2793,7 +2792,7 @@ dependencies = [
  "elliptic-curve 0.14.3",
  "once_cell",
  "primefield",
- "serdect 0.4.3",
+ "serdect",
  "wnaf",
 ]
 
@@ -3528,7 +3527,6 @@ dependencies = [
  "der 0.7.10",
  "generic-array 0.14.7",
  "pkcs8 0.10.2",
- "serdect 0.2.0",
  "subtle",
  "zeroize",
 ]
@@ -3543,6 +3541,7 @@ dependencies = [
  "ctutils",
  "der 0.8.3",
  "hybrid-array",
+ "serdect",
  "subtle",
  "zeroize",
 ]
@@ -3747,16 +3746,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.100",
-]
-
-[[package]]
-name = "serdect"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a84f14a19e9a014bb9f4512488d9829a68e04ecabffb0f9904cd1ace94598177"
-dependencies = [
- "base16ct 0.2.0",
- "serde",
 ]
 
 [[package]]
@@ -4403,7 +4392,7 @@ dependencies = [
  "base64 0.22.1",
  "hex",
  "k256",
- "p256 0.13.2",
+ "p256 0.14.0",
  "rand_core 0.6.4",
  "serde",
  "serde_json",
@@ -4422,7 +4411,7 @@ dependencies = [
  "hex",
  "http",
  "mime",
- "p256 0.13.2",
+ "p256 0.14.0",
  "prost 0.12.6",
  "prost-types 0.12.6",
  "reqwest",
@@ -4463,9 +4452,8 @@ dependencies = [
  "hex",
  "hpke",
  "hybrid-array",
- "p256 0.13.2",
+ "p256 0.14.0",
  "qos_p256",
- "rand_core 0.6.4",
  "serde",
  "serde_json",
  "thiserror 2.0.12",
@@ -4497,8 +4485,7 @@ dependencies = [
  "http",
  "http-body",
  "http-body-util",
- "p256 0.13.2",
- "rand_core 0.6.4",
+ "p256 0.14.0",
  "serde",
  "serde_json",
  "sha2 0.10.8",
@@ -4513,8 +4500,7 @@ name = "turnkey_jwt_verify"
 version = "0.21.0"
 dependencies = [
  "base64 0.22.1",
- "p256 0.13.2",
- "rand_core 0.6.4",
+ "p256 0.14.0",
  "serde",
  "serde_json",
  "sha2 0.10.8",
@@ -4533,7 +4519,7 @@ dependencies = [
  "coset",
  "hex",
  "hex-literal",
- "p256 0.13.2",
+ "p256 0.14.0",
  "p384 0.13.1",
  "qos_core",
  "qos_nsm",
