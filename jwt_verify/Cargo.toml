@@ -2,6 +2,7 @@
 name = "turnkey_jwt_verify"
 version = "0.21.0"
 edition = "2024"
+rust-version = "1.97"
 license = "Apache-2.0"
 description = "Strict compact JWS parsing and ES256 verification for Turnkey-signed JWTs"
 repository = "https://github.com/tkhq/rust-sdk"

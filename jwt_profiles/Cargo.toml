@@ -2,6 +2,7 @@
 name = "turnkey_jwt_profiles"
 version = "0.21.0"
 edition = "2024"
+rust-version = "1.97"
 license = "Apache-2.0"
 description = "Verify Turnkey JWT profiles, such as http-authz/v1 request-bound JWTs"
 repository = "https://github.com/tkhq/rust-sdk"
