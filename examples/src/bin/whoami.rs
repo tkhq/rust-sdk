@@ -1,3 +1,5 @@
+//! Print the organization and user associated with the configured API key.
+
 use std::env;
 use std::error::Error;
 use turnkey_client::generated::GetWhoamiRequest;
