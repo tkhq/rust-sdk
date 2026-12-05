@@ -181,9 +181,10 @@ impl Stamp for TurnkeyP256ApiKey {
     /// Signs the request body with fresh randomness so each submission attempt
     /// gets its own fingerprint, even when the request bytes are identical.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the operating system cannot provide randomness.
+    /// Returns `StamperError::RandomizedSigningFailed` if the operating system
+    /// cannot provide randomness.
     fn stamp(&self, body: &[u8]) -> Result<StampHeader, StamperError> {
         let sig: P256Signature = self
             .signing_key
@@ -540,6 +541,14 @@ mod tests {
             res.unwrap_err(),
             StamperError::InvalidPrivateKeyBytes("crypto error".to_string())
         );
+    }
+
+    #[test]
+    fn test_from_bytes_with_wrong_length_private_key_bytes() {
+        for len in [31, 33] {
+            let res = TurnkeyP256ApiKey::from_bytes(vec![1u8; len], None);
+            assert!(matches!(res, Err(StamperError::InvalidPrivateKeyBytes(_))));
+        }
     }
 
     #[test]
