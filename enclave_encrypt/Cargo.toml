@@ -2,6 +2,7 @@
 name = "turnkey_enclave_encrypt"
 version = "0.21.0"
 edition = "2024"
+rust-version.workspace = true
 license = "Apache-2.0"
 description = "Utilities to encrypt and decrypt data sent to and from Turnkey secure enclaves, using HPKE (RFC 9180). Used in authentication, export, and import flows."
 repository = "https://github.com/tkhq/rust-sdk"
@@ -17,7 +18,6 @@ hex = { workspace = true, features = ["serde", "alloc"] }
 hpke.workspace = true
 hybrid-array = { workspace = true, features = ["serde", "zeroize"] }
 p256 = { workspace = true, features = ["ecdsa", "ecdsa-core", "std", "serde"] }
-rand_core = { workspace = true, default-features = false }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true, features = ["alloc"] }
 thiserror.workspace = true

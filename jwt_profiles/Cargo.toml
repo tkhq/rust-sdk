@@ -2,6 +2,7 @@
 name = "turnkey_jwt_profiles"
 version = "0.21.0"
 edition = "2024"
+rust-version.workspace = true
 license = "Apache-2.0"
 description = "Verify Turnkey JWT profiles, such as http-authz/v1 request-bound JWTs"
 repository = "https://github.com/tkhq/rust-sdk"
@@ -37,8 +38,7 @@ tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
 http-body.workspace = true
-p256.workspace = true
-rand_core.workspace = true
+p256 = { workspace = true, features = ["getrandom"] }
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 tower = { workspace = true, features = ["util"] }

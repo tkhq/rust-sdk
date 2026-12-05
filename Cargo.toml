@@ -20,13 +20,16 @@ members = [
 ]
 resolver = "2"
 
+[workspace.package]
+rust-version = "1.97"
+
 [workspace.dependencies]
 # QuorumOS
-qos_client = { version = "0.15.0", default-features = false, features = ["smartcard"] }
-qos_core = { version = "0.15.0", default-features = false }
-qos_crypto = { version = "0.15.0", default-features = false }
-qos_nsm = { version = "0.15.0", default-features = false }
-qos_p256 = { version = "0.15.0", default-features = false }
+qos_client = { version = "0.17.0", default-features = false, features = ["smartcard"] }
+qos_core = { version = "0.17.0", default-features = false }
+qos_crypto = { version = "0.17.0", default-features = false }
+qos_nsm = { version = "0.17.0", default-features = false }
+qos_p256 = { version = "0.17.0", default-features = false }
 
 # Encoding and serialization
 base64 = { version = "0.22.0", default-features = false, features = ["std"] }
@@ -44,7 +47,7 @@ indexmap = "2.9"
 hpke = { version = "0.15.2", features = ["alloc", "aes", "getrandom", "nistp"], default-features = false }
 hybrid-array = { version = "0.4", default-features = false }
 k256 = { version = "0.13", default-features = false, features = ["ecdsa", "pkcs8"] }
-p256 = { version = "0.13.2", default-features = false, features = ["ecdsa"] }
+p256 = { version = "0.14.0", default-features = false, features = ["ecdsa"] }
 p384 = { version = "0.13", features = ["sha384", "ecdsa", "ecdsa-core", "std"], default-features = false }
 rand_core = { version = "0.6.4", default-features = false, features = ["getrandom"] }
 sha2 = { version = "0.10", default-features = false }

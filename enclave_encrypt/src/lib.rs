@@ -9,7 +9,7 @@ use crate::errors::EnclaveEncryptError;
 use std::ops::Deref;
 
 use hpke::{Kem as KemTrait, OpModeR, OpModeS, Serializable};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
+use p256::elliptic_curve::sec1::ToSec1Point;
 
 pub mod client;
 pub mod errors;
@@ -37,14 +37,14 @@ const DATA_VERSION: &str = "v1.0.0";
 fn compress_p256_public(uncompressed_public: &[u8]) -> Result<Box<[u8]>, EnclaveEncryptError> {
     Ok(p256::PublicKey::from_sec1_bytes(uncompressed_public)
         .map_err(|e| EnclaveEncryptError::InvalidP256PublicKeySec1Encoding(e.to_string()))?
-        .to_encoded_point(true)
+        .to_sec1_point(true)
         .to_bytes())
 }
 
 fn decompress_p256_public(compressed_public: &[u8]) -> Result<Box<[u8]>, EnclaveEncryptError> {
     Ok(p256::PublicKey::from_sec1_bytes(compressed_public)
         .map_err(|e| EnclaveEncryptError::InvalidP256PublicKeySec1Encoding(e.to_string()))?
-        .to_encoded_point(false)
+        .to_sec1_point(false)
         .to_bytes())
 }
 
@@ -437,12 +437,14 @@ mod tests {
 
     #[test]
     fn server_to_client_e2e_existing_target_key() {
-        let mut client = EnclaveEncryptClient::from_enclave_auth_key(quorum_pub());
+        let quorum_pair = P256Pair::generate().unwrap();
+        let mut client =
+            EnclaveEncryptClient::from_enclave_auth_key(*quorum_pair.public_key().signing_key());
         let client_target = client.target().unwrap();
 
         let organization_id = "b676ee7c-7eb4-47f1-8e1c-ff0e68e376cd";
         let server = EnclaveEncryptServer::from_enclave_auth_key(
-            quorum_priv(),
+            quorum_pair.signing_key().clone(),
             organization_id.to_string(),
             None,
         );
