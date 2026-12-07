@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.22.0](https://github.com/tkhq/rust-sdk/compare/tvc-v0.21.0...tvc-v0.22.0) - 2026-12-07
+
+### Other
+
+- *(tvc)* display expected static IPs
+- *(tvc)* move hosted key notes into their own section
+
 ## [0.21.0](https://github.com/tkhq/rust-sdk/compare/tvc-v0.20.0...tvc-v0.21.0) - 2026-12-01
 
 ### Added
