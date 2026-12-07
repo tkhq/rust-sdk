@@ -7,7 +7,7 @@ use std::fmt::{self, Display, Formatter};
 use turnkey_client::generated::GetTvcAppsRequest;
 use turnkey_client::generated::external::data::v1::TvcApp;
 
-use crate::commands::display::{format_egress_enabled, yes_no};
+use crate::commands::display::{StaticEgressIps, format_egress_enabled, yes_no};
 use crate::config::turnkey::Config;
 use crate::outcome::Outcome;
 use tracing::instrument;
@@ -69,6 +69,8 @@ struct AppSummary {
     live_deployment_id: Option<String>,
     egress_enabled: bool,
     static_egress_ips_enabled: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    static_egress_ips: Vec<String>,
     debug_mode_deployments_enabled: bool,
     /// `None` when the server returns an empty region, meaning it cannot map the app's cluster to a region.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -90,6 +92,7 @@ impl From<TvcApp> for AppSummary {
             public_domain,
             enable_egress: egress_enabled,
             enable_static_egress_ips: static_egress_ips_enabled,
+            static_egress_ips,
             enable_debug_mode_deployments: debug_mode_deployments_enabled,
             organization_id: _,
             manifest_set: _,
@@ -106,6 +109,7 @@ impl From<TvcApp> for AppSummary {
             live_deployment_id,
             egress_enabled,
             static_egress_ips_enabled,
+            static_egress_ips,
             debug_mode_deployments_enabled,
             region: Some(region).filter(|r| !r.is_empty()),
             public_domain,
@@ -139,13 +143,14 @@ ID: {}
 Quorum Public Key: {}
 Live Deployment: {live}
 {}
-Static Egress IPs: {}
+Static Egress IPs: {}{}
 Debug Mode Deployments: {}"#,
             self.name,
             self.id,
             self.quorum_public_key,
             format_egress_enabled(self.egress_enabled),
             yes_no(self.static_egress_ips_enabled),
+            StaticEgressIps(&self.static_egress_ips),
             yes_no(self.debug_mode_deployments_enabled),
         )?;
 
@@ -176,6 +181,7 @@ mod tests {
             share_set: None,
             enable_egress: false,
             enable_static_egress_ips: false,
+            static_egress_ips: Vec::new(),
             created_at: None,
             updated_at: None,
             live_deployment_id: None,
@@ -269,6 +275,7 @@ mod tests {
             live_deployment_id: Some("dep-9".to_string()),
             egress_enabled: true,
             static_egress_ips_enabled: true,
+            static_egress_ips: vec!["192.0.2.1".into(), "198.51.100.2".into()],
             debug_mode_deployments_enabled: true,
             region: Some("ap-southeast-1".to_string()),
             public_domain: "my-app.example.com".to_string(),
@@ -283,6 +290,7 @@ mod tests {
             live_deployment_id: None,
             egress_enabled: false,
             static_egress_ips_enabled: false,
+            static_egress_ips: Vec::new(),
             debug_mode_deployments_enabled: false,
             region: None,
             public_domain: String::new(),
@@ -299,6 +307,7 @@ Quorum Public Key: 04abcd
 Live Deployment: dep-9
 Egress Enabled: yes
 Static Egress IPs: yes
+Static Egress Addresses: 192.0.2.1, 198.51.100.2
 Debug Mode Deployments: yes
 Region: ap-southeast-1
 Public Domain: my-app.example.com
@@ -332,6 +341,7 @@ Debug Mode Deployments: no
                 "liveDeploymentId": "dep-9",
                 "egressEnabled": true,
                 "staticEgressIpsEnabled": true,
+                "staticEgressIps": ["192.0.2.1", "198.51.100.2"],
                 "debugModeDeploymentsEnabled": true,
                 "region": "ap-southeast-1",
                 "publicDomain": "my-app.example.com",

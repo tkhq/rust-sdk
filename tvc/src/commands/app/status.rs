@@ -12,7 +12,7 @@ use crate::client::fetch_tvc_app;
 use crate::commands::app_status::{
     ReplicaCounts, TimestampPayload, format_replica_counts, sanitize_app_status,
 };
-use crate::commands::display::format_egress_enabled;
+use crate::commands::display::{StaticEgressIps, format_egress_enabled};
 use crate::config::turnkey::Config;
 use crate::outcome::Outcome;
 use tracing::instrument;
@@ -65,6 +65,7 @@ pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Resul
         app_id,
         targeted_deployment_id,
         egress_enabled: app.enable_egress,
+        static_egress_ips: app.static_egress_ips,
         deployments: deployments
             .into_iter()
             .map(|deployment| {
@@ -96,6 +97,8 @@ pub struct AppStatusReport {
     app_id: String,
     targeted_deployment_id: String,
     egress_enabled: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    static_egress_ips: Vec<String>,
     deployments: Vec<DeploymentReplicaStatus>,
 }
 
@@ -113,10 +116,11 @@ impl Display for AppStatusReport {
             f,
             r#"App ID: {}
 Targeted Deployment: {}
-{}"#,
+{}{}"#,
             self.app_id,
             self.targeted_deployment_id,
-            format_egress_enabled(self.egress_enabled)
+            format_egress_enabled(self.egress_enabled),
+            StaticEgressIps(&self.static_egress_ips)
         )?;
 
         if self.deployments.is_empty() {

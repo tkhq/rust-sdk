@@ -1053,6 +1053,8 @@ pub struct TvcApp {
     pub region: ::prost::alloc::string::String,
     #[serde(default)]
     pub enable_static_egress_ips: bool,
+    #[serde(default)]
+    pub static_egress_ips: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
