@@ -12,7 +12,7 @@ use crate::pending_creation::CreationFailure;
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use turnkey_client::TurnkeyClientError;
+use turnkey_client::{TurnkeyClientError, TurnkeyClientErrorKind};
 use turnkey_proofs::tvc::TvcProvenanceError;
 
 /// Cap on rendered error messages. Large enough for any real API error body
@@ -253,7 +253,7 @@ struct ApiErrorEnvelope {
 /// carrying [`TVC_CLIENT_VERSION_TOO_OLD`]. Shared by [`classify`] and
 /// [`hint`] so they cannot disagree on what counts as one.
 fn client_version_rejection(error: &TurnkeyClientError) -> Option<ApiErrorEnvelope> {
-    if matches!(error, TurnkeyClientError::SubmissionFailed(failure)
+    if matches!(&error.kind, TurnkeyClientErrorKind::SubmissionFailed(failure)
         if matches!(failure.cause(), turnkey_client::SubmissionFailureCause::ClientVersionTooOld(_)))
     {
         return Some(ApiErrorEnvelope {
@@ -261,7 +261,7 @@ fn client_version_rejection(error: &TurnkeyClientError) -> Option<ApiErrorEnvelo
             turnkey_error_code: TVC_CLIENT_VERSION_TOO_OLD.to_string(),
         });
     }
-    let TurnkeyClientError::UnexpectedHttpStatus(_, body) = error else {
+    let TurnkeyClientErrorKind::UnexpectedHttpStatus(_, body) = &error.kind else {
         return None;
     };
 
@@ -275,8 +275,8 @@ fn client_version_rejection(error: &TurnkeyClientError) -> Option<ApiErrorEnvelo
 /// NOTE: this may fail to compile when new errors are introduced in upstream Turnkey code, which is good.
 /// We should explicitly decide what kind of error it is here.
 fn classify_turnkey_client_error(error: &TurnkeyClientError) -> Classification {
-    match error {
-        TurnkeyClientError::UnexpectedHttpStatus(status, _) => {
+    match &error.kind {
+        TurnkeyClientErrorKind::UnexpectedHttpStatus(status, _) => {
             let code = if client_version_rejection(error).is_some() {
                 ErrorCode::ClientVersionTooOld
             } else {
@@ -289,14 +289,14 @@ fn classify_turnkey_client_error(error: &TurnkeyClientError) -> Classification {
 
             Classification::new(code, Some(*status))
         }
-        TurnkeyClientError::Http(reqwest_error)
+        TurnkeyClientErrorKind::Http(reqwest_error)
             if reqwest_error.is_connect()
                 || reqwest_error.is_timeout()
                 || reqwest_error.is_request() =>
         {
             Classification::new(ErrorCode::NetworkError, None)
         }
-        TurnkeyClientError::SubmissionFailed(failure) => {
+        TurnkeyClientErrorKind::SubmissionFailed(failure) => {
             use turnkey_client::SubmissionFailureCause as Cause;
             match failure.cause() {
                 Cause::Transport => Classification::new(ErrorCode::NetworkError, None),
@@ -327,43 +327,45 @@ fn classify_turnkey_client_error(error: &TurnkeyClientError) -> Classification {
                 }
             }
         }
-        TurnkeyClientError::ActivityRequiresApproval(_) => {
+        TurnkeyClientErrorKind::ActivityRequiresApproval(_) => {
             Classification::new(ErrorCode::ApprovalRequired, None)
         }
         // The server answered with a redirect the client would not follow, so
         // the request never reached a usable endpoint. Report it as an API
         // error carrying the redirect status.
-        TurnkeyClientError::RefusedRedirect(status, _) => {
+        TurnkeyClientErrorKind::RefusedRedirect(status, _) => {
             Classification::new(ErrorCode::ApiError, Some(*status))
         }
         // The server responded, but its response violated the expected API
         // protocol or the activity did not complete successfully.
-        TurnkeyClientError::MissingContentTypeHeader
-        | TurnkeyClientError::HeaderToStrError(_)
-        | TurnkeyClientError::HeaderFromStrError(_)
-        | TurnkeyClientError::UnexpectedMimeType(_)
-        | TurnkeyClientError::Decode(_, _)
-        | TurnkeyClientError::ActivityFailed(_)
-        | TurnkeyClientError::UnexpectedActivityStatus(_)
-        | TurnkeyClientError::UnexpectedInnerActivityResult(_)
-        | TurnkeyClientError::UnexpectedSingletonCount(_, _)
-        | TurnkeyClientError::UnexpectedResultCount(_, _, _)
-        | TurnkeyClientError::InvalidSubmissionActivity(_)
-        | TurnkeyClientError::MissingActivity
-        | TurnkeyClientError::MissingResult
-        | TurnkeyClientError::MissingInnerResult
-        | TurnkeyClientError::ExceededRetries(_) => Classification::new(ErrorCode::ApiError, None),
+        TurnkeyClientErrorKind::MissingContentTypeHeader
+        | TurnkeyClientErrorKind::HeaderToStrError(_)
+        | TurnkeyClientErrorKind::HeaderFromStrError(_)
+        | TurnkeyClientErrorKind::UnexpectedMimeType(_)
+        | TurnkeyClientErrorKind::Decode(_, _)
+        | TurnkeyClientErrorKind::ActivityFailed(_)
+        | TurnkeyClientErrorKind::UnexpectedActivityStatus(_)
+        | TurnkeyClientErrorKind::UnexpectedInnerActivityResult(_)
+        | TurnkeyClientErrorKind::UnexpectedSingletonCount(_, _)
+        | TurnkeyClientErrorKind::UnexpectedResultCount(_, _, _)
+        | TurnkeyClientErrorKind::InvalidSubmissionActivity(_)
+        | TurnkeyClientErrorKind::MissingActivity
+        | TurnkeyClientErrorKind::MissingResult
+        | TurnkeyClientErrorKind::MissingInnerResult
+        | TurnkeyClientErrorKind::ExceededRetries(_) => {
+            Classification::new(ErrorCode::ApiError, None)
+        }
         // These failures happen while configuring the client or constructing
         // and signing the request, before a usable API response is available.
         // A reqwest error that is not request/connect/timeout-related also
         // falls back to a generic command failure.
-        TurnkeyClientError::BuilderMissingApiKey
-        | TurnkeyClientError::ReqwestBuilder(_)
-        | TurnkeyClientError::Http(_)
-        | TurnkeyClientError::SerdeJsonFailure(_)
-        | TurnkeyClientError::InvalidReceiptStamp(_)
-        | TurnkeyClientError::StamperError(_)
-        | TurnkeyClientError::EnclaveEncrypt(_) => {
+        TurnkeyClientErrorKind::BuilderMissingApiKey
+        | TurnkeyClientErrorKind::ReqwestBuilder(_)
+        | TurnkeyClientErrorKind::Http(_)
+        | TurnkeyClientErrorKind::SerdeJsonFailure(_)
+        | TurnkeyClientErrorKind::InvalidReceiptStamp(_)
+        | TurnkeyClientErrorKind::StamperError(_)
+        | TurnkeyClientErrorKind::EnclaveEncrypt(_) => {
             Classification::new(ErrorCode::CommandError, None)
         }
     }
@@ -378,19 +380,19 @@ mod tests {
     #[error("connection refused by peer")]
     struct Leaf;
 
-    /// Mirrors `TurnkeyClientError::Http`: the source is both embedded in
+    /// Mirrors `TurnkeyClientErrorKind::Http`: the source is both embedded in
     /// `Display` and linked through `Error::source`.
     #[derive(Debug, thiserror::Error)]
     #[error("HTTP request failed: {0}")]
     struct EmbedsSource(#[from] Leaf);
 
-    fn client_error(error: TurnkeyClientError) -> anyhow::Error {
-        anyhow::Error::new(error)
+    fn client_error(error: TurnkeyClientErrorKind) -> anyhow::Error {
+        anyhow::Error::new(TurnkeyClientError::from(error))
     }
 
     #[test]
     fn unexpected_http_404_is_not_found_with_status() {
-        let error = client_error(TurnkeyClientError::UnexpectedHttpStatus(
+        let error = client_error(TurnkeyClientErrorKind::UnexpectedHttpStatus(
             404,
             r#"{"message":"missing deployment"}"#.to_string(),
         ))
@@ -418,7 +420,7 @@ mod tests {
             "deployment",
             "abc-123",
             "org-1",
-            TurnkeyClientError::UnexpectedHttpStatus(404, body.to_string()),
+            TurnkeyClientErrorKind::UnexpectedHttpStatus(404, body.to_string()).into(),
         ))
     }
 
@@ -457,7 +459,7 @@ mod tests {
     #[test]
     fn http_401_and_403_map_to_unauthorized() {
         for status in [401u16, 403] {
-            let error = client_error(TurnkeyClientError::UnexpectedHttpStatus(
+            let error = client_error(TurnkeyClientErrorKind::UnexpectedHttpStatus(
                 status,
                 "denied".to_string(),
             ));
@@ -473,7 +475,7 @@ mod tests {
 
     #[test]
     fn client_version_rejection_maps_to_client_version_too_old() {
-        let error = client_error(TurnkeyClientError::UnexpectedHttpStatus(
+        let error = client_error(TurnkeyClientErrorKind::UnexpectedHttpStatus(
             400,
             TOO_OLD_BODY.to_string(),
         ));
@@ -486,7 +488,7 @@ mod tests {
 
     #[test]
     fn client_version_rejection_hint_is_the_server_message() {
-        let error = client_error(TurnkeyClientError::UnexpectedHttpStatus(
+        let error = client_error(TurnkeyClientErrorKind::UnexpectedHttpStatus(
             400,
             TOO_OLD_BODY.to_string(),
         ))
@@ -501,7 +503,7 @@ mod tests {
 
     #[test]
     fn client_version_rejection_without_server_message_still_hints() {
-        let error = client_error(TurnkeyClientError::UnexpectedHttpStatus(
+        let error = client_error(TurnkeyClientErrorKind::UnexpectedHttpStatus(
             400,
             r#"{"turnkeyErrorCode":"TVC_CLIENT_VERSION_TOO_OLD"}"#.to_string(),
         ));
@@ -523,7 +525,7 @@ mod tests {
         ];
 
         for body in bodies {
-            let error = client_error(TurnkeyClientError::UnexpectedHttpStatus(
+            let error = client_error(TurnkeyClientErrorKind::UnexpectedHttpStatus(
                 400,
                 body.to_string(),
             ));
@@ -539,7 +541,7 @@ mod tests {
 
     #[test]
     fn other_http_status_maps_to_api_error() {
-        let error = client_error(TurnkeyClientError::UnexpectedHttpStatus(
+        let error = client_error(TurnkeyClientErrorKind::UnexpectedHttpStatus(
             500,
             "boom".to_string(),
         ));
@@ -553,18 +555,18 @@ mod tests {
     fn response_protocol_and_activity_failures_map_to_api_error() {
         let decode_error = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
         let errors = [
-            TurnkeyClientError::MissingContentTypeHeader,
-            TurnkeyClientError::HeaderToStrError("invalid header".to_string()),
-            TurnkeyClientError::HeaderFromStrError("invalid MIME type".to_string()),
-            TurnkeyClientError::UnexpectedMimeType("text/plain".to_string()),
-            TurnkeyClientError::Decode("invalid JSON".to_string(), decode_error),
-            TurnkeyClientError::MissingActivity,
-            TurnkeyClientError::MissingResult,
-            TurnkeyClientError::MissingInnerResult,
-            TurnkeyClientError::UnexpectedActivityStatus("REJECTED".to_string()),
-            TurnkeyClientError::UnexpectedInnerActivityResult("unexpected result".to_string()),
-            TurnkeyClientError::ActivityFailed(None),
-            TurnkeyClientError::ExceededRetries(3),
+            TurnkeyClientErrorKind::MissingContentTypeHeader,
+            TurnkeyClientErrorKind::HeaderToStrError("invalid header".to_string()),
+            TurnkeyClientErrorKind::HeaderFromStrError("invalid MIME type".to_string()),
+            TurnkeyClientErrorKind::UnexpectedMimeType("text/plain".to_string()),
+            TurnkeyClientErrorKind::Decode("invalid JSON".to_string(), decode_error),
+            TurnkeyClientErrorKind::MissingActivity,
+            TurnkeyClientErrorKind::MissingResult,
+            TurnkeyClientErrorKind::MissingInnerResult,
+            TurnkeyClientErrorKind::UnexpectedActivityStatus("REJECTED".to_string()),
+            TurnkeyClientErrorKind::UnexpectedInnerActivityResult("unexpected result".to_string()),
+            TurnkeyClientErrorKind::ActivityFailed(None),
+            TurnkeyClientErrorKind::ExceededRetries(3),
         ];
 
         for error in errors {
@@ -578,7 +580,7 @@ mod tests {
 
     #[test]
     fn invalid_submission_activity_maps_to_api_error() {
-        let error = client_error(TurnkeyClientError::InvalidSubmissionActivity(
+        let error = client_error(TurnkeyClientErrorKind::InvalidSubmissionActivity(
             "activity identity mismatch",
         ));
         assert_eq!(
@@ -589,7 +591,7 @@ mod tests {
 
     #[test]
     fn activity_requires_approval_maps_to_approval_required() {
-        let error = client_error(TurnkeyClientError::ActivityRequiresApproval(
+        let error = client_error(TurnkeyClientErrorKind::ActivityRequiresApproval(
             "act-1".to_string(),
         ));
         assert_eq!(
@@ -612,9 +614,9 @@ mod tests {
     fn local_client_failures_map_to_command_error() {
         let serialization_error = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
         let errors = [
-            TurnkeyClientError::BuilderMissingApiKey,
-            TurnkeyClientError::SerdeJsonFailure(serialization_error),
-            TurnkeyClientError::StamperError(turnkey_api_key_stamper::StamperError::HexDecode(
+            TurnkeyClientErrorKind::BuilderMissingApiKey,
+            TurnkeyClientErrorKind::SerdeJsonFailure(serialization_error),
+            TurnkeyClientErrorKind::StamperError(turnkey_api_key_stamper::StamperError::HexDecode(
                 "invalid hex".to_string(),
             )),
         ];
@@ -630,7 +632,7 @@ mod tests {
 
     #[test]
     fn invalid_receipt_stamp_maps_to_command_error() {
-        let error = client_error(TurnkeyClientError::InvalidReceiptStamp(
+        let error = client_error(TurnkeyClientErrorKind::InvalidReceiptStamp(
             "invalid stamp JSON",
         ));
         assert_eq!(

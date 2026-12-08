@@ -95,8 +95,9 @@ const TURNKEY_RUST_SDK_USER_AGENT: &str =
 /// Maximum number of redirects followed for a single request.
 const MAX_REDIRECTS: usize = 10;
 
+/// The kind of failure reported by a [`TurnkeyClientError`].
 #[derive(Debug, Error)]
-pub enum TurnkeyClientError {
+pub enum TurnkeyClientErrorKind {
     #[error("Client builder is missing its API key. Call .api_key(...) to configure it.")]
     BuilderMissingApiKey,
 
@@ -174,6 +175,64 @@ pub enum TurnkeyClientError {
 
     #[error("Enclave-encrypt failure while handling a secret: {0}")]
     EnclaveEncrypt(#[from] EnclaveEncryptError),
+}
+
+/// An opaque request identifier supplied in the HTTP response's `Cf-Ray` header.
+#[derive(Debug)]
+pub struct RequestId(Box<str>);
+
+impl RequestId {
+    fn from_header(header: &HeaderValue) -> Option<Self> {
+        header
+            .to_str()
+            .ok()
+            .filter(|val| !val.trim().is_empty())
+            .map(Box::from)
+            .map(Self)
+    }
+
+    /// The complete header value, including any data center suffix.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A client failure, including the identifier supplied by the failed HTTP response, if any.
+#[derive(Debug)]
+pub struct TurnkeyClientError {
+    pub kind: TurnkeyClientErrorKind,
+    request_id: Option<RequestId>,
+}
+
+impl TurnkeyClientError {
+    /// The raw `Cf-Ray` identifier from the failed response, when supplied.
+    pub fn request_id(&self) -> Option<&RequestId> {
+        self.request_id.as_ref()
+    }
+}
+
+impl std::fmt::Display for TurnkeyClientError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(&self.kind, f)
+    }
+}
+
+impl std::error::Error for TurnkeyClientError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.kind.source()
+    }
+}
+
+impl<E> From<E> for TurnkeyClientError
+where
+    TurnkeyClientErrorKind: From<E>,
+{
+    fn from(error: E) -> Self {
+        Self {
+            kind: TurnkeyClientErrorKind::from(error),
+            request_id: None,
+        }
+    }
 }
 
 struct SignedRequest {
@@ -266,14 +325,14 @@ impl<S: Stamp> TurnkeyClientBuilder<S> {
         Ok(TurnkeyClient {
             api_key: self
                 .api_key
-                .ok_or(TurnkeyClientError::BuilderMissingApiKey)?,
+                .ok_or(TurnkeyClientErrorKind::BuilderMissingApiKey)?,
             base_url: self
                 .base_url
                 .unwrap_or("https://api.turnkey.com".to_string()),
             http: self
                 .reqwest_builder
                 .build()
-                .map_err(TurnkeyClientError::ReqwestBuilder)?,
+                .map_err(TurnkeyClientErrorKind::ReqwestBuilder)?,
             retry_config: self.retry_config.unwrap_or_default(),
             generate_app_proofs: None,
         })
@@ -298,7 +357,7 @@ impl<S: Stamp> Default for TurnkeyClientBuilder<S> {
 /// drop the body, leaving a stamp the server cannot verify.
 ///
 /// A redirect that is not followed is returned to the caller as
-/// [`TurnkeyClientError::RefusedRedirect`].
+/// [`TurnkeyClientErrorKind::RefusedRedirect`].
 fn same_origin_redirect_policy() -> reqwest::redirect::Policy {
     reqwest::redirect::Policy::custom(|attempt| {
         if attempt.previous().len() > MAX_REDIRECTS {
@@ -399,9 +458,9 @@ impl<S: Stamp> TurnkeyClient<S> {
     ///
     /// # Errors
     ///
-    /// If the server errors with a validation error, a server error, a deserialization error, the proper variant of `TurnkeyClientError` is returned.
-    /// If the activity is pending and exceeds the maximum amount of retries allowed, `TurnkeyClientError::ExceededRetries` is returned.
-    /// If the activity requires consensus or authenticators, `TurnkeyClientError::ActivityRequiresApproval` is returned.
+    /// If the server errors with a validation error, a server error, a deserialization error, the kind of failure is available in [`TurnkeyClientError::kind`].
+    /// If the activity is pending and exceeds the maximum amount of retries allowed, `TurnkeyClientErrorKind::ExceededRetries` is returned.
+    /// If the activity requires consensus or authenticators, `TurnkeyClientErrorKind::ActivityRequiresApproval` is returned.
     pub async fn process_activity<Request: Serialize>(
         &self,
         request: Request,
@@ -413,13 +472,13 @@ impl<S: Stamp> TurnkeyClient<S> {
             let response: ActivityResponse = self.process_request(&request, path.clone()).await?;
             let activity = response
                 .activity
-                .ok_or_else(|| TurnkeyClientError::MissingActivity)?;
+                .ok_or_else(|| TurnkeyClientErrorKind::MissingActivity)?;
 
             match activity.status {
                 ActivityStatus::Completed => return Ok(activity),
                 ActivityStatus::Pending => {
                     if retry_count >= self.retry_config.max_retries {
-                        return Err(TurnkeyClientError::ExceededRetries(retry_count));
+                        return Err(TurnkeyClientErrorKind::ExceededRetries(retry_count).into());
                     }
                     retry_count += 1;
 
@@ -428,17 +487,20 @@ impl<S: Stamp> TurnkeyClient<S> {
                     continue;
                 }
                 ActivityStatus::Failed => {
-                    return Err(TurnkeyClientError::ActivityFailed(activity.failure));
+                    return Err(TurnkeyClientErrorKind::ActivityFailed(activity.failure).into());
                 }
                 ActivityStatus::ConsensusNeeded | ActivityStatus::AuthenticatorsNeeded => {
-                    return Err(TurnkeyClientError::ActivityRequiresApproval(activity.id));
+                    return Err(
+                        TurnkeyClientErrorKind::ActivityRequiresApproval(activity.id).into(),
+                    );
                 }
                 ActivityStatus::Unspecified
                 | ActivityStatus::Created
                 | ActivityStatus::Rejected => {
-                    return Err(TurnkeyClientError::UnexpectedActivityStatus(
+                    return Err(TurnkeyClientErrorKind::UnexpectedActivityStatus(
                         activity.status.as_str_name().to_string(),
-                    ));
+                    )
+                    .into());
                 }
             }
         }
@@ -500,48 +562,51 @@ impl<S: Stamp> TurnkeyClient<S> {
         &self,
         request: reqwest::Request,
     ) -> Result<Response, TurnkeyClientError> {
-        let res = self.http.execute(request).await?;
+        use TurnkeyClientErrorKind::{
+            Decode, HeaderFromStrError, HeaderToStrError, Http, MissingContentTypeHeader,
+            RefusedRedirect, UnexpectedHttpStatus, UnexpectedMimeType,
+        };
+
+        let mut res = self.http.execute(request).await.map_err(Http)?;
+        let ray = res.headers_mut().remove("cf-ray");
+        let response_error = |kind| TurnkeyClientError {
+            kind,
+            request_id: ray.as_ref().and_then(RequestId::from_header),
+        };
 
         let status = res.status();
+
         if status.is_redirection() {
             let location = res
                 .headers()
                 .get(LOCATION)
                 .and_then(|location| location.to_str().ok())
                 .unwrap_or("an unreadable location");
-            return Err(TurnkeyClientError::RefusedRedirect(
+            return Err(response_error(RefusedRedirect(
                 status.as_u16(),
                 location.to_string(),
-            ));
+            )));
         }
 
         let content_type = res
             .headers()
             .get(CONTENT_TYPE)
-            .ok_or(TurnkeyClientError::MissingContentTypeHeader)?
+            .ok_or_else(|| response_error(MissingContentTypeHeader))?
             .to_str()
-            .map_err(|e| TurnkeyClientError::HeaderToStrError(e.to_string()))?
+            .map_err(|e| response_error(HeaderToStrError(e.to_string())))?
             .parse::<mime::Mime>()
-            .map_err(|e| TurnkeyClientError::HeaderFromStrError(e.to_string()))?;
-        let text = res.text().await?;
+            .map_err(|e| response_error(HeaderFromStrError(e.to_string())))?;
+        let text = res.text().await.map_err(|e| response_error(Http(e)))?;
 
         if !status.is_success() {
-            return Err(TurnkeyClientError::UnexpectedHttpStatus(
-                status.as_u16(),
-                text,
-            ));
+            return Err(response_error(UnexpectedHttpStatus(status.as_u16(), text)));
         }
 
         if content_type != mime::APPLICATION_JSON {
-            return Err(TurnkeyClientError::UnexpectedMimeType(
-                content_type.to_string(),
-            ));
+            return Err(response_error(UnexpectedMimeType(content_type.to_string())));
         }
 
-        let response =
-            serde_json::from_str(&text).map_err(|e| TurnkeyClientError::Decode(text, e))?;
-
-        Ok(response)
+        serde_json::from_str(&text).map_err(|e| response_error(Decode(text, e)))
     }
 }
 
@@ -574,15 +639,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let init_result = match init_activity
             .result
-            .ok_or(TurnkeyClientError::MissingResult)?
+            .ok_or(TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or(TurnkeyClientError::MissingInnerResult)?
+            .ok_or(TurnkeyClientErrorKind::MissingInnerResult)?
         {
             ActivityResultInner::InitImportSecretsResult(inner) => inner,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         let target = exactly_one(
@@ -670,11 +736,12 @@ impl<S: Stamp> TurnkeyClient<S> {
 
         let secret_payloads = batch.result.secret_payloads;
         if secret_payloads.len() != secret_ids.len() {
-            return Err(TurnkeyClientError::UnexpectedResultCount(
+            return Err(TurnkeyClientErrorKind::UnexpectedResultCount(
                 "exported secret payloads",
                 secret_ids.len(),
                 secret_payloads.len(),
-            ));
+            )
+            .into());
         }
 
         let plaintexts = secret_payloads
@@ -702,13 +769,10 @@ fn exactly_one<T>(items: Vec<T>, label: &'static str) -> Result<T, TurnkeyClient
     let mut iter = items.into_iter();
     let value = iter
         .next()
-        .ok_or(TurnkeyClientError::UnexpectedSingletonCount(label, 0))?;
+        .ok_or(TurnkeyClientErrorKind::UnexpectedSingletonCount(label, 0))?;
     let extra = iter.count();
     if extra > 0 {
-        return Err(TurnkeyClientError::UnexpectedSingletonCount(
-            label,
-            1 + extra,
-        ));
+        return Err(TurnkeyClientErrorKind::UnexpectedSingletonCount(label, 1 + extra).into());
     }
     Ok(value)
 }
@@ -775,8 +839,9 @@ mod test {
         assert!(matches!(
             TurnkeyClient::<TurnkeyP256ApiKey>::builder()
                 .build()
-                .unwrap_err(),
-            TurnkeyClientError::BuilderMissingApiKey
+                .unwrap_err()
+                .kind,
+            TurnkeyClientErrorKind::BuilderMissingApiKey
         ));
     }
 
@@ -825,8 +890,8 @@ mod test {
             .process_activity(simple_activity_intent(), "/sign_raw_payload".to_string())
             .await;
 
-        match result.unwrap_err() {
-            TurnkeyClientError::UnexpectedHttpStatus(status, body) => {
+        match result.unwrap_err().kind {
+            TurnkeyClientErrorKind::UnexpectedHttpStatus(status, body) => {
                 assert_eq!(status, 500);
                 assert_eq!(body, "internal server error");
             }
@@ -849,8 +914,8 @@ mod test {
             .process_activity(simple_activity_intent(), "/sign_raw_payload".to_string())
             .await;
 
-        match result.unwrap_err() {
-            TurnkeyClientError::UnexpectedMimeType(mime_type) => {
+        match result.unwrap_err().kind {
+            TurnkeyClientErrorKind::UnexpectedMimeType(mime_type) => {
                 assert_eq!(mime_type, "text/plain");
             }
             other => panic!("unexpected error: {other:?}"),
@@ -878,8 +943,8 @@ mod test {
             .process_activity(simple_activity_intent(), "/sign_raw_payload".to_string())
             .await;
 
-        match result.unwrap_err() {
-            TurnkeyClientError::UnexpectedHttpStatus(status, body) => {
+        match result.unwrap_err().kind {
+            TurnkeyClientErrorKind::UnexpectedHttpStatus(status, body) => {
                 assert_eq!(status, 401);
                 assert_eq!(
                     body,
@@ -905,7 +970,10 @@ mod test {
             .process_activity(simple_activity_intent(), "/sign_raw_payload".to_string())
             .await;
 
-        assert!(matches!(result, Err(TurnkeyClientError::MissingActivity)));
+        assert!(matches!(
+            result.unwrap_err().kind,
+            TurnkeyClientErrorKind::MissingActivity
+        ));
     }
 
     #[tokio::test]
@@ -935,8 +1003,8 @@ mod test {
             .process_activity(simple_activity_intent(), "/sign_raw_payload".to_string())
             .await;
 
-        match result.unwrap_err() {
-            TurnkeyClientError::ActivityFailed(status) => {
+        match result.unwrap_err().kind {
+            TurnkeyClientErrorKind::ActivityFailed(status) => {
                 assert_eq!(
                     status,
                     Some(Status {
@@ -973,8 +1041,8 @@ mod test {
             .process_activity(simple_activity_intent(), "/sign_raw_payload".to_string())
             .await;
 
-        match result.unwrap_err() {
-            TurnkeyClientError::ActivityRequiresApproval(activity_id) => {
+        match result.unwrap_err().kind {
+            TurnkeyClientErrorKind::ActivityRequiresApproval(activity_id) => {
                 assert_eq!(activity_id, "some-activity-id");
             }
             other => panic!("unexpected error: {other:?}"),
@@ -1004,8 +1072,8 @@ mod test {
             .process_activity(simple_activity_intent(), "/sign_raw_payload".to_string())
             .await;
 
-        match result.unwrap_err() {
-            TurnkeyClientError::ActivityRequiresApproval(activity_id) => {
+        match result.unwrap_err().kind {
+            TurnkeyClientErrorKind::ActivityRequiresApproval(activity_id) => {
                 assert_eq!(activity_id, "some-activity-id");
             }
             other => panic!("unexpected error: {other:?}"),
@@ -1036,8 +1104,8 @@ mod test {
             .process_activity(simple_activity_intent(), "/sign_raw_payload".to_string())
             .await;
 
-        match result.unwrap_err() {
-            TurnkeyClientError::UnexpectedActivityStatus(status) => {
+        match result.unwrap_err().kind {
+            TurnkeyClientErrorKind::UnexpectedActivityStatus(status) => {
                 assert_eq!(status, "ACTIVITY_STATUS_REJECTED");
             }
             other => panic!("unexpected error: {other:?}"),
@@ -1214,8 +1282,8 @@ mod test {
             .process_request(&simple_activity_intent(), "/sign_raw_payload".to_string())
             .await;
 
-        match result.unwrap_err() {
-            TurnkeyClientError::RefusedRedirect(status, location) => {
+        match result.unwrap_err().kind {
+            TurnkeyClientErrorKind::RefusedRedirect(status, location) => {
                 assert_eq!(status, 307);
                 assert_eq!(location, format!("{}/elsewhere", other_server.uri()));
             }
@@ -1240,8 +1308,8 @@ mod test {
             .process_request(&simple_activity_intent(), "/start".to_string())
             .await;
 
-        match result.unwrap_err() {
-            TurnkeyClientError::RefusedRedirect(status, location) => {
+        match result.unwrap_err().kind {
+            TurnkeyClientErrorKind::RefusedRedirect(status, location) => {
                 assert_eq!(status, 302);
                 assert_eq!(location, "/finish");
             }
@@ -1276,8 +1344,8 @@ mod test {
             .process_request(&simple_activity_intent(), "/sign_raw_payload".to_string())
             .await;
 
-        match result.unwrap_err() {
-            TurnkeyClientError::Http(err) => {
+        match result.unwrap_err().kind {
+            TurnkeyClientErrorKind::Http(err) => {
                 assert!(err.is_timeout());
             }
             other => panic!("unexpected error: {other:?}"),
@@ -1582,8 +1650,8 @@ mod test {
                 .process_activity(simple_activity_intent(), "/sign_raw_payload".to_string())
                 .await;
 
-            match result.unwrap_err() {
-                TurnkeyClientError::ExceededRetries(n) => {
+            match result.unwrap_err().kind {
+                TurnkeyClientErrorKind::ExceededRetries(n) => {
                     // Our retry configuration has 5 retries configured
                     assert_eq!(n, 3);
                 }
@@ -1701,8 +1769,8 @@ mod test {
                 )
                 .await;
 
-            match result.unwrap_err() {
-                super::TurnkeyClientError::UnexpectedHttpStatus(status, body) => {
+            match result.unwrap_err().kind {
+                super::TurnkeyClientErrorKind::UnexpectedHttpStatus(status, body) => {
                     assert_eq!(status, 500);
                     assert_eq!(body, "internal server error");
                 }

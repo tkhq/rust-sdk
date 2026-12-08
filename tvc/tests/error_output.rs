@@ -68,6 +68,7 @@ fn spawn_json_server(
     status: u16,
     body: String,
     expected_path: &'static str,
+    request_id: Option<&'static str>,
 ) -> (String, JoinHandle<()>) {
     // Port 0 requests an available ephemeral port instead of sharing a fixed
     // test port that could collide with another process or parallel test.
@@ -103,8 +104,14 @@ fn spawn_json_server(
         reader.read_exact(&mut request_body).unwrap();
         drop(reader);
 
+        write!(stream, "HTTP/1.1 {status} Test\r\n").unwrap();
+
+        if let Some(request_id) = request_id {
+            write!(stream, "Cf-Ray: {request_id}\r\n").unwrap();
+        }
+
         let response = format!(
-            "HTTP/1.1 {status} Test\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            "Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             body.len()
         );
         stream.write_all(response.as_bytes()).unwrap();
@@ -217,7 +224,7 @@ fn http_status_errors_emit_stable_codes_status_and_full_chain() {
     ] {
         let server_message = format!("server failure {status}");
         let body = format!(r#"{{"code":{status},"message":"{server_message}"}}"#);
-        let (api_base_url, server) = spawn_json_server(status, body, GET_DEPLOYMENT_PATH);
+        let (api_base_url, server) = spawn_json_server(status, body, GET_DEPLOYMENT_PATH, None);
         let output = command_output(deploy_status_command(&home, &api_base_url, Some("json")), 1);
         server.join().unwrap();
 
@@ -225,6 +232,7 @@ fn http_status_errors_emit_stable_codes_status_and_full_chain() {
         assert_eq!(message["reason"], "command_error");
         assert_eq!(message["code"], expected_code);
         assert_eq!(message["httpStatus"], status);
+        assert!(message.get("requestId").is_none());
         let rendered = message["message"].as_str().unwrap();
         // A 404 is annotated with the organization the request was scoped to;
         // every other status keeps the plain wrapper.
@@ -246,6 +254,7 @@ fn successful_response_with_missing_resource_has_no_http_status() {
         200,
         r#"{"tvcDeployment":null}"#.to_string(),
         GET_DEPLOYMENT_PATH,
+        None,
     );
     let output = command_output(deploy_status_command(&home, &api_base_url, Some("json")), 1);
     server.join().unwrap();
@@ -286,30 +295,40 @@ fn connection_failure_emits_network_error_without_http_status() {
 }
 
 #[test]
-fn human_and_json_runtime_errors_render_identical_message_text() {
+fn failed_request_id_appears_only_in_json() {
     let home = TempDir::new().unwrap();
-    let body = r#"{"code":404,"message":"deployment absent"}"#.to_string();
-    let (json_api_base_url, json_server) =
-        spawn_json_server(404, body.clone(), GET_DEPLOYMENT_PATH);
-    let json_output = command_output(
-        deploy_status_command(&home, &json_api_base_url, Some("json")),
-        1,
+    let body = r#"{"code":404,"message":"deployment absent"}"#;
+    let request_id = "0123456789abcdef-YYZ";
+    let expected_message = format!(
+        "cannot find deployment {DEPLOYMENT_ID} in organization org-test: \
+         HTTP response was not successful: 404 ({body})"
     );
-    json_server.join().unwrap();
-    let json_message = single_json_message(&json_output);
 
-    let (human_api_base_url, human_server) = spawn_json_server(404, body, GET_DEPLOYMENT_PATH);
-    let human_output = command_output(deploy_status_command(&home, &human_api_base_url, None), 1);
+    let (human_url, human_server) =
+        spawn_json_server(404, body.to_owned(), GET_DEPLOYMENT_PATH, Some(request_id));
+    let human_output = command_output(deploy_status_command(&home, &human_url, None), 1);
     human_server.join().unwrap();
 
     assert!(human_output.stdout.is_empty());
     assert_eq!(
-        String::from_utf8(human_output.stderr).unwrap(),
-        format!(
-            r#"error: {}
-"#,
-            json_message["message"].as_str().unwrap()
-        )
+        human_output.stderr,
+        format!("error: {expected_message}\n").as_bytes()
+    );
+
+    let (json_url, json_server) =
+        spawn_json_server(404, body.to_owned(), GET_DEPLOYMENT_PATH, Some(request_id));
+    let json_output = command_output(deploy_status_command(&home, &json_url, Some("json")), 1);
+    json_server.join().unwrap();
+
+    assert_eq!(
+        single_json_message(dbg!(&json_output)),
+        serde_json::json!({
+            "reason": "command_error",
+            "code": "not_found",
+            "httpStatus": 404,
+            "message": expected_message,
+            "requestId": request_id,
+        })
     );
 }
 
@@ -322,6 +341,7 @@ fn client_version_rejection_emits_dedicated_code() {
         400,
         CLIENT_VERSION_TOO_OLD_BODY.to_string(),
         GET_DEPLOYMENT_PATH,
+        None,
     );
     let output = command_output(deploy_status_command(&home, &api_base_url, Some("json")), 1);
     server.join().unwrap();
@@ -339,6 +359,7 @@ fn client_version_rejection_renders_human_hint() {
         400,
         CLIENT_VERSION_TOO_OLD_BODY.to_string(),
         GET_DEPLOYMENT_PATH,
+        None,
     );
     let output = command_output(deploy_status_command(&home, &api_base_url, None), 1);
     server.join().unwrap();

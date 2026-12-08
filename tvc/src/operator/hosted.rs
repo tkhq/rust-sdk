@@ -10,7 +10,7 @@ use p256::elliptic_curve::sec1::ToEncodedPoint;
 use std::ops::Deref;
 use std::str::FromStr;
 use turnkey_client::{
-    TurnkeyClientError,
+    TurnkeyClientError, TurnkeyClientErrorKind,
     generated::{
         SignRawPayloadIntentV2, SignRawPayloadResult,
         immutable::common::v1::{HashFunction, PayloadEncoding},
@@ -307,8 +307,8 @@ impl Signer for HostedSigner {
 }
 
 pub(crate) fn hosted_activity_error(operation: &str, error: TurnkeyClientError) -> anyhow::Error {
-    let context = match &error {
-        TurnkeyClientError::ActivityRequiresApproval(activity_id) => format!(
+    let context = match &error.kind {
+        TurnkeyClientErrorKind::ActivityRequiresApproval(activity_id) => format!(
             "failed to {operation}: activity {activity_id} requires additional approvals or authentication"
         ),
         _ => format!("failed to {operation}"),
@@ -568,7 +568,7 @@ mod tests {
     fn policy_error_includes_activity_id_and_operation() {
         let error = hosted_activity_error(
             "sign manifest with hosted operator",
-            TurnkeyClientError::ActivityRequiresApproval("activity-id".to_string()),
+            TurnkeyClientErrorKind::ActivityRequiresApproval("activity-id".to_string()).into(),
         );
 
         assert_eq!(
@@ -576,8 +576,8 @@ mod tests {
             "failed to sign manifest with hosted operator: activity activity-id requires additional approvals or authentication"
         );
         assert!(matches!(
-            error.downcast_ref::<TurnkeyClientError>(),
-            Some(TurnkeyClientError::ActivityRequiresApproval(activity_id))
+            error.downcast_ref::<TurnkeyClientError>().map(|error| &error.kind),
+            Some(TurnkeyClientErrorKind::ActivityRequiresApproval(activity_id))
                 if activity_id == "activity-id"
         ));
     }
@@ -586,7 +586,7 @@ mod tests {
     fn hosted_activity_error_preserves_client_error_source() {
         let error = hosted_activity_error(
             "create hosted TVC operator",
-            TurnkeyClientError::UnexpectedHttpStatus(403, "forbidden".to_string()),
+            TurnkeyClientErrorKind::UnexpectedHttpStatus(403, "forbidden".to_string()).into(),
         );
 
         assert_eq!(error.to_string(), "failed to create hosted TVC operator");
@@ -598,8 +598,8 @@ mod tests {
         assert_eq!(classification.code, crate::errors::ErrorCode::Unauthorized);
         assert_eq!(classification.http_status, Some(403));
         assert!(matches!(
-            error.downcast_ref::<TurnkeyClientError>(),
-            Some(TurnkeyClientError::UnexpectedHttpStatus(403, body))
+            error.downcast_ref::<TurnkeyClientError>().map(|error| &error.kind),
+            Some(TurnkeyClientErrorKind::UnexpectedHttpStatus(403, body))
                 if body == "forbidden"
         ));
     }

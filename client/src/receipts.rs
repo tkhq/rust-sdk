@@ -10,7 +10,7 @@ use crate::generated::immutable::models::v1::SignatureScheme;
 use crate::generated::{ActivityType, GetActivityRequest, result::Inner};
 use crate::{
     Activity, ActivityResponse, ActivityResult, ActivityStatus, Stamp, TurnkeyClient,
-    TurnkeyClientError,
+    TurnkeyClientError, TurnkeyClientErrorKind,
 };
 
 mod ump_signature;
@@ -52,9 +52,10 @@ impl RequestFingerprint {
             SIGNATURE_SCHEME_P256 => SignatureScheme::TkApiP256,
             SIGNATURE_SCHEME_SECP256K1 => SignatureScheme::TkApiSecp256k1,
             _ => {
-                return Err(TurnkeyClientError::InvalidReceiptStamp(
+                return Err(TurnkeyClientErrorKind::InvalidReceiptStamp(
                     "unsupported signature scheme",
-                ));
+                )
+                .into());
             }
         };
         Self::new(scheme, &stamp.public_key, message, &stamp.signature)
@@ -90,13 +91,13 @@ impl TryFrom<&StampHeader> for ApiStamp {
 
     fn try_from(header: &StampHeader) -> Result<Self, Self::Error> {
         if !header.name.eq_ignore_ascii_case(API_KEY_STAMP_HEADER_NAME) {
-            return Err(TurnkeyClientError::InvalidReceiptStamp("expected X-Stamp"));
+            return Err(TurnkeyClientErrorKind::InvalidReceiptStamp("expected X-Stamp").into());
         }
         let bytes = BASE64_URL_SAFE_NO_PAD
             .decode(&header.value)
-            .map_err(|_| TurnkeyClientError::InvalidReceiptStamp("invalid base64url"))?;
+            .map_err(|_| TurnkeyClientErrorKind::InvalidReceiptStamp("invalid base64url"))?;
         serde_json::from_slice(&bytes)
-            .map_err(|_| TurnkeyClientError::InvalidReceiptStamp("invalid stamp JSON"))
+            .map_err(|_| TurnkeyClientErrorKind::InvalidReceiptStamp("invalid stamp JSON").into())
     }
 }
 
@@ -194,23 +195,22 @@ impl SubmissionFailure {
     }
 }
 
-impl From<TurnkeyClientError> for SubmissionFailureCause {
-    fn from(error: TurnkeyClientError) -> Self {
+impl From<TurnkeyClientErrorKind> for SubmissionFailureCause {
+    fn from(error: TurnkeyClientErrorKind) -> Self {
         match error {
-            TurnkeyClientError::StamperError(
+            TurnkeyClientErrorKind::StamperError(
                 turnkey_api_key_stamper::StamperError::RandomizedSigningFailed,
             ) => Self::RandomizedSigningFailed,
-            TurnkeyClientError::StamperError(_) | TurnkeyClientError::InvalidReceiptStamp(_) => {
-                Self::StampRejected
-            }
-            TurnkeyClientError::Http(_) => Self::Transport,
-            TurnkeyClientError::BuilderMissingApiKey
-            | TurnkeyClientError::ReqwestBuilder(_)
-            | TurnkeyClientError::SerdeJsonFailure(_) => Self::InvalidRequest,
-            TurnkeyClientError::ActivityRequiresApproval(_) => Self::ApprovalRequired,
-            TurnkeyClientError::ActivityFailed(_)
-            | TurnkeyClientError::UnexpectedActivityStatus(_) => Self::ActivityNotCompleted,
-            TurnkeyClientError::UnexpectedHttpStatus(status, body) => {
+            TurnkeyClientErrorKind::StamperError(_)
+            | TurnkeyClientErrorKind::InvalidReceiptStamp(_) => Self::StampRejected,
+            TurnkeyClientErrorKind::Http(_) => Self::Transport,
+            TurnkeyClientErrorKind::BuilderMissingApiKey
+            | TurnkeyClientErrorKind::ReqwestBuilder(_)
+            | TurnkeyClientErrorKind::SerdeJsonFailure(_) => Self::InvalidRequest,
+            TurnkeyClientErrorKind::ActivityRequiresApproval(_) => Self::ApprovalRequired,
+            TurnkeyClientErrorKind::ActivityFailed(_)
+            | TurnkeyClientErrorKind::UnexpectedActivityStatus(_) => Self::ActivityNotCompleted,
+            TurnkeyClientErrorKind::UnexpectedHttpStatus(status, body) => {
                 let too_old = serde_json::from_str::<serde_json::Value>(&body).is_ok_and(|body| {
                     body.get("turnkeyErrorCode")
                         .and_then(serde_json::Value::as_str)
@@ -222,10 +222,16 @@ impl From<TurnkeyClientError> for SubmissionFailureCause {
                     Self::HttpStatus(status)
                 }
             }
-            TurnkeyClientError::RefusedRedirect(status, _) => Self::HttpStatus(status),
-            TurnkeyClientError::ExceededRetries(_) => Self::ExceededRetries,
+            TurnkeyClientErrorKind::RefusedRedirect(status, _) => Self::HttpStatus(status),
+            TurnkeyClientErrorKind::ExceededRetries(_) => Self::ExceededRetries,
             _ => Self::InvalidResponse,
         }
+    }
+}
+
+impl From<TurnkeyClientError> for SubmissionFailureCause {
+    fn from(error: TurnkeyClientError) -> Self {
+        error.kind.into()
     }
 }
 
@@ -249,7 +255,10 @@ impl<E> ReceiptCreationError<E> {
     /// Returns the API's untrusted lookup hint if an earlier attempt received one.
     pub fn activity_id(&self) -> Option<&str> {
         match self {
-            Self::Client(TurnkeyClientError::SubmissionFailed(failure)) => failure.activity_id(),
+            Self::Client(TurnkeyClientError {
+                kind: TurnkeyClientErrorKind::SubmissionFailed(failure),
+                ..
+            }) => failure.activity_id(),
             Self::Client(_) => None,
             Self::CheckpointSave { checkpoint, .. } => checkpoint
                 .as_ref()
@@ -302,12 +311,16 @@ impl<'de> Deserialize<'de> for SubmissionCheckpoint {
 }
 
 impl SubmissionCheckpoint {
+    fn request_error(self, error: TurnkeyClientError) -> TurnkeyClientError {
+        TurnkeyClientError {
+            kind: SubmissionFailure::new(error.kind, SubmissionState::MayHaveSubmitted, Some(self))
+                .into(),
+            ..error
+        }
+    }
+
     fn submission_error(&self, cause: impl Into<SubmissionFailureCause>) -> TurnkeyClientError {
-        TurnkeyClientError::SubmissionFailed(SubmissionFailure::new(
-            cause,
-            SubmissionState::MayHaveSubmitted,
-            Some(self.clone()),
-        ))
+        SubmissionFailure::new(cause, SubmissionState::MayHaveSubmitted, Some(self.clone())).into()
     }
 
     fn with_activity_id(self, id: &str) -> Self {
@@ -380,11 +393,10 @@ impl SubmissionInvocation {
     }
 
     fn fail(&self, error: TurnkeyClientError) -> TurnkeyClientError {
-        TurnkeyClientError::SubmissionFailed(SubmissionFailure::new(
-            error,
-            self.state(),
-            self.checkpoint.clone(),
-        ))
+        TurnkeyClientError {
+            kind: SubmissionFailure::new(error.kind, self.state(), self.checkpoint.clone()).into(),
+            ..error
+        }
     }
 }
 
@@ -402,7 +414,7 @@ pub struct ActivityReceipt {
 
 impl ActivityReceipt {
     fn submission_error(&self, error: TurnkeyClientError) -> TurnkeyClientError {
-        self.checkpoint.submission_error(error)
+        self.checkpoint.clone().request_error(error)
     }
 
     pub fn activity(&self) -> &Activity {
@@ -540,13 +552,15 @@ impl<S: UniqueStamp> TurnkeyClient<S> {
             }
             let checkpoint = candidate;
             submission.attempted = true;
-            let response: ActivityResponse = self
-                .execute_request(request)
-                .await
-                .map_err(|error| checkpoint.submission_error(error))?;
-            let activity = response
-                .activity
-                .ok_or_else(|| checkpoint.submission_error(TurnkeyClientError::MissingActivity))?;
+
+            let response = match self.execute_request::<ActivityResponse>(request).await {
+                Ok(response) => response,
+                Err(error) => return Err(checkpoint.request_error(error).into()),
+            };
+
+            let activity = response.activity.ok_or_else(|| {
+                checkpoint.submission_error(TurnkeyClientErrorKind::MissingActivity)
+            })?;
             let checkpoint = checkpoint.with_activity_id(&activity.id);
             let reason = match activity.status {
                 ActivityStatus::Completed => {
@@ -571,12 +585,12 @@ impl<S: UniqueStamp> TurnkeyClient<S> {
                 }
                 ActivityStatus::Failed | ActivityStatus::Rejected => {
                     return Err(checkpoint
-                        .submission_error(TurnkeyClientError::ActivityFailed(activity.failure))
+                        .submission_error(TurnkeyClientErrorKind::ActivityFailed(activity.failure))
                         .into());
                 }
                 ActivityStatus::Unspecified => {
                     return Err(checkpoint
-                        .submission_error(TurnkeyClientError::InvalidSubmissionActivity(
+                        .submission_error(TurnkeyClientErrorKind::InvalidSubmissionActivity(
                             "unspecified status",
                         ))
                         .into());
@@ -605,20 +619,24 @@ impl<S: Stamp> TurnkeyClient<S> {
             None => checkpoint.activity_id().map(str::to_owned),
         }
         .ok_or_else(|| {
-            checkpoint.submission_error(TurnkeyClientError::InvalidSubmissionActivity(
+            checkpoint.submission_error(TurnkeyClientErrorKind::InvalidSubmissionActivity(
                 "missing or invalid activity ID",
             ))
         })?;
-        let response = self
-            .get_activity(GetActivityRequest {
-                organization_id: checkpoint.organization_id().to_string(),
-                activity_id: activity_id.clone(),
-            })
-            .await
-            .map_err(|error| checkpoint.submission_error(error))?;
+
+        let request = GetActivityRequest {
+            organization_id: checkpoint.organization_id().to_string(),
+            activity_id: activity_id.clone(),
+        };
+
+        let response = match self.get_activity(request).await {
+            Ok(response) => response,
+            Err(error) => return Err(checkpoint.request_error(error)),
+        };
+
         let activity = response
             .activity
-            .ok_or_else(|| checkpoint.submission_error(TurnkeyClientError::MissingActivity))?;
+            .ok_or_else(|| checkpoint.submission_error(TurnkeyClientErrorKind::MissingActivity))?;
         let kind = match activity.r#type {
             ActivityType::CreateTvcOperator => SubmissionKind::CreateTvcOperator,
             ActivityType::CreateTvcQuorumKey => SubmissionKind::CreateTvcQuorumKey,
@@ -672,11 +690,11 @@ impl<S: Stamp> TurnkeyClient<S> {
             ActivityStatus::AuthenticatorsNeeded => SubmissionPendingReason::AuthenticatorsNeeded,
             ActivityStatus::Failed | ActivityStatus::Rejected => {
                 return Err(checkpoint
-                    .submission_error(TurnkeyClientError::ActivityFailed(activity.failure)));
+                    .submission_error(TurnkeyClientErrorKind::ActivityFailed(activity.failure)));
             }
             ActivityStatus::Unspecified => {
                 return Err(checkpoint.submission_error(
-                    TurnkeyClientError::InvalidSubmissionActivity("unspecified status"),
+                    TurnkeyClientErrorKind::InvalidSubmissionActivity("unspecified status"),
                 ));
             }
         };
@@ -1755,10 +1773,10 @@ mod tests {
             ),
         };
         assert!(matches!(
-            RequestFingerprint::from_stamp(&duplicate, ""),
-            Err(TurnkeyClientError::InvalidReceiptStamp(
-                "invalid stamp JSON"
-            ))
+            RequestFingerprint::from_stamp(&duplicate, "")
+                .unwrap_err()
+                .kind,
+            TurnkeyClientErrorKind::InvalidReceiptStamp("invalid stamp JSON")
         ));
     }
 
@@ -1907,7 +1925,10 @@ mod tests {
 
     fn failure(error: impl Into<ReceiptCreationError<Infallible>>) -> SubmissionFailure {
         match error.into() {
-            ReceiptCreationError::Client(TurnkeyClientError::SubmissionFailed(failure)) => failure,
+            ReceiptCreationError::Client(TurnkeyClientError {
+                kind: TurnkeyClientErrorKind::SubmissionFailed(failure),
+                ..
+            }) => failure,
             other => panic!("expected submission failure, got {other:?}"),
         }
     }

@@ -118,7 +118,7 @@ Add `--message-format json` to **every** command:
 
 - Stdout is NDJSON, one object per line. JSON mode forces non-interactive: a command that would prompt fails fast with `missing_required_input` or `usage_error` instead of hanging.
 - Success lines carry a `reason` (`app_created`, `deployment_created`, `manifest_approval_posted`, `live_deployment_set`, `deployment_runtime_status`, ...). One command, one terminal line, except `deploy debug-logs`, which streams `debug_log_line` events.
-- Errors are one line: `{"reason":"command_error","code":"<code>","httpStatus"?:n,"message":"..."}`. Branch on `code`, never on `message`. Full taxonomy and recovery: **[references/error-reference.md](references/error-reference.md)**.
+- Errors are one line: `{"reason":"command_error","code":"<code>","httpStatus"?:n,"requestId"?:"...","message":"..."}`. Branch on `code`, never on `message`. Full taxonomy and recovery: **[references/error-reference.md](references/error-reference.md)**.
 - Exit codes: `0` success, `1` runtime error, `2` usage error.
 
 ## Build and deploy

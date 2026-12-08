@@ -29,7 +29,7 @@ use tokio::task::spawn_blocking;
 use turnkey_client::{
     ActivityReceipt, ReceiptCreationError, SubmissionCheckpoint, SubmissionFailureCause,
     SubmissionOutcome, SubmissionPendingReason, SubmissionState, SubmittedActivityResult,
-    TurnkeyClient, TurnkeyClientError, TurnkeyP256ApiKey,
+    TurnkeyClient, TurnkeyClientError, TurnkeyClientErrorKind, TurnkeyP256ApiKey,
     generated::{CreateTvcOperatorIntent, CreateTvcQuorumKeyIntent, GetActivityRequest},
 };
 use turnkey_proofs::tvc::{
@@ -620,7 +620,10 @@ pub(crate) struct CreationFailure {
 impl Display for CreationFailure {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let (state, activity_failed) = match &self.source {
-            ReceiptCreationError::Client(TurnkeyClientError::SubmissionFailed(failure)) => {
+            ReceiptCreationError::Client(TurnkeyClientError {
+                kind: TurnkeyClientErrorKind::SubmissionFailed(failure),
+                ..
+            }) => {
                 write!(f, "{}.", failure.cause())?;
                 (
                     failure.submission_state(),

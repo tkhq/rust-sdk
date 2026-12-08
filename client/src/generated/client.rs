@@ -6,7 +6,8 @@ use crate::generated::services::coordinator::public::v1 as coordinator;
 use crate::receipts::SubmissionKind;
 use crate::{
     ActivityResult, ReceiptCreationError, Stamp, SubmissionCheckpoint, SubmissionOutcome,
-    SubmittedActivityResult, TurnkeyClient, TurnkeyClientError, UniqueStamp,
+    SubmittedActivityResult, TurnkeyClient, TurnkeyClientError, TurnkeyClientErrorKind,
+    UniqueStamp,
 };
 impl<S: Stamp> TurnkeyClient<S> {
     /// Who am I?
@@ -141,15 +142,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteUsersResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -180,15 +182,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreatePolicyResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -219,15 +222,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreatePoliciesResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -258,15 +262,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdatePolicyResultV2(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -297,15 +302,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeletePolicyResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -336,15 +342,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeletePoliciesResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -409,15 +416,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateReadOnlySessionResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -454,15 +462,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateReadWriteSessionResultV2(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -493,15 +502,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::OauthLoginResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -532,15 +542,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::StampLoginResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -571,15 +582,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::OtpLoginResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -614,15 +626,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreatePrivateKeysResultV2(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -673,15 +686,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateApiKeysResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -712,15 +726,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteApiKeysResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -790,15 +805,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateFiatOffRampSessionResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -869,15 +885,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateAuthenticatorsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -912,15 +929,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteAuthenticatorsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -957,15 +975,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateWalletAuthenticatorsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1002,15 +1021,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteWalletAuthenticatorsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1075,15 +1095,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateInvitationsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1115,15 +1136,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteInvitationResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1154,15 +1176,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateUsersResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1193,15 +1216,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateUserResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1232,15 +1256,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateUserNameResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1271,15 +1296,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateUserEmailResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1314,15 +1340,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateUserPhoneNumberResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1353,15 +1380,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateUserTagResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1396,15 +1424,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreatePrivateKeyTagResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1435,15 +1464,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateUserTagResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1484,15 +1514,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteUserTagsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1527,15 +1558,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdatePrivateKeyTagResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1583,15 +1615,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeletePrivateKeyTagsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1622,15 +1655,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::SignRawPayloadResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1661,15 +1695,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::SignRawPayloadsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1700,15 +1735,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::SignTransactionResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1745,15 +1781,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateSmartContractInterfaceResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1790,15 +1827,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteSmartContractInterfaceResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1856,15 +1894,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateRootQuorumResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1895,15 +1934,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateWalletResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -1958,15 +1998,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateWalletAccountsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2024,15 +2065,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateSubOrganizationResultV8(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2067,15 +2109,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateOrganizationNameResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2110,15 +2153,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::InitUserEmailRecoveryResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2149,15 +2193,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::RecoverUserResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2192,15 +2237,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::SetOrganizationFeatureResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2237,15 +2283,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::RemoveOrganizationFeatureResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2277,15 +2324,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::ExportPrivateKeyResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2316,15 +2364,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::ExportWalletResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2355,15 +2404,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::EmailAuthResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2398,15 +2448,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::ExportWalletAccountResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2437,15 +2488,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::InitFiatOnRampResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2480,15 +2532,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateFiatOnRampSessionResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2520,15 +2573,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::InitImportWalletResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2559,15 +2613,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::ImportWalletResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2602,15 +2657,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::InitImportPrivateKeyResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2642,15 +2698,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::ImportPrivateKeyResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2681,15 +2738,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::OauthResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2720,15 +2778,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::InitOtpResultV2(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2765,15 +2824,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::VerifyWalletAuthenticatorResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2804,15 +2864,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::VerifyOtpResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2843,15 +2904,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::InitOtpAuthResultV2(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2882,15 +2944,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::OtpAuthResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2925,15 +2988,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateOauthProvidersResultV2(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -2968,15 +3032,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteOauthProvidersResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3024,15 +3089,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeletePrivateKeysResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3063,15 +3129,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateWalletResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3102,15 +3169,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteWalletsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3145,15 +3213,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteSubOrganizationResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3201,15 +3270,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateOauth2CredentialResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3244,15 +3314,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateOauth2CredentialResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3287,15 +3358,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteOauth2CredentialResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3330,15 +3402,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateWebhookEndpointResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3373,15 +3446,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateWebhookEndpointResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3416,15 +3490,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteWebhookEndpointResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3531,15 +3606,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::InitOauth2AuthenticateResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3574,15 +3650,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::Oauth2AuthenticateResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3617,15 +3694,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteWalletAccountsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3662,15 +3740,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateFiatOnRampCredentialResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3707,15 +3786,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateFiatOnRampCredentialResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3752,15 +3832,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateFiatRampCredentialResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3797,15 +3878,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateFiatRampCredentialResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3842,15 +3924,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteFiatOnRampCredentialResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3921,15 +4004,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::EthSendTransactionResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -3964,15 +4048,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::SolSendTransactionResultV2(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4007,15 +4092,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::EarnDeployWrapperResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4046,15 +4132,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::EarnDepositResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4085,15 +4172,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::EarnWithdrawResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4128,15 +4216,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::EarnSetWrapperStateResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4167,15 +4256,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::ClaimEarnFeesResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4207,15 +4297,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::EarnClaimRewardsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4355,15 +4446,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateSwapQuoteResultV2(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4417,15 +4509,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::ExecuteSwapResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4456,15 +4549,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::ClaimSwapFeesResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4496,15 +4590,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpsertSwapConfigResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4540,17 +4635,18 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpsertSwapFeeSponsorshipLimitConfigResult(res) => {
                 res
             }
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4586,15 +4682,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpsertSwapFixedRateLimitConfigResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4657,15 +4754,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateTvcAppResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4718,14 +4816,15 @@ impl<S: Stamp> TurnkeyClient<S> {
         result: Option<immutable_activity::Result>,
     ) -> Result<immutable_activity::CreateTvcOperatorResult, TurnkeyClientError> {
         let inner = result
-            .ok_or(TurnkeyClientError::MissingResult)?
+            .ok_or(TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or(TurnkeyClientError::MissingInnerResult)?;
+            .ok_or(TurnkeyClientErrorKind::MissingInnerResult)?;
         match inner {
             immutable_activity::result::Inner::CreateTvcOperatorResult(res) => Ok(res),
-            other => Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+            other => Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                 serde_json::to_string(&other)?,
-            )),
+            )
+            .into()),
         }
     }
     /// Delete a TVC app and all of its deployments
@@ -4755,15 +4854,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteTvcAppAndDeploymentsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4840,15 +4940,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateTvcDeploymentResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4885,15 +4986,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateTvcAppLiveDeploymentResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4928,15 +5030,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteTvcDeploymentResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -4971,15 +5074,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::RestoreTvcDeploymentResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5087,15 +5191,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateTvcManifestApprovalsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5129,15 +5234,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::PostTvcQuorumKeyShareResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5190,14 +5296,15 @@ impl<S: Stamp> TurnkeyClient<S> {
         result: Option<immutable_activity::Result>,
     ) -> Result<immutable_activity::CreateTvcQuorumKeyResult, TurnkeyClientError> {
         let inner = result
-            .ok_or(TurnkeyClientError::MissingResult)?
+            .ok_or(TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or(TurnkeyClientError::MissingInnerResult)?;
+            .ok_or(TurnkeyClientErrorKind::MissingInnerResult)?;
         match inner {
             immutable_activity::result::Inner::CreateTvcQuorumKeyResult(res) => Ok(res),
-            other => Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+            other => Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                 serde_json::to_string(&other)?,
-            )),
+            )
+            .into()),
         }
     }
     /// Re-encrypt TVC Quorum Key share
@@ -5227,15 +5334,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::ReEncryptTvcQuorumKeyShareResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5315,15 +5423,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::SetIpAllowlistResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5358,15 +5467,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::RemoveIpAllowlistResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5400,15 +5510,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::InitImportSecretsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5438,15 +5549,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::ImportSecretsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5476,15 +5588,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::MintJwtResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5514,15 +5627,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteSecretsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5556,15 +5670,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateExternalSignerResultV1(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5598,15 +5713,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteExternalSignerResultV1(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5636,15 +5752,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::ExportSecretsResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5694,15 +5811,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::SparkSignFrostResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5736,15 +5854,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::SparkPrepareTransferResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5778,15 +5897,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::SparkClaimTransferResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5822,15 +5942,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::SparkPrepareLightningReceiveResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5860,15 +5981,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateMfaPolicyResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5898,15 +6020,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateMfaPolicyResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5936,15 +6059,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteMfaPolicyResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -5998,15 +6122,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::CreateSessionProfileResult(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
@@ -6110,15 +6235,16 @@ impl<S: Stamp> TurnkeyClient<S> {
             .await?;
         let inner = activity
             .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
             .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+            .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::EthUndelegate7702Result(res) => res,
             other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
-                ));
+                )
+                .into());
             }
         };
         Ok(ActivityResult {
