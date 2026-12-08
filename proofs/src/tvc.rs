@@ -17,8 +17,9 @@ pub use facts::{
     QuorumResultEvidence, Rejected,
 };
 pub use keys::{
-    BootProofLookupError, OperatorExpectation, P256PublicKey, QuorumExpectation,
-    TvcProvenanceError, VerifiedOperatorKeys, VerifiedOperatorParts, VerifiedQuorumKey,
+    BootProofLookupError, BootProofLookupKind, OperatorExpectation, P256PublicKey,
+    QuorumExpectation, TvcProvenanceError, VerifiedOperatorKeys, VerifiedOperatorParts,
+    VerifiedQuorumKey,
 };
 
 use endorsement::{ParsedAppProof, VerifiedBoot};
@@ -2116,11 +2117,10 @@ mod tests {
             assert!(!format!("{failure:?}").contains("private-backend-sentinel"));
             match (expected_status, failure.source) {
                 (None, TvcProvenanceError::ProofUnavailable) => {}
-                (
-                    Some(expected),
-                    TvcProvenanceError::BootProofLookup(BootProofLookupError::HttpStatus(actual)),
-                ) => {
-                    assert_eq!(actual, expected);
+                (Some(expected), TvcProvenanceError::BootProofLookup(error)) => {
+                    assert!(
+                        matches!(error.kind, BootProofLookupKind::HttpStatus(actual) if actual == expected)
+                    );
                 }
                 (expected, actual) => panic!("unexpected lookup error for {expected:?}: {actual}"),
             }

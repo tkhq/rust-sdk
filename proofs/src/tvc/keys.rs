@@ -1,7 +1,7 @@
 //! Parsed creation expectations and authenticated key outputs.
 
 use std::{collections::HashSet, fmt, str::FromStr};
-use turnkey_client::TurnkeyClientError;
+use turnkey_client::{RequestId, TurnkeyClientError, TurnkeyClientErrorKind};
 use turnkey_enclave_encrypt::QuorumPublicKey;
 use uuid::Uuid;
 
@@ -44,7 +44,23 @@ pub enum TvcProvenanceError {
 /// A bounded, safe cause for failed boot evidence retrieval.
 /// Coordinator response bodies and stamp material are never retained.
 #[derive(Debug, thiserror::Error)]
-pub enum BootProofLookupError {
+#[error("{kind}")]
+pub struct BootProofLookupError {
+    /// The sanitized cause of the lookup failure.
+    pub kind: BootProofLookupKind,
+    request_id: Option<RequestId>,
+}
+
+impl BootProofLookupError {
+    /// The request ID supplied by the failed boot proof response, if any.
+    pub fn request_id(&self) -> Option<&RequestId> {
+        self.request_id.as_ref()
+    }
+}
+
+/// The failure category retained after discarding the response body.
+#[derive(Debug, thiserror::Error)]
+pub enum BootProofLookupKind {
     /// The evidence request failed in transport.
     #[error("boot proof transport failed")]
     Transport,
@@ -55,14 +71,21 @@ pub enum BootProofLookupError {
     #[error("invalid boot proof response")]
     InvalidResponse,
 }
+
 impl From<TurnkeyClientError> for BootProofLookupError {
     fn from(error: TurnkeyClientError) -> Self {
-        match error {
-            TurnkeyClientError::Http(_) => Self::Transport,
-            TurnkeyClientError::UnexpectedHttpStatus(status, _)
-            | TurnkeyClientError::RefusedRedirect(status, _) => Self::HttpStatus(status),
-            _ => Self::InvalidResponse,
-        }
+        let (kind, request_id) = error.into_parts();
+
+        let kind = match kind {
+            TurnkeyClientErrorKind::Http(_) => BootProofLookupKind::Transport,
+            TurnkeyClientErrorKind::UnexpectedHttpStatus(status, _)
+            | TurnkeyClientErrorKind::RefusedRedirect(status, _) => {
+                BootProofLookupKind::HttpStatus(status)
+            }
+            _ => BootProofLookupKind::InvalidResponse,
+        };
+
+        Self { kind, request_id }
     }
 }
 

@@ -4,8 +4,8 @@
 
 use sha2::{Digest as _, Sha256};
 
-use crate::TurnkeyClientError;
 use crate::generated::immutable::models::v1::SignatureScheme;
+use crate::{TurnkeyClientError, TurnkeyClientErrorKind};
 
 #[derive(borsh::BorshSerialize)]
 struct UmpSignature<'a> {
@@ -28,6 +28,6 @@ pub(super) fn digest(
         signature,
     };
     let encoded = borsh::to_vec(&signature)
-        .map_err(|_| TurnkeyClientError::InvalidReceiptStamp("signature encoding failed"))?;
+        .map_err(|_| TurnkeyClientErrorKind::InvalidReceiptStamp("signature encoding failed"))?;
     Ok(Sha256::digest(encoded).into())
 }
