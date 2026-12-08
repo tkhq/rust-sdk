@@ -2,6 +2,7 @@
 name = "turnkey_proofs"
 version = "0.22.0"
 edition = "2024"
+rust-version.workspace = true
 license = "Apache-2.0"
 description = "Utilities to parse and verify Turnkey secure enclave proofs"
 repository = "https://github.com/tkhq/rust-sdk"

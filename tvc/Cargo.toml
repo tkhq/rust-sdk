@@ -2,6 +2,7 @@
 name = "tvc"
 version = "0.22.0"
 edition = "2024"
+rust-version.workspace = true
 license = "Apache-2.0"
 description = "CLI for Turnkey Verifiable Cloud"
 repository = "https://github.com/tkhq/rust-sdk"
@@ -36,6 +37,9 @@ hex = { workspace = true }
 indexmap = { workspace = true }
 inquire = { workspace = true }
 p256 = { workspace = true }
+# The YubiKey PIV certificate path: the yubikey crate and x509-cert 0.2 are
+# built on the p256 0.13 line.
+p256_piv = { package = "p256", version = "0.13.2", default-features = false, features = ["ecdsa"] }
 rand_core = { workspace = true }
 reqwest = { workspace = true }
 serde = { workspace = true }

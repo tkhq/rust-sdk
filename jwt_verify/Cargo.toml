@@ -2,6 +2,7 @@
 name = "turnkey_jwt_verify"
 version = "0.22.0"
 edition = "2024"
+rust-version.workspace = true
 license = "Apache-2.0"
 description = "Strict compact JWS parsing and ES256 verification for Turnkey-signed JWTs"
 repository = "https://github.com/tkhq/rust-sdk"
@@ -19,4 +20,4 @@ serde_json.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
-rand_core.workspace = true
+p256 = { workspace = true, features = ["getrandom"] }

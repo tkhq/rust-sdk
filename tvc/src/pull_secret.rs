@@ -3,7 +3,7 @@ use crate::config::turnkey::{
 };
 use anyhow::{Context, Result, anyhow};
 use chrono::{DateTime, SecondsFormat, Utc};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
+use p256::elliptic_curve::sec1::ToSec1Point;
 use serde::Serialize;
 use serde_json::value::RawValue;
 use turnkey_enclave_encrypt::{P256Public, server::EnclaveEncryptServer};
@@ -94,7 +94,7 @@ pub fn encrypt_pivot_pull_secret(
         .context("failed to decode pivot pull secret encryption public key")?;
     let target_public_key = p256::PublicKey::from_sec1_bytes(&target_public_key_compressed)
         .context("failed to parse pivot pull secret encryption public key")?;
-    let target_public_key_uncompressed = target_public_key.to_encoded_point(false);
+    let target_public_key_uncompressed = target_public_key.to_sec1_point(false);
     let target_public_key = P256Public(
         target_public_key_uncompressed
             .as_bytes()
@@ -146,7 +146,7 @@ mod tests {
             hex::decode(LOCALHOST_PULL_SECRET_ENCRYPTION_PUBLIC_KEY).unwrap();
         let public_key_uncompressed = p256::PublicKey::from_sec1_bytes(&public_key_compressed)
             .unwrap()
-            .to_encoded_point(false)
+            .to_sec1_point(false)
             .to_bytes()
             .to_vec();
         let target_public =
@@ -205,7 +205,7 @@ mod tests {
         )
         .unwrap();
         let target_public =
-            <Kem as KemTrait>::PublicKey::from_bytes(public.to_encoded_point(false).as_bytes())
+            <Kem as KemTrait>::PublicKey::from_bytes(public.to_sec1_point(false).as_bytes())
                 .unwrap();
         let signing = p256::ecdsa::SigningKey::from_slice(&private_key_bytes).unwrap();
         let mut client = EnclaveEncryptClient::from_enclave_auth_key_and_target_key(

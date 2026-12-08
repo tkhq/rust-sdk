@@ -6,7 +6,7 @@ use crate::client::AuthenticatedClient;
 use crate::config::turnkey::{Config, HostedOperatorRecord};
 use crate::pair::{Signer, SignerFuture};
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
+use p256::elliptic_curve::sec1::ToSec1Point;
 use std::ops::Deref;
 use std::str::FromStr;
 use turnkey_client::{
@@ -105,8 +105,8 @@ impl OperatorKeyPair {
         const COMPOSITE_PUBLIC_KEY_LEN: usize = 130;
 
         let mut composite = Vec::with_capacity(COMPOSITE_PUBLIC_KEY_LEN);
-        composite.extend_from_slice(self.encrypt.deref().0.to_encoded_point(false).as_bytes());
-        composite.extend_from_slice(self.sign.deref().0.to_encoded_point(false).as_bytes());
+        composite.extend_from_slice(self.encrypt.deref().0.to_sec1_point(false).as_bytes());
+        composite.extend_from_slice(self.sign.deref().0.to_sec1_point(false).as_bytes());
         composite
     }
 }

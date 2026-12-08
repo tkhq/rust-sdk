@@ -310,7 +310,7 @@ pub(crate) mod tests {
     use crate::rfc9530;
     use p256::ecdsa::signature::Signer;
     use p256::ecdsa::{Signature, SigningKey};
-    use rand_core::OsRng;
+    use p256::elliptic_curve::Generate as _;
     use serde_json::{Value, json};
     use turnkey_jwt_verify::{ProtectedHeader, VerificationKey};
 
@@ -322,8 +322,8 @@ pub(crate) mod tests {
 
     impl TestKey {
         pub(crate) fn new() -> Self {
-            let key = SigningKey::random(&mut OsRng);
-            let point = key.verifying_key().to_encoded_point(false);
+            let key = SigningKey::generate();
+            let point = key.verifying_key().to_sec1_point(false);
             let (Some(x), Some(y)) = (point.x(), point.y()) else {
                 panic!("an uncompressed point has both coordinates");
             };
