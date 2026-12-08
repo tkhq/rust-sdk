@@ -4570,6 +4570,7 @@ dependencies = [
 name = "turnkey_enclave_encrypt"
 version = "0.22.0"
 dependencies = [
+ "base64 0.22.1",
  "bs58",
  "hex",
  "hpke",

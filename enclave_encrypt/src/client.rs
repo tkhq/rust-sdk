@@ -1,10 +1,10 @@
 //! Enclave Encrypt Client
 use crate::{
-    ClientSendMsg, DATA_VERSION, Kem, ML_KEM_1024_P384_DATA_VERSION, P256Public, ServerSendData,
-    ServerSendMsg, ServerSendMsgV0, ServerSendMsgV1, ServerTargetData, ServerTargetMsg,
-    ServerTargetMsgV0, ServerTargetMsgV1, TURNKEY_HPKE_INFO, TargetKeyPair, decompress_p256_public,
-    encrypt, errors::EnclaveEncryptError, purpose_binding, quorum_public_key::QuorumPublicKey,
-    verify_envelope,
+    ClientSendMsg, Kem, P256Public, ServerSendData, ServerSendMsg, ServerSendMsgV0,
+    ServerSendMsgV1, ServerTargetData, ServerTargetMsg, ServerTargetMsgV0, ServerTargetMsgV1,
+    TURNKEY_HPKE_INFO, TargetKeyPair, V1_DATA_VERSION, V2_DATA_VERSION, V2EncryptionScheme,
+    decompress_p256_public, encrypt, errors::EnclaveEncryptError, purpose_binding,
+    quorum_public_key::QuorumPublicKey, verify_envelope, version_from_scheme,
 };
 use hpke::kem::MlKem1024P384;
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
@@ -459,7 +459,7 @@ impl EnclaveEncryptClient {
         let msg: ServerTargetMsg = serde_json::from_slice(msg_bytes)
             .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
-        let (ciphertext, encapped_public) = match msg.version.as_deref() {
+        let (ciphertext, encapped_public, scheme) = match msg.version.as_deref() {
             None => {
                 let msg_v0: ServerTargetMsgV0 = serde_json::from_slice(msg_bytes)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
@@ -471,9 +471,11 @@ impl EnclaveEncryptClient {
                     .verify(&*msg_v0.target_public, &signature)
                     .map_err(|_| EnclaveEncryptError::ServerTargetSignatureVerificationFail)?;
 
-                encrypt_to_target::<Kem>(&*msg_v0.target_public, plaintext, purpose_binding)?
+                let (ciphertext, encapped_public) =
+                    encrypt_to_target::<Kem>(&*msg_v0.target_public, plaintext, purpose_binding)?;
+                (ciphertext, encapped_public, None)
             }
-            Some(version @ (DATA_VERSION | ML_KEM_1024_P384_DATA_VERSION)) => {
+            Some(version @ (V1_DATA_VERSION | V2_DATA_VERSION)) => {
                 let msg_v1: ServerTargetMsgV1 = serde_json::from_slice(msg_bytes)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
@@ -489,6 +491,11 @@ impl EnclaveEncryptClient {
                 let parsed_data = serde_json::from_slice::<ServerTargetData>(&msg_v1.data)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
+                // `version` is outside the signed `data`, so it must agree with the signed `scheme`
+                if version != version_from_scheme(parsed_data.scheme) {
+                    return Err(EnclaveEncryptError::InvalidDataVersion);
+                }
+
                 if !parsed_data.organization_id.eq(organization_id) {
                     return Err(EnclaveEncryptError::InvalidOrganization);
                 }
@@ -497,24 +504,25 @@ impl EnclaveEncryptClient {
                     return Err(EnclaveEncryptError::InvalidUser);
                 }
 
-                if version == ML_KEM_1024_P384_DATA_VERSION {
-                    encrypt_to_target::<MlKem1024P384>(
+                let (ciphertext, encapped_public) = match parsed_data.scheme {
+                    None => encrypt_to_target::<Kem>(
                         &parsed_data.target_public,
                         plaintext,
                         purpose_binding,
-                    )?
-                } else {
-                    encrypt_to_target::<Kem>(
+                    )?,
+                    Some(V2EncryptionScheme::MlKem1024P384) => encrypt_to_target::<MlKem1024P384>(
                         &parsed_data.target_public,
                         plaintext,
                         purpose_binding,
-                    )?
-                }
+                    )?,
+                };
+                (ciphertext, encapped_public, parsed_data.scheme)
             }
             Some(_) => return Err(EnclaveEncryptError::InvalidDataVersion),
         };
 
         Ok(ClientSendMsg {
+            scheme,
             encapped_public,
             ciphertext,
         })
@@ -529,18 +537,7 @@ impl EnclaveEncryptClient {
         let msg: ServerSendMsg = serde_json::from_slice(msg_bytes)
             .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
-        // A target key pair only decrypts bundles of its own scheme. `v0` bundles have no version
-        // and use P-256, like `v1.0.0`.
-        let scheme_version = msg.version.as_deref().unwrap_or(DATA_VERSION);
-        if self
-            .target
-            .data_version()
-            .is_some_and(|version| version != scheme_version)
-        {
-            return Err(EnclaveEncryptError::InvalidDataVersion);
-        }
-
-        let (encapped_public, ciphertext) = match msg.version.as_deref() {
+        let (encapped_public, ciphertext, scheme) = match msg.version.as_deref() {
             None => {
                 let msg_v0: ServerSendMsgV0 = serde_json::from_slice(msg_bytes)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
@@ -552,9 +549,9 @@ impl EnclaveEncryptClient {
                     .verify(&*msg_v0.encapped_public, &signature)
                     .map_err(|_| EnclaveEncryptError::ServerEncappedKeySignatureVerificationFail)?;
 
-                (msg_v0.encapped_public.to_vec(), msg_v0.ciphertext)
+                (msg_v0.encapped_public.to_vec(), msg_v0.ciphertext, None)
             }
-            Some(DATA_VERSION | ML_KEM_1024_P384_DATA_VERSION) => {
+            Some(version @ (V1_DATA_VERSION | V2_DATA_VERSION)) => {
                 let msg_v1: ServerSendMsgV1 = serde_json::from_slice(msg_bytes)
                     .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
 
@@ -568,18 +565,28 @@ impl EnclaveEncryptClient {
                 )?;
 
                 let parsed_data = serde_json::from_slice::<ServerSendData>(&msg_v1.data)
-                    .map_err(|_| EnclaveEncryptError::FailedToSerializeData)?;
+                    .map_err(|_| EnclaveEncryptError::FailedToDeserializeData)?;
+
+                // `version` is outside the signed `data`, so it must agree with the signed `scheme`
+                if version != version_from_scheme(parsed_data.scheme) {
+                    return Err(EnclaveEncryptError::InvalidDataVersion);
+                }
 
                 if !parsed_data.organization_id.eq(organization_id) {
                     return Err(EnclaveEncryptError::InvalidOrganization);
                 }
 
-                (parsed_data.encapped_public, parsed_data.ciphertext)
+                (
+                    parsed_data.encapped_public,
+                    parsed_data.ciphertext,
+                    parsed_data.scheme,
+                )
             }
             Some(_) => return Err(EnclaveEncryptError::InvalidDataVersion),
         };
 
         self.target.decrypt(
+            scheme,
             &encapped_public,
             &ciphertext,
             &[],
@@ -606,6 +613,7 @@ impl EnclaveEncryptClient {
 
         let encapped_public = decompress_p256_public(raw_encapped)?;
         self.target.decrypt(
+            None,
             &encapped_public,
             ciphertext,
             &[],
@@ -620,11 +628,6 @@ fn encrypt_to_target<K: KemTrait>(
     plaintext: &[u8],
     purpose_binding: &[u8],
 ) -> Result<(Vec<u8>, Vec<u8>), EnclaveEncryptError> {
-    if target_public.len() != K::PublicKey::size() {
-        // If this happens it means the bundle likely declared the wrong scheme for the key
-        return Err(EnclaveEncryptError::InvalidDataVersion);
-    }
-
     let receiver_public = K::PublicKey::from_bytes(target_public)
         .map_err(EnclaveEncryptError::InvalidServerTarget)?;
     let (ciphertext, encapped_public) = encrypt::<K>(
@@ -665,6 +668,7 @@ impl ReusableEnclaveEncryptClientSend {
             encrypt::<Kem>(&receiver_public, plaintext, TURNKEY_HPKE_INFO, &[])?;
 
         Ok(ClientSendMsg {
+            scheme: None,
             encapped_public: encapped_public.to_bytes().to_vec(),
             ciphertext,
         })
@@ -681,6 +685,7 @@ impl From<QuorumPublicKey> for ReusableEnclaveEncryptClientSend {
 #[allow(clippy::unwrap_used)]
 mod test {
     use crate::server::EnclaveEncryptServer;
+    use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 
     use super::*;
 
@@ -1105,6 +1110,24 @@ mod test {
         serde_json::to_string(&enclave.publish_target().unwrap()).unwrap()
     }
 
+    /// Util function to edit the signed `data` of `bundle` and re-sign it.
+    fn edit_signed_v2_bundle(
+        bundle: &str,
+        edit: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>),
+    ) -> String {
+        let mut envelope: serde_json::Value = serde_json::from_str(bundle).unwrap();
+        let encoded_data = envelope["data"].as_str().unwrap();
+        let mut data: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(encoded_data).unwrap()).unwrap();
+        edit(&mut data);
+        let data_bytes = serde_json::to_vec(&data).unwrap();
+        let (data_signature, _) =
+            crate::sign_envelope(&test_quorum_private_key(), &data_bytes).unwrap();
+        envelope["data"] = URL_SAFE_NO_PAD.encode(&data_bytes).into();
+        envelope["dataSignature"] = serde_json::to_value(data_signature).unwrap();
+        envelope.to_string()
+    }
+
     #[test]
     fn ml_kem_1024_p384_export_private_key_round_trips() {
         let mut customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key()).unwrap();
@@ -1131,20 +1154,22 @@ mod test {
     }
 
     #[test]
-    fn ml_kem_1024_p384_export_bundle_has_v2_version_and_key_sizes() {
+    fn ml_kem_1024_p384_export_bundle_encodes_bytes_as_base64url() {
         let customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key()).unwrap();
-
-        let bundle: ServerSendMsgV1 = serde_json::from_str(&ml_kem_1024_p384_export_bundle(
+        let bundle: serde_json::Value = serde_json::from_str(&ml_kem_1024_p384_export_bundle(
             &customer,
             &example_credential(),
         ))
         .unwrap();
+        let encoded_data = bundle["data"].as_str().unwrap();
+        let data: serde_json::Value =
+            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(encoded_data).unwrap()).unwrap();
+        let encapped_public = data["encappedPublic"].as_str().unwrap();
 
-        let data: ServerSendData = serde_json::from_slice(&bundle.data).unwrap();
-
-        assert_eq!(bundle.version, "v2.0.0");
+        assert_eq!(bundle["version"], "v2.0.0");
+        assert_eq!(data["scheme"], "MLKEM1024-P384");
+        assert_eq!(URL_SAFE_NO_PAD.decode(encapped_public).unwrap().len(), 1665);
         assert_eq!(customer.target_public_key().unwrap().len(), 2 * 1665);
-        assert_eq!(data.encapped_public.len(), 1665);
     }
 
     // Also pins the key derivation: input key material persisted by a released version must
@@ -1244,7 +1269,7 @@ mod test {
             p256_customer
                 .decrypt_private_key(bundle, "org-id")
                 .unwrap_err(),
-            EnclaveEncryptError::InvalidDataVersion
+            EnclaveEncryptError::SchemeMismatch
         );
     }
 
@@ -1270,7 +1295,63 @@ mod test {
             ml_kem_1024_p384_customer
                 .decrypt_private_key(serde_json::to_string(&bundle).unwrap(), "org-id")
                 .unwrap_err(),
+            EnclaveEncryptError::SchemeMismatch
+        );
+    }
+
+    #[test]
+    fn ml_kem_1024_p384_export_bundle_relabeled_v1_is_rejected() {
+        let mut customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key()).unwrap();
+        let mut bundle: ServerSendMsgV1 = serde_json::from_str(&ml_kem_1024_p384_export_bundle(
+            &customer,
+            &example_credential(),
+        ))
+        .unwrap();
+        bundle.version = V1_DATA_VERSION.to_string();
+
+        assert_eq!(
+            customer
+                .decrypt_private_key(serde_json::to_string(&bundle).unwrap(), "org-id")
+                .unwrap_err(),
             EnclaveEncryptError::InvalidDataVersion
+        );
+    }
+
+    #[test]
+    fn v2_export_bundle_holding_v1_data_is_rejected() {
+        let mut customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key()).unwrap();
+        let bundle = edit_signed_v2_bundle(
+            &ml_kem_1024_p384_export_bundle(&customer, &example_credential()),
+            |data| {
+                data.remove("scheme");
+                for field in ["encappedPublic", "ciphertext"] {
+                    let bytes = URL_SAFE_NO_PAD
+                        .decode(data[field].as_str().unwrap())
+                        .unwrap();
+                    data.insert(field.to_string(), hex::encode(bytes).into());
+                }
+            },
+        );
+
+        assert_eq!(
+            customer.decrypt_private_key(bundle, "org-id").unwrap_err(),
+            EnclaveEncryptError::InvalidDataVersion
+        );
+    }
+
+    #[test]
+    fn v2_export_bundle_with_unknown_scheme_is_rejected() {
+        let mut customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key()).unwrap();
+        let bundle = edit_signed_v2_bundle(
+            &ml_kem_1024_p384_export_bundle(&customer, &example_credential()),
+            |data| {
+                data.insert("scheme".to_string(), "MLKEM768-P256".into());
+            },
+        );
+
+        assert_eq!(
+            customer.decrypt_private_key(bundle, "org-id").unwrap_err(),
+            EnclaveEncryptError::FailedToDeserializeData
         );
     }
 
@@ -1298,6 +1379,49 @@ mod test {
                 .unwrap(),
             example_credential(),
         );
+    }
+
+    #[test]
+    fn ml_kem_1024_p384_import_bundle_encodes_bytes_as_base64url() {
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_ml_kem_1024_p384(
+            test_quorum_private_key(),
+            "org-id".to_string(),
+            Some("user-id".to_string()),
+        );
+        let bundle: serde_json::Value =
+            serde_json::from_str(&ml_kem_1024_p384_import_bundle(&enclave)).unwrap();
+        let encoded_data = bundle["data"].as_str().unwrap();
+        let data: serde_json::Value =
+            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(encoded_data).unwrap()).unwrap();
+        let target_public = data["targetPublic"].as_str().unwrap();
+
+        assert_eq!(bundle["version"], "v2.0.0");
+        assert_eq!(data["scheme"], "MLKEM1024-P384");
+        assert_eq!(URL_SAFE_NO_PAD.decode(target_public).unwrap().len(), 1665);
+    }
+
+    #[test]
+    fn ml_kem_1024_p384_import_message_names_its_scheme_and_encodes_bytes_as_base64url() {
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_ml_kem_1024_p384(
+            test_quorum_private_key(),
+            "org-id".to_string(),
+            Some("user-id".to_string()),
+        );
+        let encrypted_wallet = ImportClient::new(&test_quorum_public_key())
+            .unwrap()
+            .encrypt_wallet_with_bundle(
+                "remember wallet wallet remember",
+                ml_kem_1024_p384_import_bundle(&enclave),
+                "org-id",
+                "user-id",
+            )
+            .unwrap();
+        let message: serde_json::Value = serde_json::from_str(&encrypted_wallet).unwrap();
+        let encapped_public = message["encappedPublic"].as_str().unwrap();
+
+        assert_eq!(message["version"], "v2.0.0");
+        assert_eq!(message["scheme"], "MLKEM1024-P384");
+        assert_eq!(URL_SAFE_NO_PAD.decode(encapped_public).unwrap().len(), 1665);
     }
 
     #[test]
@@ -1368,10 +1492,10 @@ mod test {
             Some("user-id".to_string()),
         );
         let mut bundle = enclave.publish_target().unwrap();
-        bundle.version = DATA_VERSION.to_string();
+        bundle.version = V1_DATA_VERSION.to_string();
 
-        // `version` is outside the signed `data`. The signed MLKEM1024-P384 target key doesn't
-        // fit a `v1.0.0` bundle, so relabeling can't downgrade the scheme.
+        // `version` is outside the signed `data`, but must agree with the signed `scheme`, so
+        // relabeling can't downgrade the scheme.
         assert_eq!(
             ImportClient::new(&test_quorum_public_key())
                 .unwrap()
@@ -1383,6 +1507,31 @@ mod test {
                 )
                 .unwrap_err(),
             EnclaveEncryptError::InvalidDataVersion
+        );
+    }
+
+    #[test]
+    fn v2_import_bundle_with_unknown_scheme_is_rejected() {
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_ml_kem_1024_p384(
+            test_quorum_private_key(),
+            "org-id".to_string(),
+            Some("user-id".to_string()),
+        );
+        let bundle = edit_signed_v2_bundle(&ml_kem_1024_p384_import_bundle(&enclave), |data| {
+            data.insert("scheme".to_string(), "MLKEM768-P256".into());
+        });
+
+        assert_eq!(
+            ImportClient::new(&test_quorum_public_key())
+                .unwrap()
+                .encrypt_wallet_with_bundle(
+                    "remember wallet wallet remember",
+                    bundle,
+                    "org-id",
+                    "user-id"
+                )
+                .unwrap_err(),
+            EnclaveEncryptError::FailedToDeserializeData
         );
     }
 }

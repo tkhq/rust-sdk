@@ -7,9 +7,9 @@ use std::mem;
 use zeroize::Zeroizing;
 
 use crate::{
-    ClientSendMsg, DATA_VERSION, Kem, ML_KEM_1024_P384_DATA_VERSION, P256Public, ServerSendData,
-    ServerSendMsgV1, ServerTargetData, ServerTargetMsgV1, TURNKEY_HPKE_INFO, TargetKeyPair,
-    compress_p256_public, decrypt, encrypt, errors::EnclaveEncryptError, sign_envelope,
+    ClientSendMsg, Kem, P256Public, ServerSendData, ServerSendMsgV1, ServerTargetData,
+    ServerTargetMsgV1, TURNKEY_HPKE_INFO, TargetKeyPair, V2EncryptionScheme, compress_p256_public,
+    decrypt, encrypt, errors::EnclaveEncryptError, sign_envelope, version_from_scheme,
 };
 
 /// An instance of the server side for `EnclaveEncrypt`. This should only be used for either
@@ -82,7 +82,7 @@ impl EnclaveEncryptServer {
         client_target: &P256Public,
         plaintext: &[u8],
     ) -> Result<ServerSendMsgV1, EnclaveEncryptError> {
-        self.encrypt_to::<Kem>(DATA_VERSION, &**client_target, plaintext)
+        self.encrypt_to::<Kem>(None, &**client_target, plaintext)
     }
 
     /// Encrypt a message to `client_target`, an `MLKEM1024-P384` public key, in a `v2.0.0` export
@@ -92,12 +92,16 @@ impl EnclaveEncryptServer {
         client_target: &[u8],
         plaintext: &[u8],
     ) -> Result<ServerSendMsgV1, EnclaveEncryptError> {
-        self.encrypt_to::<MlKem1024P384>(ML_KEM_1024_P384_DATA_VERSION, client_target, plaintext)
+        self.encrypt_to::<MlKem1024P384>(
+            Some(V2EncryptionScheme::MlKem1024P384),
+            client_target,
+            plaintext,
+        )
     }
 
     fn encrypt_to<K: KemTrait>(
         &self,
-        version: &str,
+        scheme: Option<V2EncryptionScheme>,
         client_target: &[u8],
         plaintext: &[u8],
     ) -> Result<ServerSendMsgV1, EnclaveEncryptError> {
@@ -110,6 +114,7 @@ impl EnclaveEncryptServer {
             encapped_public: encapped_public.to_bytes().to_vec(),
             ciphertext,
             organization_id: self.organization_id.clone(),
+            scheme,
         };
         let data_bytes = serde_json::to_string(&data)
             .map_err(|_| EnclaveEncryptError::FailedToSerializeData)?
@@ -117,7 +122,7 @@ impl EnclaveEncryptServer {
         let (data_signature, enclave_quorum_public) =
             sign_envelope(&self.enclave_auth_key, &data_bytes)?;
         Ok(ServerSendMsgV1 {
-            version: version.to_string(),
+            version: version_from_scheme(scheme).to_string(),
             data: data_bytes,
             data_signature,
             enclave_quorum_public,
@@ -171,18 +176,15 @@ impl EnclaveEncryptServer {
                 .ok_or(EnclaveEncryptError::ServerAlreadyUsedToDecrypt)?,
             organization_id: self.organization_id.clone(),
             user_id,
+            scheme: self.target.scheme(),
         };
         let data_bytes = serde_json::to_string(&data)
             .map_err(|_| EnclaveEncryptError::FailedToSerializeData)?
             .into_bytes();
         let (data_signature, enclave_quorum_public) =
             sign_envelope(&self.enclave_auth_key, &data_bytes)?;
-        let version = self
-            .target
-            .data_version()
-            .ok_or(EnclaveEncryptError::ServerAlreadyUsedToDecrypt)?;
         Ok(ServerTargetMsgV1 {
-            version: version.to_string(),
+            version: version_from_scheme(data.scheme).to_string(),
             data: data_bytes,
             data_signature,
             enclave_quorum_public,
@@ -229,6 +231,7 @@ impl EnclaveEncryptServerRecv {
     ) -> Result<Zeroizing<Vec<u8>>, EnclaveEncryptError> {
         self.target
             .decrypt(
+                msg.scheme,
                 &msg.encapped_public,
                 &msg.ciphertext,
                 purpose_binding,
@@ -253,6 +256,9 @@ pub struct ReusableEnclaveEncryptServerRecv {
 impl ReusableEnclaveEncryptServerRecv {
     /// Decrypt a message from a client.
     pub fn decrypt(&self, msg: &ClientSendMsg) -> Result<Vec<u8>, EnclaveEncryptError> {
+        if msg.scheme.is_some() {
+            return Err(EnclaveEncryptError::SchemeMismatch);
+        }
         let encapped_public = <Kem as KemTrait>::EncappedKey::from_bytes(&msg.encapped_public)
             .map_err(EnclaveEncryptError::InvalidEncappedKey)?;
 
@@ -376,6 +382,53 @@ mod tests {
             receiver.decrypt(&encrypted).unwrap(),
             ML_KEM_1024_P384_PLAINTEXT_MSG
         );
+    }
+
+    #[test]
+    fn ml_kem_1024_p384_receiver_key_rejects_p256_message() {
+        let mut receiver: EnclaveEncryptServerRecv =
+            serde_json::from_str(ML_KEM_1024_P384_RECEIVER_KEY).unwrap();
+
+        assert_eq!(
+            receiver
+                .decrypt(&serde_json::from_str(ENCRYPTED_MSG).unwrap())
+                .unwrap_err(),
+            EnclaveEncryptError::SchemeMismatch
+        );
+    }
+
+    #[test]
+    fn p256_receiver_key_rejects_ml_kem_1024_p384_message() {
+        let mut receiver: EnclaveEncryptServerRecv = serde_json::from_str(RECEIVER_KEY).unwrap();
+
+        assert_eq!(
+            receiver
+                .decrypt(&serde_json::from_str(ML_KEM_1024_P384_ENCRYPTED_MSG).unwrap())
+                .unwrap_err(),
+            EnclaveEncryptError::SchemeMismatch
+        );
+    }
+
+    #[test]
+    fn reusable_receiver_rejects_ml_kem_1024_p384_message() {
+        let receiver: ReusableEnclaveEncryptServerRecv = (&qos_p256::P256Pair::generate().unwrap())
+            .try_into()
+            .unwrap();
+
+        assert_eq!(
+            receiver
+                .decrypt(&serde_json::from_str(ML_KEM_1024_P384_ENCRYPTED_MSG).unwrap())
+                .unwrap_err(),
+            EnclaveEncryptError::SchemeMismatch
+        );
+    }
+
+    #[test]
+    fn client_message_with_version_but_no_scheme_fails_to_parse() {
+        let mut message: serde_json::Value = serde_json::from_str(ENCRYPTED_MSG).unwrap();
+        message["version"] = "v2.0.0".into();
+
+        assert!(serde_json::from_value::<ClientSendMsg>(message).is_err());
     }
 
     #[test]
