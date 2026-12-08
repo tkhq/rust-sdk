@@ -83,23 +83,23 @@ let encrypted_wallet = client.encrypt_wallet_with_bundle(
 
 ### Post-quantum export and import
 
-`v2.0.0` bundles are encrypted with a post-quantum hybrid KEM (see [post-quantum bundles](#post-quantum-bundles-v200)).
+`v2.0.0` bundles are encrypted with a post-quantum KEM (see [post-quantum bundles](#post-quantum-bundles-v200)).
 
 `ImportClient` encrypts to a `v2.0.0` import bundle with the post-quantum scheme, so the import code above works unchanged.
 
-To export, create the client with `ExportClient::new_ml_kem_1024_p384`. Its target public key asks the enclave for a `v2.0.0` bundle.
+To export, create the client with `ExportClient::new_ml_kem_1024`. Its target public key asks the enclave for a `v2.0.0` bundle.
 
 ```rust,no_run
 use turnkey_enclave_encrypt::{ExportClient, QuorumPublicKey};
 
-let mut client = ExportClient::new_ml_kem_1024_p384(&QuorumPublicKey::production_signer())
+let mut client = ExportClient::new_ml_kem_1024(&QuorumPublicKey::production_signer())
     .expect("production quorum key is valid");
 let target_public_key = client.target_public_key(); // use in EXPORT_WALLET or EXPORT_PRIVATE_KEY params
 
 let wallet_mnemonic_phrase = client.decrypt_wallet_mnemonic_phrase("<bundle>", "<organization id>");
 ```
 
-If the export finishes in a later process, persist at least 32 bytes of random input key material and build the client from it with `ExportClient::dangerous_from_bytes_ml_kem_1024_p384` both times. Decrypt at most one bundle per input key material.
+If the export finishes in a later process, persist at least 64 bytes of random input key material and build the client from it with `ExportClient::dangerous_from_bytes_ml_kem_1024` both times. Decrypt at most one bundle per input key material.
 
 ## Running test
 
@@ -155,27 +155,27 @@ Note there is no mechanism to prevent a faulty client from resubmitting the same
 
 ### Post-quantum bundles (`v2.0.0`)
 
-`v2.0.0` export and import bundles follow the protocol flow above. The JSON envelope has the same fields as in `v1.0.0`: `version`, `data`, `dataSignature` and `enclaveQuorumPublic`. `version` is `v2.0.0`, and the signed `data` adds a `scheme` field containing the encryption scheme (e.g. `MLKEM1024-P384`).
+`v2.0.0` export and import bundles follow the protocol flow above. The JSON envelope has the same fields as in `v1.0.0`: `version`, `data`, `dataSignature` and `enclaveQuorumPublic`. `version` is `v2.0.0`, and the signed `data` adds a `scheme` field containing the encryption scheme (e.g. `ML-KEM-1024`).
 
 `v2.0.0` messages encode bytes as unpadded base64url ([RFC 4648](https://www.rfc-editor.org/rfc/rfc4648#section-5)) instead of hex to minimize size. `dataSignature` and `enclaveQuorumPublic` stay hex. The import messages from client to enclave also have a `version` and `scheme`.
 
 ```json
-{"version":"v2.0.0","scheme":"MLKEM1024-P384","encappedPublic":"<base64url>","ciphertext":"<base64url>"}
+{"version":"v2.0.0","scheme":"ML-KEM-1024","encappedPublic":"<base64url>","ciphertext":"<base64url>"}
 ```
 
 An import message without `version` is hex-encoded and uses P-256.
 
 Clients should reject a `v2.0.0` bundle if it doesn't have an explict `scheme`, or a `scheme` they don't know. The holder of the target key decides the scheme, because HPKE binds the KEM to its key schedule. A message can't decrypt under another scheme, regardless of what its `scheme` might say. Having `scheme` and `version` is useful as parsing hints, to produce better error messages.
 
-The only scheme is `MLKEM1024-P384`, which fixes this HPKE configuration:
+The only scheme is `ML-KEM-1024`, which fixes this HPKE configuration:
 
-* KEM: `MLKEM1024-P384` ([KEM ID `0x0051`](https://www.iana.org/assignments/hpke/hpke.xhtml#hpke-kem-ids), from [draft-ietf-hpke-pq-04](https://datatracker.ietf.org/doc/html/draft-ietf-hpke-pq-04), as implemented by [`hpke` 0.15.2](https://docs.rs/hpke/0.15.2/src/hpke/kem/mlkem_nistp.rs.html)). This is a hybrid of ML-KEM-1024 and P-384 ECDH. It keeps the ciphertext confidential while either one is unbroken.
+* KEM: `ML-KEM-1024` ([KEM ID `0x0042`](https://www.iana.org/assignments/hpke/hpke.xhtml#hpke-kem-ids), from [draft-ietf-hpke-pq-04 section 3](https://datatracker.ietf.org/doc/html/draft-ietf-hpke-pq-04#section-3), as implemented by [`hpke` 0.15.2](https://docs.rs/hpke/0.15.2/src/hpke/kem/mlkem.rs.html))
 * KDF: `KDF_HKDF_SHA256`
 * AEAD: `AEAD_AES256GCM`
 * INFO: `b"turnkey_hpke"`
 * ADDITIONAL ASSOCIATED DATA: `EncappedPublicKey||ReceiverPublicKey||PurposeBinding`, as in `v1.0.0`
 
-The target public key and the encapsulated key are both 1665 bytes.
+The target public key and the encapsulated key are both 1568 bytes.
 
 The quorum key still signs bundles with ECDSA P-256. A quantum attacker could forge these signatures only while the flow is in progress. Recorded bundles stay confidential.
 
