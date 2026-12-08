@@ -600,7 +600,7 @@ impl<S: Stamp> TurnkeyClient<S> {
             .iter()
             .map(|kv| (kv.key.as_str(), kv.value.as_str()))
             .collect();
-        let secret_payload = ImportClient::new(signer_quorum_public_key).encrypt_secret_bundle(
+        let secret_payload = ImportClient::new(signer_quorum_public_key)?.encrypt_secret_bundle(
             &plaintext,
             &target,
             &organization_id,
@@ -651,7 +651,7 @@ impl<S: Stamp> TurnkeyClient<S> {
         let mut recipients = Vec::with_capacity(secret_ids.len());
         let mut secrets = Vec::with_capacity(secret_ids.len());
         for secret_id in secret_ids {
-            let recipient = ExportClient::new(signer_quorum_public_key);
+            let recipient = ExportClient::new(signer_quorum_public_key)?;
             secrets.push(ExportSecretParams {
                 secret_id: secret_id.as_ref().to_string(),
                 target_public_key: recipient.target_public_key()?,

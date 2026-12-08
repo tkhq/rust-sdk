@@ -72,7 +72,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     );
 
     // Export our wallet using `ExportClient`
-    let mut export_client = ExportClient::new(&QuorumPublicKey::production_signer());
+    let mut export_client = ExportClient::new(&QuorumPublicKey::production_signer())?;
     let export_wallet_result = client
         .export_wallet(
             organization_id.clone(),

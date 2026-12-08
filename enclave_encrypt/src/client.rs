@@ -88,33 +88,26 @@ pub struct ExportClient {
 impl ExportClient {
     /// Creates a new Export client. Takes in a Quorum public key (use `QuorumPublicKey::production_signer()`)
     ///
-    /// # Panics
-    /// Not expected, unless you are using an invalid quorum key
-    #[must_use]
-    pub fn new(quorum_public_key: &QuorumPublicKey) -> Self {
-        let verifying_key = quorum_public_key
-            .verifying_key()
-            .expect("quorum public key should yield a valid verifying key");
-        let encrypt_client = EnclaveEncryptClient::from_enclave_auth_key(verifying_key);
-        Self { encrypt_client }
+    /// Returns `InvalidVerifyingKeyBytes` if the quorum key's signing half isn't a valid P-256
+    /// public key.
+    pub fn new(quorum_public_key: &QuorumPublicKey) -> Result<Self, EnclaveEncryptError> {
+        let encrypt_client =
+            EnclaveEncryptClient::from_enclave_auth_key(quorum_public_key.verifying_key()?);
+        Ok(Self { encrypt_client })
     }
 
     /// Like [`Self::new`], with an `MLKEM1024-P384` target key: the enclave encrypts to it in a
-    /// `v2.0.0` export bundle.
-    ///
-    /// # Panics
-    /// Not expected, unless you are using an invalid quorum key
-    #[must_use]
-    pub fn new_ml_kem_1024_p384(quorum_public_key: &QuorumPublicKey) -> Self {
-        let verifying_key = quorum_public_key
-            .verifying_key()
-            .expect("quorum public key should yield a valid verifying key");
+    /// `v2.0.0` export bundle. Returns `InvalidVerifyingKeyBytes` if the quorum key's signing half
+    /// isn't a valid P-256 public key.
+    pub fn new_ml_kem_1024_p384(
+        quorum_public_key: &QuorumPublicKey,
+    ) -> Result<Self, EnclaveEncryptError> {
         let (target_private, _) = MlKem1024P384::gen_keypair();
         let encrypt_client = EnclaveEncryptClient {
-            enclave_auth_key: verifying_key,
+            enclave_auth_key: quorum_public_key.verifying_key()?,
             target: TargetKeyPair::ml_kem_1024_p384(target_private),
         };
-        Self { encrypt_client }
+        Ok(Self { encrypt_client })
     }
 
     /// Note that these private bytes are NOT the same as the private key bytes of the target key pair.
@@ -126,29 +119,27 @@ impl ExportClient {
     /// Indeed, enclave-to-end-user secure channels assume that encryption is "one-shot". After decryption is done, the key should not be reused.
     /// You may use this interface to allow for ikm persistence and loading if it's not realistic or convenient to hold ikm in memory between initialization and decryption.
     ///
-    /// # Panics
-    /// Not expected, unless you are using an invalid quorum key
+    /// Returns `InvalidVerifyingKeyBytes` if the quorum key's signing half isn't a valid P-256
+    /// public key.
     pub fn dangerous_from_bytes<B: AsRef<[u8]>>(
         private: B,
         quorum_public_key: &QuorumPublicKey,
-    ) -> Self {
+    ) -> Result<Self, EnclaveEncryptError> {
         let (pair_private_key, pair_public_key) = Kem::derive_keypair(private.as_ref());
         let encrypt_client = EnclaveEncryptClient::from_enclave_auth_key_and_target_key(
-            quorum_public_key
-                .verifying_key()
-                .expect("quorum public key should yield a valid verifying key"),
+            quorum_public_key.verifying_key()?,
             pair_public_key,
             pair_private_key,
         );
-        Self { encrypt_client }
+        Ok(Self { encrypt_client })
     }
 
     /// Like [`Self::dangerous_from_bytes`], with an `MLKEM1024-P384` target key pair derived from
     /// `ikm`, which must be at least 32 bytes. The same warning applies: decrypt at most one
     /// bundle per `ikm`.
     ///
-    /// # Panics
-    /// Not expected, unless you are using an invalid quorum key
+    /// Returns `InputKeyMaterialTooShort` below 32 bytes of `ikm`, and `InvalidVerifyingKeyBytes`
+    /// if the quorum key's signing half isn't a valid P-256 public key.
     pub fn dangerous_from_bytes_ml_kem_1024_p384<B: AsRef<[u8]>>(
         ikm: B,
         quorum_public_key: &QuorumPublicKey,
@@ -159,9 +150,7 @@ impl ExportClient {
         }
         let (target_private, _) = MlKem1024P384::derive_keypair(ikm);
         let encrypt_client = EnclaveEncryptClient {
-            enclave_auth_key: quorum_public_key
-                .verifying_key()
-                .expect("quorum public key should yield a valid verifying key"),
+            enclave_auth_key: quorum_public_key.verifying_key()?,
             target: TargetKeyPair::ml_kem_1024_p384(target_private),
         };
         Ok(Self { encrypt_client })
@@ -249,15 +238,12 @@ pub struct ImportClient {
 impl ImportClient {
     /// Creates a new Import client. Takes in a Quorum public key (use `QuorumPublicKey::production_signer()`)
     ///
-    /// # Panics
-    /// Not expected, unless you are using an invalid quorum key
-    #[must_use]
-    pub fn new(quorum_public_key: &QuorumPublicKey) -> Self {
-        let verifying_key = quorum_public_key
-            .verifying_key()
-            .expect("quorum public key should yield a valid verifying key");
-        let encrypt_client = EnclaveEncryptClient::from_enclave_auth_key(verifying_key);
-        Self { encrypt_client }
+    /// Returns `InvalidVerifyingKeyBytes` if the quorum key's signing half isn't a valid P-256
+    /// public key.
+    pub fn new(quorum_public_key: &QuorumPublicKey) -> Result<Self, EnclaveEncryptError> {
+        let encrypt_client =
+            EnclaveEncryptClient::from_enclave_auth_key(quorum_public_key.verifying_key()?);
+        Ok(Self { encrypt_client })
     }
 
     /// Note that these private bytes are NOT the same as the private key bytes of the target key pair.
@@ -269,21 +255,19 @@ impl ImportClient {
     /// Indeed, enclave-to-end-user secure channels assume that encryption is "one-shot". After decryption is done, the key should not be reused.
     /// You may use this interface to allow for ikm persistence and loading if it's not realistic or convenient to hold ikm in memory between initialization and decryption.
     ///
-    /// # Panics
-    /// Not expected, unless you are using an invalid quorum key
+    /// Returns `InvalidVerifyingKeyBytes` if the quorum key's signing half isn't a valid P-256
+    /// public key.
     pub fn dangerous_from_bytes<B: AsRef<[u8]>>(
         private: B,
         quorum_public_key: &QuorumPublicKey,
-    ) -> Self {
+    ) -> Result<Self, EnclaveEncryptError> {
         let (pair_private_key, pair_public_key) = Kem::derive_keypair(private.as_ref());
         let encrypt_client = EnclaveEncryptClient::from_enclave_auth_key_and_target_key(
-            quorum_public_key
-                .verifying_key()
-                .expect("quorum public key should yield a valid verifying key"),
+            quorum_public_key.verifying_key()?,
             pair_public_key,
             pair_private_key,
         );
-        Self { encrypt_client }
+        Ok(Self { encrypt_client })
     }
 
     /// Encrypts a private key to the public key contained in an import bundle.
@@ -802,7 +786,7 @@ mod test {
 
     #[test]
     fn produce_and_decrypt_private_key_export_bundle() {
-        let mut customer = ExportClient::new(&test_quorum_public_key());
+        let mut customer = ExportClient::new(&test_quorum_public_key()).unwrap();
         let customer_target = hex::decode(customer.target_public_key().unwrap()).unwrap();
 
         let enclave = EnclaveEncryptServer::from_enclave_auth_key(
@@ -829,7 +813,7 @@ mod test {
 
     #[test]
     fn produce_and_decrypt_wallet_export_bundle() {
-        let mut customer = ExportClient::new(&test_quorum_public_key());
+        let mut customer = ExportClient::new(&test_quorum_public_key()).unwrap();
         let customer_target = hex::decode(customer.target_public_key().unwrap()).unwrap();
 
         let enclave = EnclaveEncryptServer::from_enclave_auth_key(
@@ -856,7 +840,7 @@ mod test {
 
     #[test]
     fn bad_private_key_export_bundles_fail_decryption() {
-        let mut customer = ExportClient::new(&test_quorum_public_key());
+        let mut customer = ExportClient::new(&test_quorum_public_key()).unwrap();
         let customer_target = hex::decode(customer.target_public_key().unwrap()).unwrap();
 
         let enclave = EnclaveEncryptServer::from_enclave_auth_key(
@@ -883,7 +867,7 @@ mod test {
 
     #[test]
     fn bad_private_wallet_bundles_fail_decryption() {
-        let mut customer = ExportClient::new(&test_quorum_public_key());
+        let mut customer = ExportClient::new(&test_quorum_public_key()).unwrap();
         let customer_target = hex::decode(customer.target_public_key().unwrap()).unwrap();
 
         let enclave = EnclaveEncryptServer::from_enclave_auth_key(
@@ -911,7 +895,7 @@ mod test {
 
     #[test]
     fn export_bundle_decryption_fails_with_incorrect_org_id() {
-        let mut customer = ExportClient::new(&test_quorum_public_key());
+        let mut customer = ExportClient::new(&test_quorum_public_key()).unwrap();
         let customer_target = hex::decode(customer.target_public_key().unwrap()).unwrap();
 
         let enclave = EnclaveEncryptServer::from_enclave_auth_key(
@@ -954,7 +938,7 @@ mod test {
         let import_bundle = enclave.publish_target().unwrap();
         let encoded_bundle = serde_json::to_string(&import_bundle).unwrap();
 
-        let mut customer = ImportClient::new(&test_quorum_public_key());
+        let mut customer = ImportClient::new(&test_quorum_public_key()).unwrap();
         let encrypted_key = customer
             .encrypt_private_key_with_bundle(
                 example_credential(),
@@ -983,7 +967,7 @@ mod test {
         let import_bundle = enclave.publish_target().unwrap();
         let encoded_bundle = serde_json::to_string(&import_bundle).unwrap();
 
-        let mut customer = ImportClient::new(&test_quorum_public_key());
+        let mut customer = ImportClient::new(&test_quorum_public_key()).unwrap();
         assert_eq!(
             customer
                 .encrypt_private_key_with_bundle(
@@ -1029,7 +1013,7 @@ mod test {
         let import_bundle = enclave.publish_target().unwrap();
         let encoded_bundle = serde_json::to_string(&import_bundle).unwrap();
 
-        let mut customer = ImportClient::new(&test_quorum_public_key());
+        let mut customer = ImportClient::new(&test_quorum_public_key()).unwrap();
         let mnemonic = "remember wallet wallet remember";
         let encrypted_key = customer
             .encrypt_wallet_with_bundle(mnemonic, encoded_bundle, "org-id", "user-id")
@@ -1054,7 +1038,7 @@ mod test {
         let import_bundle = enclave.publish_target().unwrap();
         let encoded_bundle = serde_json::to_string(&import_bundle).unwrap();
 
-        let mut customer = ImportClient::new(&test_quorum_public_key());
+        let mut customer = ImportClient::new(&test_quorum_public_key()).unwrap();
         let mnemonic = "wallet remember remember wallet";
         assert_eq!(
             customer
@@ -1081,6 +1065,7 @@ mod test {
         );
         let bundle = serde_json::to_string(&enclave.publish_target().unwrap()).unwrap();
         let encrypted = ImportClient::new(&test_quorum_public_key())
+            .unwrap()
             .encrypt_secret_bundle(secret, bundle, "org-id", Some("card"), &properties)
             .unwrap();
         let msg: ClientSendMsg = serde_json::from_str(&encrypted).unwrap();
@@ -1122,7 +1107,7 @@ mod test {
 
     #[test]
     fn ml_kem_1024_p384_export_private_key_round_trips() {
-        let mut customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key());
+        let mut customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key()).unwrap();
         let bundle = ml_kem_1024_p384_export_bundle(&customer, &example_credential());
 
         assert_eq!(
@@ -1134,7 +1119,7 @@ mod test {
     #[test]
     fn ml_kem_1024_p384_export_wallet_round_trips() {
         let mnemonic = "remember wallet wallet remember";
-        let mut customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key());
+        let mut customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key()).unwrap();
         let bundle = ml_kem_1024_p384_export_bundle(&customer, mnemonic.as_bytes());
 
         assert_eq!(
@@ -1147,7 +1132,7 @@ mod test {
 
     #[test]
     fn ml_kem_1024_p384_export_bundle_has_v2_version_and_key_sizes() {
-        let customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key());
+        let customer = ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key()).unwrap();
 
         let bundle: ServerSendMsgV1 = serde_json::from_str(&ml_kem_1024_p384_export_bundle(
             &customer,
@@ -1206,6 +1191,39 @@ mod test {
     }
 
     #[test]
+    fn export_client_rejects_invalid_quorum_key() {
+        // The signing half (`[4; 65]`) isn't a valid point on the P-256 curve
+        let quorum_public_key = QuorumPublicKey::from_bytes([4; 130]).unwrap();
+
+        assert_eq!(
+            ExportClient::new(&quorum_public_key).err(),
+            Some(EnclaveEncryptError::InvalidVerifyingKeyBytes)
+        );
+    }
+
+    #[test]
+    fn import_client_rejects_invalid_quorum_key() {
+        // The signing half (`[4; 65]`) isn't a valid point on the P-256 curve
+        let quorum_public_key = QuorumPublicKey::from_bytes([4; 130]).unwrap();
+
+        assert_eq!(
+            ImportClient::new(&quorum_public_key).err(),
+            Some(EnclaveEncryptError::InvalidVerifyingKeyBytes)
+        );
+    }
+
+    #[test]
+    fn ml_kem_1024_p384_export_client_rejects_invalid_quorum_key() {
+        // The signing half (`[4; 65]`) isn't a valid point on the P-256 curve
+        let quorum_public_key = QuorumPublicKey::from_bytes([4; 130]).unwrap();
+
+        assert_eq!(
+            ExportClient::new_ml_kem_1024_p384(&quorum_public_key).err(),
+            Some(EnclaveEncryptError::InvalidVerifyingKeyBytes)
+        );
+    }
+
+    #[test]
     fn ml_kem_1024_p384_export_client_rejects_short_input_key_material() {
         assert_eq!(
             ExportClient::dangerous_from_bytes_ml_kem_1024_p384([7; 31], &test_quorum_public_key())
@@ -1217,10 +1235,10 @@ mod test {
     #[test]
     fn p256_export_client_rejects_ml_kem_1024_p384_bundle() {
         let ml_kem_1024_p384_customer =
-            ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key());
+            ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key()).unwrap();
         let bundle =
             ml_kem_1024_p384_export_bundle(&ml_kem_1024_p384_customer, &example_credential());
-        let mut p256_customer = ExportClient::new(&test_quorum_public_key());
+        let mut p256_customer = ExportClient::new(&test_quorum_public_key()).unwrap();
 
         assert_eq!(
             p256_customer
@@ -1233,8 +1251,8 @@ mod test {
     #[test]
     fn ml_kem_1024_p384_export_client_rejects_p256_bundle() {
         let mut ml_kem_1024_p384_customer =
-            ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key());
-        let p256_customer = ExportClient::new(&test_quorum_public_key());
+            ExportClient::new_ml_kem_1024_p384(&test_quorum_public_key()).unwrap();
+        let p256_customer = ExportClient::new(&test_quorum_public_key()).unwrap();
         let enclave = EnclaveEncryptServer::from_enclave_auth_key(
             test_quorum_private_key(),
             "org-id".to_string(),
@@ -1264,6 +1282,7 @@ mod test {
             Some("user-id".to_string()),
         );
         let encrypted_key = ImportClient::new(&test_quorum_public_key())
+            .unwrap()
             .encrypt_private_key_with_bundle(
                 example_credential(),
                 ml_kem_1024_p384_import_bundle(&enclave),
@@ -1290,6 +1309,7 @@ mod test {
             Some("user-id".to_string()),
         );
         let encrypted_wallet = ImportClient::new(&test_quorum_public_key())
+            .unwrap()
             .encrypt_wallet_with_bundle(
                 mnemonic,
                 ml_kem_1024_p384_import_bundle(&enclave),
@@ -1317,6 +1337,7 @@ mod test {
             Some(String::new()),
         );
         let encrypted_secret = ImportClient::new(&test_quorum_public_key())
+            .unwrap()
             .encrypt_secret_bundle(
                 secret,
                 ml_kem_1024_p384_import_bundle(&enclave),
@@ -1353,6 +1374,7 @@ mod test {
         // fit a `v1.0.0` bundle, so relabeling can't downgrade the scheme.
         assert_eq!(
             ImportClient::new(&test_quorum_public_key())
+                .unwrap()
                 .encrypt_wallet_with_bundle(
                     "remember wallet wallet remember",
                     serde_json::to_string(&bundle).unwrap(),

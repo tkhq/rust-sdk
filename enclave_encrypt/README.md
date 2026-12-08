@@ -44,7 +44,8 @@ To decrypt an exported private key or wallet, use `decrypt_private_key` or `decr
 ```rust,no_run
 use turnkey_enclave_encrypt::{ExportClient, QuorumPublicKey};
 
-let mut client = ExportClient::new(&QuorumPublicKey::production_signer());
+let mut client = ExportClient::new(&QuorumPublicKey::production_signer())
+    .expect("production quorum key is valid");
 
 // Decrypt a wallet (result: string)
 let wallet_mnemonic_phrase = client.decrypt_wallet_mnemonic_phrase("<bundle>", "<organization id>");
@@ -60,7 +61,8 @@ To encrypt private keys or wallets, use `encrypt_private_key_with_bundle` or `en
 ```rust,no_run
 use turnkey_enclave_encrypt::{ImportClient, QuorumPublicKey};
 
-let mut client = ImportClient::new(&QuorumPublicKey::production_signer());
+let mut client = ImportClient::new(&QuorumPublicKey::production_signer())
+    .expect("production quorum key is valid");
 
 // Encrypt private keys
 let encrypted_key = client.encrypt_private_key_with_bundle(
@@ -90,7 +92,8 @@ To export, create the client with `ExportClient::new_ml_kem_1024_p384`. Its targ
 ```rust,no_run
 use turnkey_enclave_encrypt::{ExportClient, QuorumPublicKey};
 
-let mut client = ExportClient::new_ml_kem_1024_p384(&QuorumPublicKey::production_signer());
+let mut client = ExportClient::new_ml_kem_1024_p384(&QuorumPublicKey::production_signer())
+    .expect("production quorum key is valid");
 let target_public_key = client.target_public_key(); // use in EXPORT_WALLET or EXPORT_PRIVATE_KEY params
 
 let wallet_mnemonic_phrase = client.decrypt_wallet_mnemonic_phrase("<bundle>", "<organization id>");
