@@ -1159,8 +1159,11 @@ mod test {
         let message: serde_json::Map<String, serde_json::Value> =
             serde_json::from_str(&encrypted_key).unwrap();
         let encapped_public = hex::decode(message["encappedPublic"].as_str().unwrap()).unwrap();
+        hex::decode(message["ciphertext"].as_str().unwrap()).unwrap();
         let (target_private, target_public) =
-            Kem::derive_keypair(&V1_IMPORT_TARGET_INPUT_KEY_MATERIAL);
+            <hpke::kem::DhP256HkdfSha256 as KemTrait>::derive_keypair(
+                &V1_IMPORT_TARGET_INPUT_KEY_MATERIAL,
+            );
         let enclave = EnclaveEncryptServer::from_enclave_auth_key_and_target_key(
             test_quorum_private_key(),
             target_public,
@@ -1187,6 +1190,37 @@ mod test {
     #[test]
     fn v1_import_bundle_reserializes_to_its_fixture() {
         assert_v1_bundle_reserializes::<ServerTargetMsgV1, ServerTargetData>(V1_IMPORT_BUNDLE);
+    }
+
+    #[test]
+    fn v1_bundles_accept_uppercase_hex_in_their_envelope_data() {
+        let uppercase_data = |bundle: &str| {
+            let mut envelope: serde_json::Value = serde_json::from_str(bundle).unwrap();
+            let data = envelope["data"].as_str().unwrap().to_uppercase();
+            envelope["data"] = data.into();
+            envelope.to_string()
+        };
+
+        let mut customer = ExportClient::dangerous_from_bytes(
+            V1_EXPORT_INPUT_KEY_MATERIAL,
+            &test_quorum_public_key(),
+        )
+        .unwrap();
+        assert_eq!(
+            *customer
+                .decrypt_private_key(uppercase_data(V1_EXPORT_BUNDLE), "org-id")
+                .unwrap(),
+            example_credential()
+        );
+        ImportClient::new(&test_quorum_public_key())
+            .unwrap()
+            .encrypt_private_key_with_bundle(
+                example_credential(),
+                uppercase_data(V1_IMPORT_BUNDLE),
+                "org-id",
+                "user-id",
+            )
+            .unwrap();
     }
 
     fn ml_kem_1024_export_bundle(customer: &ExportClient, plaintext: &[u8]) -> String {
