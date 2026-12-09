@@ -1093,6 +1093,102 @@ mod test {
     const ML_KEM_1024_EXPORT_BUNDLE: &str =
         include_str!("../testdata/ml_kem_1024_export_bundle.json");
 
+    /// Input key material of the P-256 export client that [`V1_EXPORT_BUNDLE`] is encrypted to
+    const V1_EXPORT_INPUT_KEY_MATERIAL: [u8; 32] = [6; 32];
+
+    /// Export bundle written by the pre-v2 code at `db4a3a6`: `example_credential()` for `org-id`,
+    /// signed by `test_quorum_private_key()`. Persisted in testdata to keep the `v1.0.0` format stable.
+    const V1_EXPORT_BUNDLE: &str = include_str!("../testdata/v1_export_bundle.json");
+
+    /// Input key material of the P-256 target key in [`V1_IMPORT_BUNDLE`]
+    const V1_IMPORT_TARGET_INPUT_KEY_MATERIAL: [u8; 32] = [5; 32];
+
+    /// Import bundle written by the pre-v2 code at `db4a3a6`: the target key derived from
+    /// [`V1_IMPORT_TARGET_INPUT_KEY_MATERIAL`] for `org-id` and `user-id`, signed by
+    /// `test_quorum_private_key()`. Persisted in testdata to keep the `v1.0.0` format stable.
+    const V1_IMPORT_BUNDLE: &str = include_str!("../testdata/v1_import_bundle.json");
+
+    /// Asserts that `Data` re-serializes the hex `data` of `bundle` to the same signed bytes, and
+    /// that `Msg` re-serializes the whole `bundle` to the same JSON.
+    fn assert_v1_bundle_reserializes<Msg, Data>(bundle: &str)
+    where
+        Msg: serde::Serialize + serde::de::DeserializeOwned,
+        Data: serde::Serialize + serde::de::DeserializeOwned,
+    {
+        let envelope: serde_json::Value = serde_json::from_str(bundle).unwrap();
+        let data_bytes = hex::decode(envelope["data"].as_str().unwrap()).unwrap();
+        let data: Data = serde_json::from_slice(&data_bytes).unwrap();
+        let msg: Msg = serde_json::from_str(bundle).unwrap();
+
+        assert_eq!(serde_json::to_vec(&data).unwrap(), data_bytes);
+        assert_eq!(serde_json::to_value(&msg).unwrap(), envelope);
+    }
+
+    #[test]
+    fn v1_export_bundle_decrypts_to_its_plaintext() {
+        let mut customer = ExportClient::dangerous_from_bytes(
+            V1_EXPORT_INPUT_KEY_MATERIAL,
+            &test_quorum_public_key(),
+        )
+        .unwrap();
+
+        assert_eq!(
+            *customer
+                .decrypt_private_key(V1_EXPORT_BUNDLE, "org-id")
+                .unwrap(),
+            example_credential()
+        );
+    }
+
+    #[test]
+    fn v1_export_bundle_reserializes_to_its_fixture() {
+        assert_v1_bundle_reserializes::<ServerSendMsgV1, ServerSendData>(V1_EXPORT_BUNDLE);
+    }
+
+    #[test]
+    fn v1_import_bundle_yields_a_v1_message_its_server_decrypts() {
+        let encrypted_key = ImportClient::new(&test_quorum_public_key())
+            .unwrap()
+            .encrypt_private_key_with_bundle(
+                example_credential(),
+                V1_IMPORT_BUNDLE,
+                "org-id",
+                "user-id",
+            )
+            .unwrap();
+        let message: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(&encrypted_key).unwrap();
+        let encapped_public = hex::decode(message["encappedPublic"].as_str().unwrap()).unwrap();
+        let (target_private, target_public) =
+            Kem::derive_keypair(&V1_IMPORT_TARGET_INPUT_KEY_MATERIAL);
+        let enclave = EnclaveEncryptServer::from_enclave_auth_key_and_target_key(
+            test_quorum_private_key(),
+            target_public,
+            target_private,
+            "org-id".to_string(),
+            Some("user-id".to_string()),
+        );
+
+        assert_eq!(
+            message.keys().collect::<Vec<_>>(),
+            ["ciphertext", "encappedPublic"]
+        );
+        assert_eq!(encapped_public.len(), 65);
+        assert_eq!(encapped_public[0], 0x04);
+        assert_eq!(
+            enclave
+                .into_recv()
+                .decrypt(&serde_json::from_str(&encrypted_key).unwrap())
+                .unwrap(),
+            example_credential(),
+        );
+    }
+
+    #[test]
+    fn v1_import_bundle_reserializes_to_its_fixture() {
+        assert_v1_bundle_reserializes::<ServerTargetMsgV1, ServerTargetData>(V1_IMPORT_BUNDLE);
+    }
+
     fn ml_kem_1024_export_bundle(customer: &ExportClient, plaintext: &[u8]) -> String {
         let enclave = EnclaveEncryptServer::from_enclave_auth_key(
             test_quorum_private_key(),
