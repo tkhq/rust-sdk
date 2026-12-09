@@ -13,6 +13,7 @@ keywords = ["turnkey", "enclave", "hpke", "encryption"]
 categories = ["cryptography", "encoding"]
 
 [dependencies]
+base64.workspace = true
 bs58.workspace = true
 hex = { workspace = true, features = ["serde", "alloc"] }
 hpke.workspace = true

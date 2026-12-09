@@ -79,6 +79,9 @@ pub enum EnclaveEncryptError {
     #[error("Invalid data version")]
     InvalidDataVersion,
 
+    #[error("Bundle is encrypted with a different scheme than the client's target key")]
+    SchemeMismatch,
+
     #[error("Organization from bundle does not match the expected organization ID")]
     InvalidOrganization,
 
@@ -90,6 +93,9 @@ pub enum EnclaveEncryptError {
 
     #[error("Error while decoding hex-encoded string: {0}")]
     HexDecode(String),
+
+    #[error("Error while decoding base64url-encoded string: {0}")]
+    Base64UrlDecode(String),
 
     #[error("Cannot create a verifying key from invalid bytes")]
     InvalidVerifyingKeyBytes,
@@ -108,4 +114,7 @@ pub enum EnclaveEncryptError {
 
     #[error("Purpose binding field is longer than u32::MAX bytes")]
     PurposeBindingFieldTooLong,
+
+    #[error("Input key material is {0} bytes, shorter than the 64 bytes required")]
+    InputKeyMaterialTooShort(usize),
 }

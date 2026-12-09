@@ -44,7 +44,7 @@ serde_with = { version = "3.14.0", default-features = false, features = ["macros
 indexmap = "2.9"
 
 # Cryptography
-hpke = { version = "0.15.2", features = ["alloc", "aes", "getrandom", "nistp"], default-features = false }
+hpke = { version = "0.15.2", features = ["alloc", "aes", "getrandom", "mlkem", "nistp"], default-features = false }
 hybrid-array = { version = "0.4", default-features = false }
 k256 = { version = "0.13", default-features = false, features = ["ecdsa", "pkcs8"] }
 p256 = { version = "0.14.0", default-features = false, features = ["ecdsa"] }
