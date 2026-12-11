@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.23.0](https://github.com/tkhq/rust-sdk/compare/turnkey_client-v0.22.0...turnkey_client-v0.23.0) - 2026-12-09
+
+### ⚠ Breaking changes
+
+- MSRV is now 1.97.
+- `export_secret` returns `Vec<Zeroizing<String>>`.
+- `QuorumPublicKey` and `TurnkeyClientError::EnclaveEncrypt` use `turnkey_enclave_encrypt` 0.23 types.
+
+### Added
+
+- Introduce ML-KEM into `enclave_encrypt` ([#365](https://github.com/tkhq/rust-sdk/pull/365))
+
+### Changed
+
+- Bump qos crates to 0.17.0 and move the workspace to p256 0.14 ([#367](https://github.com/tkhq/rust-sdk/pull/367))
+
 ## [0.22.0](https://github.com/tkhq/rust-sdk/compare/turnkey_client-v0.21.0...turnkey_client-v0.22.0) - 2026-12-07
 
 ### Other

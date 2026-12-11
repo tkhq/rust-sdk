@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.23.0](https://github.com/tkhq/rust-sdk/compare/turnkey_enclave_encrypt-v0.22.0...turnkey_enclave_encrypt-v0.23.0) - 2026-12-09
+
+### ⚠ Breaking changes
+
+- MSRV is now 1.97.
+- `ServerTargetData` gains `scheme`, and `target_public` is now `Vec<u8>`.
+- `EnclaveEncryptError` gains `SchemeMismatch`, `Base64UrlDecode` and `InputKeyMaterialTooShort`.
+- `ExportClient` and `ImportClient` constructors return `Result`; `decrypt_*` return `Zeroizing` values.
+- Public APIs use p256 0.14 and `qos_p256` 0.17 types.
+- New `v2.0.0` bundle format (base64url, signed `scheme`, ML-KEM-1024); `v1.0.0` bundles still decrypt, 0.22 cannot read `v2.0.0`.
+
+### Added
+
+- Introduce ML-KEM into `enclave_encrypt` ([#365](https://github.com/tkhq/rust-sdk/pull/365))
+
+### Changed
+
+- Bump qos crates to 0.17.0 and move the workspace to p256 0.14 ([#367](https://github.com/tkhq/rust-sdk/pull/367))
+
 ## [0.22.0](https://github.com/tkhq/rust-sdk/compare/turnkey_enclave_encrypt-v0.21.0...turnkey_enclave_encrypt-v0.22.0) - 2026-12-07
 
 ### Other
