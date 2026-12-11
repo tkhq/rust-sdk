@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.24.0](https://github.com/tkhq/rust-sdk/compare/turnkey_enclave_encrypt-v0.23.0...turnkey_enclave_encrypt-v0.24.0) - 2026-12-11
+
+### Other
+
+- Switch from pure MLKEM1024 to MLKEM1024-P384
+
 ### ⚠ Breaking changes
 
 - `v2.0.0` bundles switch from `MLKEM1024` to `MLKEM1024-P384` (KEM ID `0x0051`), and their `scheme` is now `MLKEM1024-P384`. 0.23.0 and this release can't read each other's `v2.0.0` bundles; `v1.0.0` bundles are unaffected.
