@@ -4508,7 +4508,7 @@ dependencies = [
 
 [[package]]
 name = "turnkey_api_key_stamper"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "base64 0.22.1",
  "hex",
@@ -4524,7 +4524,7 @@ dependencies = [
 
 [[package]]
 name = "turnkey_client"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "base64 0.22.1",
  "borsh",
@@ -4568,7 +4568,7 @@ dependencies = [
 
 [[package]]
 name = "turnkey_enclave_encrypt"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "base64 0.22.1",
  "bs58",
@@ -4601,7 +4601,7 @@ dependencies = [
 
 [[package]]
 name = "turnkey_jwt_profiles"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -4620,7 +4620,7 @@ dependencies = [
 
 [[package]]
 name = "turnkey_jwt_verify"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "base64 0.22.1",
  "p256 0.14.0",
@@ -4631,7 +4631,7 @@ dependencies = [
 
 [[package]]
 name = "turnkey_proofs"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "attestation-doc-validation",
  "aws-nitro-enclaves-cose",
@@ -4667,7 +4667,7 @@ dependencies = [
 
 [[package]]
 name = "tvc"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "anstyle",
  "anyhow",
