@@ -9,7 +9,7 @@ use crate::errors::EnclaveEncryptError;
 use std::ops::Deref;
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use hpke::kem::MlKem1024;
+use hpke::kem::MlKem1024P384;
 use hpke::{Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable};
 use hybrid_array::Array;
 use p256::PublicKey;
@@ -51,10 +51,10 @@ const V2_DATA_VERSION: &str = "v2.0.0";
 /// HPKE suite: KEM, KDF, AEAD and info string.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum V2EncryptionScheme {
-    /// HPKE with the `ML-KEM-1024` KEM, KEM ID `0x0042`
+    /// HPKE with the `MLKEM1024-P384` KEM, KEM ID `0x0051`
     /// (<https://www.iana.org/assignments/hpke/hpke.xhtml#hpke-kem-ids>)
-    #[serde(rename = "ML-KEM-1024")]
-    MlKem1024,
+    #[serde(rename = "MLKEM1024-P384")]
+    MlKem1024P384,
 }
 
 /// Returns the version of a message that names `scheme`: messages naming a scheme are `v2.0.0`,
@@ -247,7 +247,7 @@ pub struct ServerTargetMsgV1 {
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "EncodedServerTargetData", into = "EncodedServerTargetData")]
 pub struct ServerTargetData {
-    /// Target public key for client to encrypt to: P-256 in `v1.0.0` bundles, `ML-KEM-1024` in
+    /// Target public key for client to encrypt to: P-256 in `v1.0.0` bundles, `MLKEM1024-P384` in
     /// `v2.0.0` bundles.
     pub target_public: Vec<u8>,
     /// Organization making the request
@@ -466,10 +466,10 @@ impl From<ClientSendMsg> for EncodedClientSendMsg {
 }
 
 /// Target key pair that a client or the enclave decrypts one message with: a P-256 pair for
-/// `v1.0.0` and earlier bundles, or an `ML-KEM-1024` private key for `v2.0.0` bundles.
+/// `v1.0.0` and earlier bundles, or an `MLKEM1024-P384` private key for `v2.0.0` bundles.
 ///
 /// Signers persist it in org data as `EnclaveEncryptServerRecv`. The P-256 fields keep the layout
-/// of `hpke` 0.10's `serde_impls`, and the `ML-KEM-1024` field is left out when empty, so P-256
+/// of `hpke` 0.10's `serde_impls`, and the `MLKEM1024-P384` field is left out when empty, so P-256
 /// key pairs serialize as they did in earlier releases.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct TargetKeyPair {
@@ -484,7 +484,7 @@ struct TargetKeyPair {
         serialize_with = "serialize_key",
         deserialize_with = "deserialize_key"
     )]
-    ml_kem_1024_target_private: Option<<MlKem1024 as KemTrait>::PrivateKey>,
+    ml_kem_1024_p384_target_private: Option<<MlKem1024P384 as KemTrait>::PrivateKey>,
 }
 
 impl TargetKeyPair {
@@ -495,24 +495,24 @@ impl TargetKeyPair {
         Self {
             target_private: Some(target_private),
             target_public: Some(target_public),
-            ml_kem_1024_target_private: None,
+            ml_kem_1024_p384_target_private: None,
         }
     }
 
-    fn ml_kem_1024(target_private: <MlKem1024 as KemTrait>::PrivateKey) -> Self {
+    fn ml_kem_1024_p384(target_private: <MlKem1024P384 as KemTrait>::PrivateKey) -> Self {
         Self {
             target_private: None,
             target_public: None,
-            ml_kem_1024_target_private: Some(target_private),
+            ml_kem_1024_p384_target_private: Some(target_private),
         }
     }
 
     /// Returns the scheme of the `v2.0.0` bundles this key pair decrypts, or `None` for a P-256 key
     /// pair and once it decrypted a message.
     fn scheme(&self) -> Option<V2EncryptionScheme> {
-        self.ml_kem_1024_target_private
+        self.ml_kem_1024_p384_target_private
             .as_ref()
-            .map(|_| V2EncryptionScheme::MlKem1024)
+            .map(|_| V2EncryptionScheme::MlKem1024P384)
     }
 
     /// Returns the target public key bytes, or `None` once the key pair decrypted a message.
@@ -520,8 +520,8 @@ impl TargetKeyPair {
         if let Some(target_public) = &self.target_public {
             return Some(target_public.to_bytes().to_vec());
         }
-        let target_private = self.ml_kem_1024_target_private.as_ref()?;
-        Some(MlKem1024::sk_to_pk(target_private).to_bytes().to_vec())
+        let target_private = self.ml_kem_1024_p384_target_private.as_ref()?;
+        Some(MlKem1024P384::sk_to_pk(target_private).to_bytes().to_vec())
     }
 
     /// Decrypts `ciphertext`, encrypted with `scheme` and `purpose_binding`, then wipes the key
@@ -539,7 +539,7 @@ impl TargetKeyPair {
             scheme,
             &self.target_private,
             &self.target_public,
-            &self.ml_kem_1024_target_private,
+            &self.ml_kem_1024_p384_target_private,
         ) {
             (None, Some(target_private), Some(target_public), None) => {
                 let encapped_public = <Kem as KemTrait>::EncappedKey::from_bytes(encapped_public)
@@ -553,14 +553,14 @@ impl TargetKeyPair {
                     purpose_binding,
                 )
             }
-            (Some(V2EncryptionScheme::MlKem1024), None, None, Some(target_private)) => {
+            (Some(V2EncryptionScheme::MlKem1024P384), None, None, Some(target_private)) => {
                 let encapped_public =
-                    <MlKem1024 as KemTrait>::EncappedKey::from_bytes(encapped_public)
+                    <MlKem1024P384 as KemTrait>::EncappedKey::from_bytes(encapped_public)
                         .map_err(EnclaveEncryptError::InvalidEncappedKey)?;
-                decrypt::<MlKem1024>(
+                decrypt::<MlKem1024P384>(
                     &encapped_public,
                     target_private,
-                    &MlKem1024::sk_to_pk(target_private),
+                    &MlKem1024P384::sk_to_pk(target_private),
                     ciphertext,
                     TURNKEY_HPKE_INFO,
                     purpose_binding,
@@ -574,7 +574,7 @@ impl TargetKeyPair {
 
         self.target_private = None;
         self.target_public = None;
-        self.ml_kem_1024_target_private = None;
+        self.ml_kem_1024_p384_target_private = None;
 
         plaintext
     }
