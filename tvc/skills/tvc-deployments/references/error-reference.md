@@ -3,12 +3,13 @@
 Every runtime error in JSON mode is a single NDJSON line:
 
 ```json
-{ "reason": "command_error", "code": "<code>", "httpStatus": 404, "message": "<full error chain>" }
+{ "reason": "command_error", "code": "<code>", "httpStatus": 404, "requestId": "0123456789abcdef-YYZ", "message": "<full error chain>" }
 ```
 
 - `reason` is `command_error` for all runtime errors (and `missing_required_input` for that one special case). It identifies the *shape*; it is not the classification. Reasons are snake_case, like every other outcome reason.
 - `code` is the stable classification, **branch on this**, never on `message` text.
 - `httpStatus` is present only when the failure came from an HTTP response.
+- `requestId` is the identifier supplied by the failed HTTP response, when available. Include the full value when reporting a failure to support.
 - `message` is the error chain or a concise saved-creation summary with its operation ID and any untrusted activity-ID hint. Proof lookup and creation failures retain safe causes without coordinator response bodies. Show it to humans; do not parse it programmatically.
 
 Exit codes: `0` success, `1` runtime error, `2` usage error.

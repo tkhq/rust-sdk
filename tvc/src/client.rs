@@ -7,7 +7,7 @@ use reqwest::header::{HeaderMap, HeaderValue};
 use tracing::{debug, instrument};
 use turnkey_api_key_stamper::TurnkeyP256ApiKey;
 use turnkey_client::{
-    TurnkeyClient, TurnkeyClientError,
+    TurnkeyClient, TurnkeyClientErrorKind,
     generated::{
         GetTvcAppRequest, GetTvcDeploymentRequest,
         external::data::v1::{TvcApp, TvcDeployment},
@@ -96,7 +96,12 @@ pub async fn fetch_tvc_deployment(
 
     let response = match auth.client.get_tvc_deployment(request).await {
         Ok(response) => response,
-        Err(source @ TurnkeyClientError::UnexpectedHttpStatus(404, _)) => {
+        Err(source)
+            if matches!(
+                source.kind,
+                TurnkeyClientErrorKind::UnexpectedHttpStatus(404, _)
+            ) =>
+        {
             return Err(NotFoundInOrganization::new(
                 "deployment",
                 deployment_id,

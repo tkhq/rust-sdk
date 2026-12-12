@@ -75,7 +75,7 @@ An explicit candidate ID can replace a missing hint. Both IDs remain untrusted,
 and a completed receipt still requires independent proof acceptance.
 
 SDK failures use `ReceiptCreationError::Client`. Its
-`TurnkeyClientError::SubmissionFailed` exposes sanitized causes,
+`TurnkeyClientErrorKind::SubmissionFailed` exposes sanitized causes,
 `submission_state()`, and an optional `checkpoint()` for recovery. For save failures, `CheckpointSave` carries
 the same recovery information. A failed first save is `NeverSubmitted`. A
 failed retry save is `MayHaveSubmitted` and retains the earlier checkpoint. Cancellation returns no outcome but leaves the
@@ -86,7 +86,9 @@ hints from errors when available. Do not infer creation failure from missing hin
 ## Release compatibility
 
 The receipt APIs add `InvalidReceiptStamp`,
-`InvalidSubmissionActivity`, and `SubmissionFailed` to `TurnkeyClientError`.
+`InvalidSubmissionActivity`, and `SubmissionFailed` to `TurnkeyClientErrorKind`.
+SDK methods return `TurnkeyClientError`. Match its `kind` field to classify a failure.
+For HTTP response errors, `request_id()` returns the raw `Cf-Ray` when available.
 Downstream exhaustive matches must handle these variants, including callers of
 ordinary methods. This change and the new stamper error variant require a
 breaking release. Receipt methods require the persistence callback and return
