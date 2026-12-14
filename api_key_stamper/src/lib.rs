@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 use std::fs;
+use std::io::Read as _;
 use std::path::Path;
 
 use base64::Engine;
@@ -165,8 +166,7 @@ impl TurnkeyP256ApiKey {
         private_key: S,
         public_key: Option<S>,
     ) -> Result<Self, StamperError> {
-        let private_key_bytes = hex::decode(private_key.as_ref())
-            .map_err(|e| StamperError::HexDecode(e.to_string()))?;
+        let private_key_bytes = decode_private_key(private_key.as_ref())?;
 
         let public_key_bytes = if let Some(public_key) = public_key {
             Some(
@@ -177,7 +177,7 @@ impl TurnkeyP256ApiKey {
             None
         };
 
-        Self::from_bytes(private_key_bytes, public_key_bytes)
+        Self::from_bytes(private_key_bytes.as_slice(), public_key_bytes.as_deref())
     }
 
     /// Helper to create an API from pre-existing files. This is useful if you used
@@ -186,12 +186,15 @@ impl TurnkeyP256ApiKey {
         private_key_path: P,
         public_key_path: Q,
     ) -> Result<Self, StamperError> {
-        let private_key = fs::read_to_string(private_key_path.as_ref()).map_err(|e| {
-            StamperError::Io(
-                private_key_path.as_ref().display().to_string(),
-                e.to_string(),
-            )
-        })?;
+        let mut private_key = Zeroizing::new(String::new());
+        fs::File::open(private_key_path.as_ref())
+            .and_then(|mut file| file.read_to_string(&mut private_key))
+            .map_err(|e| {
+                StamperError::Io(
+                    private_key_path.as_ref().display().to_string(),
+                    e.to_string(),
+                )
+            })?;
         let public_key = fs::read_to_string(public_key_path.as_ref()).map_err(|e| {
             StamperError::Io(
                 public_key_path.as_ref().display().to_string(),
@@ -199,7 +202,7 @@ impl TurnkeyP256ApiKey {
             )
         })?;
 
-        Self::from_strings(private_key, Some(public_key))
+        Self::from_strings(private_key.as_str(), Some(public_key.as_str()))
     }
 
     /// Returns the compressed public key bytes
@@ -211,9 +214,9 @@ impl TurnkeyP256ApiKey {
             .to_vec()
     }
 
-    /// Returns the private key bytes
+    /// Returns the private key bytes. The caller is responsible for zeroizing the returned buffer.
     pub fn private_key(&self) -> Vec<u8> {
-        self.signing_key.to_bytes().to_vec()
+        Zeroizing::new(self.signing_key.to_bytes()).to_vec()
     }
 }
 
@@ -312,8 +315,7 @@ impl TurnkeySecp256k1ApiKey {
         private_key: S,
         public_key: Option<S>,
     ) -> Result<Self, StamperError> {
-        let private_key_bytes = hex::decode(private_key.as_ref())
-            .map_err(|e| StamperError::HexDecode(e.to_string()))?;
+        let private_key_bytes = decode_private_key(private_key.as_ref())?;
 
         let public_key_bytes = if let Some(pk) = public_key {
             Some(hex::decode(pk.as_ref()).map_err(|e| StamperError::HexDecode(e.to_string()))?)
@@ -321,7 +323,7 @@ impl TurnkeySecp256k1ApiKey {
             None
         };
 
-        Self::from_bytes(private_key_bytes, public_key_bytes)
+        Self::from_bytes(private_key_bytes.as_slice(), public_key_bytes.as_deref())
     }
 
     /// Returns compressed SEC1 public key bytes
@@ -333,9 +335,10 @@ impl TurnkeySecp256k1ApiKey {
             .to_vec()
     }
 
-    /// Returns the private key bytes
-    pub fn private_key(&self) -> Vec<u8> {
-        self.signing_key.to_bytes().to_vec()
+    /// Returns the private key bytes in a buffer that zeroizes on drop.
+    pub fn private_key(&self) -> Zeroizing<Vec<u8>> {
+        let bytes = Zeroizing::new(self.signing_key.to_bytes());
+        Zeroizing::new(bytes.to_vec())
     }
 }
 
@@ -549,7 +552,7 @@ impl TurnkeyApiKey {
     pub fn private_key(&self) -> Zeroizing<Vec<u8>> {
         match self {
             Self::P256(key) => Zeroizing::new(key.private_key()),
-            Self::Secp256k1(key) => Zeroizing::new(key.private_key()),
+            Self::Secp256k1(key) => key.private_key(),
             Self::MlDsa44(key) => key.private_key(),
         }
     }
@@ -762,9 +765,10 @@ mod tests {
     fn test_secp256k1_from_bytes_with_correct_public_key() {
         let k = TurnkeySecp256k1ApiKey::generate();
 
+        let private_key: Zeroizing<Vec<u8>> = k.private_key();
         let rebuilt = TurnkeySecp256k1ApiKey::from_bytes(
-            k.signing_key.to_bytes().to_vec(),
-            Some(k.compressed_public_key()),
+            private_key.as_slice(),
+            Some(k.compressed_public_key().as_slice()),
         )
         .expect("from_bytes should succeed with matching pubkey");
 
