@@ -75,7 +75,9 @@ pub struct ActivityResult<T> {
 }
 
 // Re-export this for convenience
-pub use turnkey_api_key_stamper::{TurnkeyP256ApiKey, TurnkeySecp256k1ApiKey};
+pub use turnkey_api_key_stamper::{
+    ApiKeyCurve, TurnkeyApiKey, TurnkeyMlDsa44ApiKey, TurnkeyP256ApiKey, TurnkeySecp256k1ApiKey,
+};
 
 pub mod generated;
 

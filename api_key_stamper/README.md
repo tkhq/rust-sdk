@@ -1,6 +1,6 @@
 # turnkey_api_key_stamper
 
-This crate contains structs and utilities to work with P-256 keys, which [Turnkey](https://docs.turnkey.com/) uses as a primary way of authentication.
+This crate contains structs and utilities to work with Turnkey API keys (P-256, secp256k1, and ML-DSA-44), which [Turnkey](https://docs.turnkey.com/) uses as a primary way of authentication.
 
 ## Creating a new P-256 API key
 
@@ -51,17 +51,46 @@ let stamp = api_key.stamp("POST request body goes here".as_bytes());
 
 The stamp produced is a base64-encoded value, ready to be used as a stamp header. See [our documentation](https://docs.turnkey.com/developer-reference/api-overview/stamps#api-keys) for more information.
 
+## ML-DSA-44 keys
+
+`TurnkeyMlDsa44ApiKey` is a post-quantum API key. Its private key is the 32-byte seed, and the public key you register with Turnkey is 1312 bytes:
+
+```rust
+use turnkey_api_key_stamper::{Stamp, TurnkeyMlDsa44ApiKey};
+
+let api_key = TurnkeyMlDsa44ApiKey::generate();
+let seed = hex::encode(api_key.private_key());
+
+let api_key = TurnkeyMlDsa44ApiKey::from_strings(seed, None).expect("loading API key failed");
+let stamp = api_key.stamp("POST request body goes here".as_bytes());
+```
+
+Stamps carry the key ID (the SHA-256 of the public key) instead of the full public key.
+
+## Choosing a key by curve
+
+`TurnkeyApiKey` wraps a key on any supported curve, so code that loads keys from config can stamp without knowing the key type. Each `ApiKeyCurve` maps to the curve type you register the key under and the signature scheme its stamps use:
+
+```rust
+use turnkey_api_key_stamper::{ApiKeyCurve, Stamp, TurnkeyApiKey};
+
+let api_key = TurnkeyApiKey::generate(ApiKeyCurve::MlDsa44);
+assert_eq!(api_key.curve().api_name(), "API_KEY_CURVE_ML_DSA_44");
+
+let stamp = api_key.stamp("POST request body goes here".as_bytes());
+```
+
 ## Randomized request signing
 
-If you sign the same request twice with a built-in P-256 or secp256k1 key, each
-signature gives that attempt a different fingerprint. When you create a hosted
-operator or quorum key, you can use the fingerprint to check that the app proof
-matches the specific request you sent.
+If you sign the same request twice with a built-in P-256, secp256k1, or ML-DSA-44
+key, each signature gives that attempt a different fingerprint. When you create a
+hosted operator or quorum key, you can use the fingerprint to check that the app
+proof matches the specific request you sent.
 
-Both key types implement `UniqueStamp`, which the SDK requires when you create
+All three key types, and `TurnkeyApiKey`, implement `UniqueStamp`, which the SDK requires when you create
 an operator or quorum key with a receipt. A custom stamper can implement it if
 it produces a fresh signature each time and returns a Turnkey `X-Stamp` for
-P-256 or secp256k1. See the [proofs README](../proofs/README.md) for how to verify
+P-256, secp256k1, or ML-DSA-44. See the [proofs README](../proofs/README.md) for how to verify
 the app proof.
 
 ## Error handling
