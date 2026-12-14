@@ -7,6 +7,9 @@ license = "Apache-2.0"
 description = "Examples using the Turnkey Rust SDK"
 publish = false
 
+[lints]
+workspace = true
+
 [dependencies]
 dotenvy.workspace = true
 hex.workspace = true

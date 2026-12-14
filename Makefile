@@ -32,8 +32,7 @@ lint:
 	# Check formatting
 	cargo fmt -- --check
 	# Run Clippy
-	cargo clippy --all-targets --all-features -- -D warnings -D clippy::pedantic \
-		-A clippy::struct_excessive_bools -A clippy::too_many_lines -A clippy::must_use_candidate
+	cargo clippy --all-targets --all-features -- -D warnings
 
 .PHONY: build
 build:

@@ -12,6 +12,9 @@ documentation = "https://docs.rs/turnkey_enclave_encrypt"
 keywords = ["turnkey", "enclave", "hpke", "encryption"]
 categories = ["cryptography", "encoding"]
 
+[lints]
+workspace = true
+
 [dependencies]
 base64.workspace = true
 bs58.workspace = true
