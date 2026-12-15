@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 use std::fs;
+use std::io::Read as _;
 use std::path::Path;
 
 use base64::Engine;
@@ -20,10 +21,44 @@ use rand_core::OsRng;
 use serde::Serialize;
 use thiserror::Error;
 
+use ml_dsa::{Keypair as _, MlDsa44, MlDsaParams, Seed};
+use sha2::{Digest as _, Sha256};
+use zeroize::Zeroizing;
+
 pub const SIGNATURE_SCHEME_P256: &str = "SIGNATURE_SCHEME_TK_API_P256";
 pub const SIGNATURE_SCHEME_SECP256K1: &str = "SIGNATURE_SCHEME_TK_API_SECP256K1";
+pub const SIGNATURE_SCHEME_ML_DSA_44: &str = "SIGNATURE_SCHEME_TK_API_ML_DSA_44";
 pub const API_KEY_STAMP_HEADER_NAME: &str = "X-Stamp";
 pub const SECP256K1_PRIVATE_KEY_SIZE: usize = 32;
+
+/// The curve of a Turnkey API key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ApiKeyCurve {
+    P256,
+    Secp256k1,
+    MlDsa44,
+}
+
+impl ApiKeyCurve {
+    /// Returns the signature scheme used to stamp with keys on this curve.
+    pub const fn scheme(self) -> &'static str {
+        match self {
+            Self::P256 => SIGNATURE_SCHEME_P256,
+            Self::Secp256k1 => SIGNATURE_SCHEME_SECP256K1,
+            Self::MlDsa44 => SIGNATURE_SCHEME_ML_DSA_44,
+        }
+    }
+
+    /// Returns the curve type name used by the Turnkey API, such as `API_KEY_CURVE_P256`.
+    pub const fn api_name(self) -> &'static str {
+        match self {
+            Self::P256 => "API_KEY_CURVE_P256",
+            Self::Secp256k1 => "API_KEY_CURVE_SECP256K1",
+            Self::MlDsa44 => "API_KEY_CURVE_ML_DSA_44",
+        }
+    }
+}
 
 #[derive(Error, Debug, PartialEq)]
 pub enum StamperError {
@@ -63,7 +98,7 @@ pub trait Stamp {
 ///
 /// Each successful call to [`Stamp::stamp`] must produce a fresh signature,
 /// even when the request bytes and key are identical. The stamp must use the
-/// Turnkey `X-Stamp` format with a P-256 or secp256k1 API key.
+/// Turnkey `X-Stamp` format with a P-256, secp256k1, or ML-DSA-44 API key.
 ///
 /// This gives each attempt a different fingerprint so you can check that
 /// the proof in the response matches the specific request you sent.
@@ -81,6 +116,12 @@ struct TurnkeyApiStamp {
     public_key: String,
     signature: String,
     scheme: String,
+}
+
+fn decode_private_key(input: &str) -> Result<Zeroizing<Vec<u8>>, StamperError> {
+    let mut bytes = Zeroizing::new(vec![0u8; input.len() / 2]);
+    hex::decode_to_slice(input, &mut bytes).map_err(|e| StamperError::HexDecode(e.to_string()))?;
+    Ok(bytes)
 }
 
 impl TurnkeyP256ApiKey {
@@ -125,8 +166,7 @@ impl TurnkeyP256ApiKey {
         private_key: S,
         public_key: Option<S>,
     ) -> Result<Self, StamperError> {
-        let private_key_bytes = hex::decode(private_key.as_ref())
-            .map_err(|e| StamperError::HexDecode(e.to_string()))?;
+        let private_key_bytes = decode_private_key(private_key.as_ref())?;
 
         let public_key_bytes = if let Some(public_key) = public_key {
             Some(
@@ -137,7 +177,7 @@ impl TurnkeyP256ApiKey {
             None
         };
 
-        Self::from_bytes(private_key_bytes, public_key_bytes)
+        Self::from_bytes(private_key_bytes.as_slice(), public_key_bytes.as_deref())
     }
 
     /// Helper to create an API from pre-existing files. This is useful if you used
@@ -146,12 +186,15 @@ impl TurnkeyP256ApiKey {
         private_key_path: P,
         public_key_path: Q,
     ) -> Result<Self, StamperError> {
-        let private_key = fs::read_to_string(private_key_path.as_ref()).map_err(|e| {
-            StamperError::Io(
-                private_key_path.as_ref().display().to_string(),
-                e.to_string(),
-            )
-        })?;
+        let mut private_key = Zeroizing::new(String::new());
+        fs::File::open(private_key_path.as_ref())
+            .and_then(|mut file| file.read_to_string(&mut private_key))
+            .map_err(|e| {
+                StamperError::Io(
+                    private_key_path.as_ref().display().to_string(),
+                    e.to_string(),
+                )
+            })?;
         let public_key = fs::read_to_string(public_key_path.as_ref()).map_err(|e| {
             StamperError::Io(
                 public_key_path.as_ref().display().to_string(),
@@ -159,7 +202,7 @@ impl TurnkeyP256ApiKey {
             )
         })?;
 
-        Self::from_strings(private_key, Some(public_key))
+        Self::from_strings(private_key.as_str(), Some(public_key.as_str()))
     }
 
     /// Returns the compressed public key bytes
@@ -171,9 +214,9 @@ impl TurnkeyP256ApiKey {
             .to_vec()
     }
 
-    /// Returns the private key bytes
+    /// Returns the private key bytes. The caller is responsible for zeroizing the returned buffer.
     pub fn private_key(&self) -> Vec<u8> {
-        self.signing_key.to_bytes().to_vec()
+        Zeroizing::new(self.signing_key.to_bytes()).to_vec()
     }
 }
 
@@ -272,8 +315,7 @@ impl TurnkeySecp256k1ApiKey {
         private_key: S,
         public_key: Option<S>,
     ) -> Result<Self, StamperError> {
-        let private_key_bytes = hex::decode(private_key.as_ref())
-            .map_err(|e| StamperError::HexDecode(e.to_string()))?;
+        let private_key_bytes = decode_private_key(private_key.as_ref())?;
 
         let public_key_bytes = if let Some(pk) = public_key {
             Some(hex::decode(pk.as_ref()).map_err(|e| StamperError::HexDecode(e.to_string()))?)
@@ -281,7 +323,7 @@ impl TurnkeySecp256k1ApiKey {
             None
         };
 
-        Self::from_bytes(private_key_bytes, public_key_bytes)
+        Self::from_bytes(private_key_bytes.as_slice(), public_key_bytes.as_deref())
     }
 
     /// Returns compressed SEC1 public key bytes
@@ -291,6 +333,12 @@ impl TurnkeySecp256k1ApiKey {
             .to_encoded_point(true)
             .as_bytes()
             .to_vec()
+    }
+
+    /// Returns the private key bytes in a buffer that zeroizes on drop.
+    pub fn private_key(&self) -> Zeroizing<Vec<u8>> {
+        let bytes = Zeroizing::new(self.signing_key.to_bytes());
+        Zeroizing::new(bytes.to_vec())
     }
 }
 
@@ -316,6 +364,212 @@ impl Stamp for TurnkeySecp256k1ApiKey {
 
 impl UniqueStamp for TurnkeySecp256k1ApiKey {}
 
+/// An ML-DSA parameter set that Turnkey accepts for API keys.
+pub trait TurnkeyMlDsaParams: MlDsaParams {
+    /// The curve Turnkey registers keys with this parameter set under.
+    const CURVE: ApiKeyCurve;
+}
+
+impl TurnkeyMlDsaParams for MlDsa44 {
+    const CURVE: ApiKeyCurve = ApiKeyCurve::MlDsa44;
+}
+
+/// Represents a Turnkey API key using ML-DSA.
+#[derive(Debug, PartialEq)]
+pub struct TurnkeyMlDsaApiKey<P: TurnkeyMlDsaParams> {
+    signing_key: ml_dsa::SigningKey<P>,
+}
+
+/// Represents a Turnkey API key using ML-DSA-44.
+pub type TurnkeyMlDsa44ApiKey = TurnkeyMlDsaApiKey<MlDsa44>;
+
+impl<P: TurnkeyMlDsaParams> TurnkeyMlDsaApiKey<P> {
+    /// Generates a new random API key.
+    pub fn generate() -> Self {
+        let signing_key = ml_dsa::SigningKey::<P>::generate();
+        Self { signing_key }
+    }
+
+    /// Creates a new API key from private key bytes.
+    /// Optionally takes in public key bytes to check against, after derivation.
+    /// If the derived public key doesn't match the passed in value, `PublicKeyMismatch` is returned.
+    pub fn from_bytes<B: AsRef<[u8]>>(
+        private_key_bytes: B,
+        public_key_bytes: Option<B>,
+    ) -> Result<Self, StamperError> {
+        let private_key_bytes = private_key_bytes.as_ref();
+        let seed = <&Seed>::try_from(private_key_bytes).map_err(|_| {
+            StamperError::InvalidPrivateKeyBytes(format!(
+                "expected 32 bytes, got {}",
+                private_key_bytes.len()
+            ))
+        })?;
+        let key = Self {
+            signing_key: ml_dsa::SigningKey::<P>::from_seed(seed),
+        };
+
+        if let Some(pub_bytes) = public_key_bytes {
+            let actual = key.public_key();
+            if pub_bytes.as_ref() != actual.as_slice() {
+                return Err(StamperError::PublicKeyMismatch(
+                    hex::encode(pub_bytes.as_ref()),
+                    hex::encode(actual),
+                ));
+            }
+        }
+
+        Ok(key)
+    }
+
+    /// Load an API key from hex-encoded strings
+    /// Optionally takes in public a public key to check against, after derivation.
+    /// If the derived public key doesn't match the passed in value, `PublicKeyMismatch` is returned.
+    pub fn from_strings<S: AsRef<str>>(
+        private_key: S,
+        public_key: Option<S>,
+    ) -> Result<Self, StamperError> {
+        let private_key_bytes = decode_private_key(private_key.as_ref())?;
+
+        let public_key_bytes = if let Some(public_key) = public_key {
+            Some(
+                hex::decode(public_key.as_ref())
+                    .map_err(|e| StamperError::HexDecode(e.to_string()))?,
+            )
+        } else {
+            None
+        };
+
+        Self::from_bytes(private_key_bytes.as_slice(), public_key_bytes.as_deref())
+    }
+
+    /// Returns the public key bytes
+    pub fn public_key(&self) -> Vec<u8> {
+        self.signing_key.verifying_key().encode().to_vec()
+    }
+
+    /// Returns the key ID (SHA-256 of the public key)
+    pub fn key_id(&self) -> Vec<u8> {
+        Sha256::digest(self.public_key()).to_vec()
+    }
+
+    /// Returns the private key bytes
+    pub fn private_key(&self) -> Zeroizing<Vec<u8>> {
+        Zeroizing::new(self.signing_key.as_seed().to_vec())
+    }
+}
+
+impl<P: TurnkeyMlDsaParams> Stamp for TurnkeyMlDsaApiKey<P> {
+    /// Signs the request body with fresh randomness so each submission attempt
+    /// gets its own fingerprint, even when the request bytes are identical.
+    ///
+    /// # Errors
+    ///
+    /// Returns `StamperError::RandomizedSigningFailed` if the operating system
+    /// cannot provide randomness.
+    fn stamp(&self, body: &[u8]) -> Result<StampHeader, StamperError> {
+        // SigningKey's default signer is deterministic, so sign through the expanded key.
+        let sig = self
+            .signing_key
+            .expanded_key()
+            .sign_randomized(body, &[], &mut SysRng)
+            .map_err(|_| StamperError::RandomizedSigningFailed)?;
+        let stamp = TurnkeyApiStamp {
+            public_key: hex::encode(self.key_id()),
+            signature: BASE64_URL_SAFE_NO_PAD.encode(sig.encode()),
+            scheme: P::CURVE.scheme().to_string(),
+        };
+        let json = serde_json::to_vec(&stamp).map_err(|_| StamperError::RandomizedSigningFailed)?;
+        Ok(StampHeader {
+            name: API_KEY_STAMP_HEADER_NAME.to_string(),
+            value: BASE64_URL_SAFE_NO_PAD.encode(json),
+        })
+    }
+}
+
+impl<P: TurnkeyMlDsaParams> UniqueStamp for TurnkeyMlDsaApiKey<P> {}
+
+/// A Turnkey API key on any supported curve.
+#[derive(Debug, PartialEq)]
+#[non_exhaustive]
+pub enum TurnkeyApiKey {
+    P256(TurnkeyP256ApiKey),
+    Secp256k1(TurnkeySecp256k1ApiKey),
+    MlDsa44(TurnkeyMlDsa44ApiKey),
+}
+
+impl TurnkeyApiKey {
+    /// Generates a new random API key on the given curve.
+    pub fn generate(curve: ApiKeyCurve) -> Self {
+        match curve {
+            ApiKeyCurve::P256 => Self::P256(TurnkeyP256ApiKey::generate()),
+            ApiKeyCurve::Secp256k1 => Self::Secp256k1(TurnkeySecp256k1ApiKey::generate()),
+            ApiKeyCurve::MlDsa44 => Self::MlDsa44(TurnkeyMlDsa44ApiKey::generate()),
+        }
+    }
+
+    /// Load an API key on the given curve from hex-encoded strings.
+    /// Optionally takes in a public key to check against, after derivation.
+    /// If the derived public key doesn't match the passed in value, `PublicKeyMismatch` is returned.
+    pub fn from_strings<S: AsRef<str>>(
+        curve: ApiKeyCurve,
+        private_key: S,
+        public_key: Option<S>,
+    ) -> Result<Self, StamperError> {
+        Ok(match curve {
+            ApiKeyCurve::P256 => {
+                Self::P256(TurnkeyP256ApiKey::from_strings(private_key, public_key)?)
+            }
+            ApiKeyCurve::Secp256k1 => Self::Secp256k1(TurnkeySecp256k1ApiKey::from_strings(
+                private_key,
+                public_key,
+            )?),
+            ApiKeyCurve::MlDsa44 => {
+                Self::MlDsa44(TurnkeyMlDsa44ApiKey::from_strings(private_key, public_key)?)
+            }
+        })
+    }
+
+    /// Returns the curve of this key.
+    pub fn curve(&self) -> ApiKeyCurve {
+        match self {
+            Self::P256(_) => ApiKeyCurve::P256,
+            Self::Secp256k1(_) => ApiKeyCurve::Secp256k1,
+            Self::MlDsa44(_) => ApiKeyCurve::MlDsa44,
+        }
+    }
+
+    /// Returns the public key bytes to register with Turnkey: compressed SEC1
+    /// for P-256 and secp256k1, the encoded verifying key for ML-DSA.
+    pub fn public_key(&self) -> Vec<u8> {
+        match self {
+            Self::P256(key) => key.compressed_public_key(),
+            Self::Secp256k1(key) => key.compressed_public_key(),
+            Self::MlDsa44(key) => key.public_key(),
+        }
+    }
+
+    /// Returns the private key bytes
+    pub fn private_key(&self) -> Zeroizing<Vec<u8>> {
+        match self {
+            Self::P256(key) => Zeroizing::new(key.private_key()),
+            Self::Secp256k1(key) => key.private_key(),
+            Self::MlDsa44(key) => key.private_key(),
+        }
+    }
+}
+
+impl Stamp for TurnkeyApiKey {
+    fn stamp(&self, body: &[u8]) -> Result<StampHeader, StamperError> {
+        match self {
+            Self::P256(key) => key.stamp(body),
+            Self::Secp256k1(key) => key.stamp(body),
+            Self::MlDsa44(key) => key.stamp(body),
+        }
+    }
+}
+
+impl UniqueStamp for TurnkeyApiKey {}
+
 #[cfg(test)]
 mod tests {
     use k256::ecdsa::signature::Verifier as _;
@@ -324,8 +578,116 @@ mod tests {
 
     use super::*;
     use k256::ecdsa::Signature as K256Signature;
+    use ml_dsa::Signature as MlDsaSignature;
     use serde_json::Value;
     use tempfile::NamedTempFile;
+
+    #[test]
+    fn ml_dsa_44_stamps_verify_and_use_distinct_signatures_for_the_same_body() {
+        let key = TurnkeyMlDsa44ApiKey::generate();
+        let verifying_key = key.signing_key.verifying_key();
+        let body = b"hello-ml-dsa-44";
+        let signatures = [key.stamp(body).unwrap(), key.stamp(body).unwrap()].map(|header| {
+            assert_eq!(header.name, "X-Stamp");
+            let decoded = BASE64_URL_SAFE_NO_PAD.decode(header.value).unwrap();
+            let stamp: Value = serde_json::from_slice(&decoded).unwrap();
+            assert_eq!(stamp["scheme"], "SIGNATURE_SCHEME_TK_API_ML_DSA_44");
+            assert_eq!(stamp["publicKey"], hex::encode(key.key_id()));
+            let bytes = BASE64_URL_SAFE_NO_PAD
+                .decode(stamp["signature"].as_str().unwrap())
+                .unwrap();
+            let signature = MlDsaSignature::<MlDsa44>::try_from(bytes.as_slice()).unwrap();
+            assert!(verifying_key.verify_with_context(body, &[], &signature));
+            bytes
+        });
+        assert_ne!(signatures[0], signatures[1]);
+    }
+
+    #[test]
+    fn test_ml_dsa_44_from_bytes_with_correct_public_key() {
+        let key = TurnkeyMlDsa44ApiKey::generate();
+        let loaded = TurnkeyMlDsa44ApiKey::from_bytes(
+            key.private_key().as_slice(),
+            Some(key.public_key().as_slice()),
+        )
+        .unwrap();
+        assert_eq!(loaded, key);
+    }
+
+    #[test]
+    fn test_ml_dsa_44_from_bytes_with_incorrect_public_key() {
+        let key = TurnkeyMlDsa44ApiKey::generate();
+        let other = TurnkeyMlDsa44ApiKey::generate();
+        assert_eq!(
+            TurnkeyMlDsa44ApiKey::from_bytes(
+                key.private_key().as_slice(),
+                Some(other.public_key().as_slice()),
+            )
+            .unwrap_err(),
+            StamperError::PublicKeyMismatch(
+                hex::encode(other.public_key()),
+                hex::encode(key.public_key())
+            )
+        );
+    }
+
+    #[test]
+    fn test_ml_dsa_44_from_bytes_with_wrong_length_private_key_bytes() {
+        assert!(matches!(
+            TurnkeyMlDsa44ApiKey::from_bytes(vec![0u8; 31], None).unwrap_err(),
+            StamperError::InvalidPrivateKeyBytes(_)
+        ));
+    }
+
+    fn assert_generated_key_stamps_with_curve_scheme(curve: ApiKeyCurve) {
+        let key = TurnkeyApiKey::generate(curve);
+        assert_eq!(key.curve(), curve);
+        let header = key.stamp(b"body").unwrap();
+        let decoded = BASE64_URL_SAFE_NO_PAD.decode(header.value).unwrap();
+        let stamp: Value = serde_json::from_slice(&decoded).unwrap();
+        assert_eq!(stamp["scheme"], curve.scheme());
+    }
+
+    fn assert_key_round_trips_through_strings(curve: ApiKeyCurve) {
+        let key = TurnkeyApiKey::generate(curve);
+        let loaded = TurnkeyApiKey::from_strings(
+            curve,
+            hex::encode(key.private_key()),
+            Some(hex::encode(key.public_key())),
+        )
+        .unwrap();
+        assert_eq!(loaded, key);
+    }
+
+    #[test]
+    fn turnkey_api_key_p256_stamps_with_p256_scheme() {
+        assert_generated_key_stamps_with_curve_scheme(ApiKeyCurve::P256);
+    }
+
+    #[test]
+    fn turnkey_api_key_secp256k1_stamps_with_secp256k1_scheme() {
+        assert_generated_key_stamps_with_curve_scheme(ApiKeyCurve::Secp256k1);
+    }
+
+    #[test]
+    fn turnkey_api_key_ml_dsa_44_stamps_with_ml_dsa_44_scheme() {
+        assert_generated_key_stamps_with_curve_scheme(ApiKeyCurve::MlDsa44);
+    }
+
+    #[test]
+    fn turnkey_api_key_p256_round_trips_through_strings() {
+        assert_key_round_trips_through_strings(ApiKeyCurve::P256);
+    }
+
+    #[test]
+    fn turnkey_api_key_secp256k1_round_trips_through_strings() {
+        assert_key_round_trips_through_strings(ApiKeyCurve::Secp256k1);
+    }
+
+    #[test]
+    fn turnkey_api_key_ml_dsa_44_round_trips_through_strings() {
+        assert_key_round_trips_through_strings(ApiKeyCurve::MlDsa44);
+    }
 
     #[test]
     fn encode_stamp_header_preserves_wire_fields() {
@@ -403,9 +765,10 @@ mod tests {
     fn test_secp256k1_from_bytes_with_correct_public_key() {
         let k = TurnkeySecp256k1ApiKey::generate();
 
+        let private_key: Zeroizing<Vec<u8>> = k.private_key();
         let rebuilt = TurnkeySecp256k1ApiKey::from_bytes(
-            k.signing_key.to_bytes().to_vec(),
-            Some(k.compressed_public_key()),
+            private_key.as_slice(),
+            Some(k.compressed_public_key().as_slice()),
         )
         .expect("from_bytes should succeed with matching pubkey");
 

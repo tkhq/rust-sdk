@@ -25,6 +25,7 @@ enum ApiKeyCurve {
   API_KEY_CURVE_P256 = 2;
   API_KEY_CURVE_SECP256K1 = 3;
   API_KEY_CURVE_ED25519 = 4;
+  API_KEY_CURVE_ML_DSA_44 = 5;
 }
 
 enum ClientSignatureScheme {
@@ -169,6 +170,7 @@ enum CredentialType {
   CREDENTIAL_TYPE_READ_WRITE_SESSION_KEY_P256 = 8;
   CREDENTIAL_TYPE_OAUTH_KEY_P256 = 9;
   CREDENTIAL_TYPE_LOGIN = 10;
+  CREDENTIAL_TYPE_API_KEY_ML_DSA_44 = 11;
 }
 
 enum FeatureName {
@@ -424,9 +426,17 @@ enum AuthenticationType {
   AUTHENTICATION_TYPE_OAUTH = 5;
   AUTHENTICATION_TYPE_SESSION = 6;
   AUTHENTICATION_TYPE_WALLET = 7;
+  AUTHENTICATION_TYPE_EXTERNAL_SIGNER = 8;
 }
 
 enum JwtProfile {
   JWT_PROFILE_UNSPECIFIED = 0;
   JWT_PROFILE_HTTP_AUTHZ_V1 = 1; // turnkey.io/http-authz/v1
+}
+
+// Whether an IP allowlist policy applies to one organization or to one API key.
+enum IpAllowlistType {
+  IP_ALLOWLIST_TYPE_UNSPECIFIED = 0;
+  IP_ALLOWLIST_TYPE_ORGANIZATION = 1;
+  IP_ALLOWLIST_TYPE_API_KEY = 2;
 }

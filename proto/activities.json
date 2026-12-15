@@ -268,6 +268,10 @@
       "intentType": "VerifyOtpIntentV2",
       "resultType": "VerifyOtpResult"
     },
+    "ACTIVITY_TYPE_VERIFY_OTP_V3": {
+      "intentType": "VerifyOtpIntentV3",
+      "resultType": "VerifyOtpResult"
+    },
     "ACTIVITY_TYPE_VERIFY_WALLET_AUTHENTICATOR": {
       "intentType": "VerifyWalletAuthenticatorIntent",
       "resultType": "VerifyWalletAuthenticatorResult"
@@ -327,6 +331,10 @@
     "ACTIVITY_TYPE_OAUTH2_AUTHENTICATE_V2": {
       "intentType": "Oauth2AuthenticateIntentV2",
       "resultType": "Oauth2AuthenticateResult"
+    },
+    "ACTIVITY_TYPE_TRON_SEND_TRANSACTION": {
+      "intentType": "TronSendTransactionIntent",
+      "resultType": "TronSendTransactionResult"
     },
     "ACTIVITY_TYPE_DELETE_WALLET_ACCOUNTS": {
       "intentType": "DeleteWalletAccountsIntent",
@@ -779,6 +787,22 @@
     "ACTIVITY_TYPE_UPSERT_SWAP_FIXED_RATE_LIMIT_CONFIG": {
       "intentType": "UpsertSwapFixedRateLimitConfigIntent",
       "resultType": "UpsertSwapFixedRateLimitConfigResult"
+    },
+    "ACTIVITY_TYPE_CREATE_IP_ALLOWLISTS": {
+      "intentType": "CreateIpAllowlistsIntent",
+      "resultType": "CreateIpAllowlistsResult"
+    },
+    "ACTIVITY_TYPE_UPDATE_IP_ALLOWLIST_RULES": {
+      "intentType": "UpdateIpAllowlistRulesIntent",
+      "resultType": "UpdateIpAllowlistRulesResult"
+    },
+    "ACTIVITY_TYPE_SET_IP_ALLOWLIST_ENFORCEMENT": {
+      "intentType": "SetIpAllowlistEnforcementIntent",
+      "resultType": "SetIpAllowlistEnforcementResult"
+    },
+    "ACTIVITY_TYPE_DELETE_IP_ALLOWLISTS": {
+      "intentType": "DeleteIpAllowlistsIntent",
+      "resultType": "DeleteIpAllowlistsResult"
     }
   }
 }

@@ -221,6 +221,12 @@ enum ActivityType {
   ACTIVITY_TYPE_DELETE_NOTIFICATION_DOMAINS = 190;
   ACTIVITY_TYPE_INIT_OAUTH2_AUTHENTICATE = 191;
   ACTIVITY_TYPE_OAUTH2_AUTHENTICATE_V2 = 192;
+  ACTIVITY_TYPE_CREATE_IP_ALLOWLISTS = 193;
+  ACTIVITY_TYPE_UPDATE_IP_ALLOWLIST_RULES = 194;
+  ACTIVITY_TYPE_SET_IP_ALLOWLIST_ENFORCEMENT = 195;
+  ACTIVITY_TYPE_DELETE_IP_ALLOWLISTS = 196;
+  ACTIVITY_TYPE_VERIFY_OTP_V3 = 197;
+  ACTIVITY_TYPE_TRON_SEND_TRANSACTION = 198;
 }
 
 // The current processing status of an Activity.
@@ -443,6 +449,12 @@ message Intent {
     DeleteNotificationDomainsIntent delete_notification_domains_intent = 191;
     InitOauth2AuthenticateIntent init_oauth2_authenticate_intent = 192;
     Oauth2AuthenticateIntentV2 oauth2_authenticate_intent_v2 = 193;
+    CreateIpAllowlistsIntent create_ip_allowlists_intent = 194;
+    UpdateIpAllowlistRulesIntent update_ip_allowlist_rules_intent = 195;
+    SetIpAllowlistEnforcementIntent set_ip_allowlist_enforcement_intent = 196;
+    DeleteIpAllowlistsIntent delete_ip_allowlists_intent = 197;
+    VerifyOtpIntentV3 verify_otp_intent_v3 = 198;
+    TronSendTransactionIntent tron_send_transaction_intent = 199;
   }
   reserved 148, 173;
   reserved "upsert_earn_client_fee_config_intent";
@@ -1726,6 +1738,113 @@ message SolSendTransactionIntent {
     (google.api.field_behavior) = OPTIONAL,
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
       description: "user-provided blockhash for replay protection / deadline control. If omitted and sponsor=true, we fetch a fresh blockhash during execution"
+      title: ""
+    }
+  ];
+}
+
+// TronSendTransactionIntent describes one Tron transaction for Turnkey to build, sign and send.
+// Without data it is a TRX transfer (TransferContract); with data it is a contract call
+// (TriggerSmartContract), such as a TRC20 transfer. An unset timestamp defaults to the activity's
+// timestamp, and an unset expiration to 5 minutes after the newest approval, so both follow from what
+// the approvers sign. Turnkey picks an unset reference block when it sends. Set ref_block_id as well
+// to fix every byte of the transaction in what the approvers sign.
+message TronSendTransactionIntent {
+  // @inject_tag: validate:"required"
+  string from = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "A wallet or private key Tron address (base58, starting with T) to send from. This does not support private key IDs."
+      title: ""
+    }
+  ];
+
+  // @inject_tag: validate:"required"
+  string caip2 = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "CAIP-2 chain ID (e.g., 'tron:728126428' for Tron mainnet). The reference is the decimal chain id."
+      title: ""
+    }
+  ];
+
+  // @inject_tag: validate:"required"
+  string to = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Recipient Tron address (base58, starting with T). For a contract call, the contract address."
+      title: ""
+    }
+  ];
+
+  optional string value = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Amount of TRX to send, in SUN (1 TRX = 1,000,000 SUN). Required and positive for a transfer; optional call value for a contract call."
+      title: ""
+    }
+  ];
+
+  optional string data = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Hex-encoded call data. When set, the transaction is a contract call to 'to'."
+      title: ""
+    }
+  ];
+
+  // fee_limit is the most TRX, in SUN, the sender lets a contract call burn to pay for Energy, the
+  // resource Tron meters contract execution in (as EVM chains meter it in gas). Energy is paid
+  // first from the sender's staked or delegated Energy, and only the shortfall is burned as TRX at
+  // the network's Energy price, so the fee limit is a cap, not a price: the sender is charged for
+  // the Energy actually used and the rest stays in the account. Tron has no fee market, so a higher
+  // limit does not make a transaction land sooner. A call that would need more than the limit fails
+  // on chain with OUT_OF_ENERGY and still pays for the Energy it used. The limit is part of the
+  // signed transaction, so policies can check it (tron.tx.fee_limit). It does not cover Bandwidth
+  // (the transaction's size), and a TRX transfer has none. The network caps it (getmaxfeelimit,
+  // 15,000 TRX on mainnet). When omitted, Turnkey estimates the call's Energy and adds a margin.
+  optional string fee_limit = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Maximum TRX, in SUN, a contract call may burn to pay for Energy (Tron's equivalent of gas). A cap, not a price: only the Energy used is charged, and staked Energy is used first. A call that needs more fails with OUT_OF_ENERGY. Only valid with data. Omit to have Turnkey estimate it."
+      title: ""
+    }
+  ];
+
+  // sponsor is reserved for sponsored sends, which are not supported yet; true is rejected. Policies
+  // can already check it (activity.params.sponsor).
+  optional bool sponsor = 7 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Whether Turnkey pays this transaction's fees. Not supported yet: must be false or unset."
+      title: ""
+    }
+  ];
+
+  // ref_block_id is the reference block (TaPoS). Tron transactions carry no chain ID: a node accepts
+  // one only if its recent blocks include the referenced block, so the reference block is what ties
+  // the transaction to one network. Bytes 6..8 of the ID become ref_block_bytes and bytes 8..16
+  // ref_block_hash. A node keeps the last 65,536 blocks (about two days) for this check.
+  optional string ref_block_id = 8 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Hex ID (32 bytes) of the block the transaction references, as blockID in a node's getblock or getnowblock response. The transaction is only valid on the network that has this block, until about two days after it. Omit to have Turnkey reference the latest block when it sends."
+      title: ""
+    }
+  ];
+
+  optional string expiration = 9 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Milliseconds since the Unix epoch after which the transaction is invalid. Must be after timestamp; the network rejects one more than 24 hours past its latest block. Omit to have it expire 5 minutes after the newest approval, so the send must follow that approval within 5 minutes."
+      title: ""
+    }
+  ];
+
+  optional string timestamp = 10 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Milliseconds since the Unix epoch recorded as the transaction's creation time. Omit to use the activity's timestamp."
       title: ""
     }
   ];
@@ -3094,6 +3213,14 @@ message EarnDepositIntent {
       title: ""
     }
   ];
+
+  optional string evm_data_suffix = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Hex-encoded ERC-8021 attribution suffix (for example a Base builder code) to place at the end of the transaction input. EVM chains only."
+      title: ""
+    }
+  ];
 }
 
 message EarnWithdrawIntent {
@@ -3149,6 +3276,14 @@ message EarnWithdrawIntent {
     (google.api.field_behavior) = REQUIRED,
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
       description: "The amount of the underlying asset to withdraw, in raw on-chain units. Pass 'MAX' to withdraw the entire position."
+      title: ""
+    }
+  ];
+
+  optional string evm_data_suffix = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Hex-encoded ERC-8021 attribution suffix (for example a Base builder code) to place at the end of the transaction input. EVM chains only."
       title: ""
     }
   ];
@@ -3209,6 +3344,14 @@ message EarnClaimRewardsIntent {
     (google.api.field_behavior) = OPTIONAL,
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
       description: "Whether to sponsor this transaction via Gas Station."
+      title: ""
+    }
+  ];
+
+  optional string evm_data_suffix = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Hex-encoded ERC-8021 attribution suffix (for example a Base builder code) to place at the end of the transaction input. EVM chains only."
       title: ""
     }
   ];
@@ -4498,6 +4641,30 @@ message VerifyOtpIntent {
       description: "Client-side public key generated by the user, which will be added to the JWT response and verified in subsequent requests via a client proof signature"
       title: ""
     }
+  ];
+}
+
+message VerifyOtpIntentV3 {
+  // @inject_tag: validate:"required"
+  string otp_id = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "UUID representing an OTP flow. A new UUID is created for each init OTP activity."
+      title: ""
+    }
+  ];
+
+  string encrypted_otp_bundle = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Encrypted bundle containing the OTP code and a client-generated public key. Turnkey's secure enclaves will decrypt this bundle, verify the OTP code, and issue a verification token. Encrypted using the target encryption key provided in the INIT_OTP activity result."
+      title: ""
+    }
+  ];
+  // @inject_tag: validate:"omitempty,numeric,max=86400"
+  optional string expiration_seconds = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Expiration window (in seconds) indicating how long the verification token is valid for. If not provided, a default of 1 hour will be used. Maximum value is 86400 seconds (24 hours)"}
   ];
 }
 
@@ -5846,6 +6013,11 @@ message Result {
     AddNotificationDomainsResult add_notification_domains_result = 166;
     DeleteNotificationDomainsResult delete_notification_domains_result = 167;
     InitOauth2AuthenticateResult init_oauth2_authenticate_result = 168;
+    CreateIpAllowlistsResult create_ip_allowlists_result = 169;
+    UpdateIpAllowlistRulesResult update_ip_allowlist_rules_result = 170;
+    SetIpAllowlistEnforcementResult set_ip_allowlist_enforcement_result = 171;
+    DeleteIpAllowlistsResult delete_ip_allowlists_result = 172;
+    TronSendTransactionResult tron_send_transaction_result = 173;
   }
   reserved 127;
   reserved "upsert_earn_client_fee_config_result";
@@ -6000,6 +6172,34 @@ message CreatePrivateKeysResultV2 {
   repeated PrivateKeyResult private_keys = 1 [
     (google.api.field_behavior) = REQUIRED,
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "A list of Private Key IDs and addresses."}
+  ];
+  repeated ExternalSignerEncryptedPrivateKey external_signer_encrypted_private_keys = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "For keys created by an external signer, the encrypted private keys the signer returned, in the same order as private_keys, so the signer's operator can back them up. Empty for keys Turnkey creates."}
+  ];
+}
+
+// A private key an external signer generated and wrapped, as the signer returned it.
+message ExternalSignerEncryptedPrivateKey {
+  string private_key_id = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Unique identifier for the Private Key."}
+  ];
+  string wrapping_key_id = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Identifier of the external signer's key that wraps the private key."}
+  ];
+  string wrapped_private_key = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "The private key, encrypted under the wrapping key, as the external signer encoded it."}
+  ];
+  // SIGNATURE_SCHEME_TK_SIGNED_BLOB_P256 by the external signer, with the domain prefix
+  // "TURNKEY_EXTERNAL_SIGNER_KEY_RECORD_V1\n". signature.message is hex of the exact
+  // ExternalSignerKeyRecord bytes the signer produced; it holds wrapping_key_id and
+  // wrapped_private_key. Verifiers decode these bytes, never re-encode.
+  immutable.models.v1.Signature signed_key_record = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "The key record signed by the external signer, which holds the wrapping key ID and the wrapped private key. Verify it with the signer's public key before trusting the plain fields."}
   ];
 }
 
@@ -7055,6 +7255,13 @@ message SolSendTransactionResult {
 }
 
 message SolSendTransactionResultV2 {
+  string send_transaction_status_id = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "The send_transaction_status ID associated with the transaction submission"}
+  ];
+}
+
+message TronSendTransactionResult {
   string send_transaction_status_id = 1 [
     (google.api.field_behavior) = REQUIRED,
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "The send_transaction_status ID associated with the transaction submission"}
@@ -8861,6 +9068,9 @@ message ExecuteSwapIntentV2 {
       title: ""
     }
   ];
+
+  // Previously evm_data_suffix; the builder code is now requested with the quote.
+  reserved 12;
 }
 
 message ExecuteSwapIntentV3 {
@@ -8962,6 +9172,9 @@ message ExecuteSwapIntentV3 {
       title: ""
     }
   ];
+
+  // Previously evm_data_suffix; the builder code is now requested with the quote.
+  reserved 13;
 }
 
 message CreateSwapQuoteIntent {
@@ -9134,6 +9347,14 @@ message CreateSwapQuoteIntentV3 {
   optional bool fixed_rate = 9 [
     (google.api.field_behavior) = OPTIONAL,
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "When true, requests a 1:1 conversion before fees between supported stablecoins. Requires the FEATURE_NAME_SWAP_FIXED_RATE organization feature. Defaults to false."}
+  ];
+
+  optional string evm_data_suffix = 10 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Hex-encoded ERC-8021 attribution suffix (for example a Base builder code), exactly one schema 0 suffix with a 0x prefix. Turnkey quotes the swap through the Relay Depository, which adds a solver execution fee, and places the suffix at the end of the deposit transaction input. If the route swaps your input token before the deposit and the fill fails, you may receive a refund in the deposited token, less gas costs. Valid only for swaps whose input asset is on an EVM chain."
+      title: ""
+    }
   ];
 }
 
@@ -9321,6 +9542,9 @@ message ExecuteSwapIntentV4 {
       title: ""
     }];
   }
+
+  // Previously evm_data_suffix; the builder code is now requested with the quote.
+  reserved 11;
 }
 
 message ExecuteSwapBoundQuote {
@@ -9387,6 +9611,14 @@ message ExecuteSwapMarketTerms {
     (google.api.field_behavior) = OPTIONAL,
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "When true, requests a 1:1 conversion before fees between supported stablecoins. Requires the FEATURE_NAME_SWAP_FIXED_RATE organization feature. Defaults to false."}
   ];
+
+  optional string evm_data_suffix = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Hex-encoded ERC-8021 attribution suffix (for example a Base builder code), exactly one schema 0 suffix with a 0x prefix. Turnkey quotes the swap through the Relay Depository, which adds a solver execution fee, and places the suffix at the end of the deposit transaction input. If the route swaps your input token before the deposit and the fill fails, you may receive a refund in the deposited token, less gas costs. Valid only for swaps whose input asset is on an EVM chain."
+      title: ""
+    }
+  ];
 }
 
 message CreateExternalSignerIntentV1 {
@@ -9427,3 +9659,121 @@ message DeleteExternalSignerResultV1 {
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Hex-encoded public key of the deleted external signer."}
   ];
 }
+
+message IpAllowlistParams {
+  // @inject_tag: validate:"required,oneof=IP_ALLOWLIST_TYPE_ORGANIZATION IP_ALLOWLIST_TYPE_API_KEY"
+  string allowlist_type = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "An organization policy applies to that organization only. An API key policy applies to the organization family."
+      title: ""
+    }
+  ];
+  // @inject_tag: validate:"omitempty,max=1024"
+  optional string public_key = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Set for an API key policy. Absent for an organization policy."
+      title: ""
+    }
+  ];
+  bool enforced = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Whether the policy is enforced."
+      title: ""
+    }
+  ];
+  // @inject_tag: validate:"required,min=1,max=20,dive,required"
+  repeated IpAllowlistIntentRule rules = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "CIDRs for this policy."
+      title: ""
+    }
+  ];
+}
+
+message CreateIpAllowlistsIntent {
+  // @inject_tag: validate:"required,min=1,max=20,dive,required"
+  repeated IpAllowlistParams allowlists = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Policies to create."
+      title: ""
+    }
+  ];
+}
+
+message CreateIpAllowlistsResult {
+  // @inject_tag: validate:"required,min=1,dive,uuid"
+  repeated string allowlist_ids = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Identifiers of the created policies."
+      title: ""
+    }
+  ];
+}
+
+message UpdateIpAllowlistRulesIntent {
+  // @inject_tag: validate:"required,uuid"
+  string allowlist_id = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Policy to update."
+      title: ""
+    }
+  ];
+  // @inject_tag: validate:"max=20,dive,required"
+  repeated IpAllowlistIntentRule add_rules = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "CIDRs to add. May be empty."
+      title: ""
+    }
+  ];
+  // @inject_tag: validate:"dive,required"
+  repeated string remove_rules = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "CIDRs to remove. May be empty."
+      title: ""
+    }
+  ];
+}
+
+message UpdateIpAllowlistRulesResult {}
+
+message SetIpAllowlistEnforcementIntent {
+  // @inject_tag: validate:"required,uuid"
+  string allowlist_id = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Policy to update."
+      title: ""
+    }
+  ];
+  bool enforced = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Whether the policy is enforced."
+      title: ""
+    }
+  ];
+}
+
+message SetIpAllowlistEnforcementResult {}
+
+message DeleteIpAllowlistsIntent {
+  // @inject_tag: validate:"required,min=1,max=20,unique,dive,required,uuid"
+  repeated string allowlist_ids = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+      description: "Policies to delete, with their CIDRs."
+      title: ""
+    }
+  ];
+}
+
+message DeleteIpAllowlistsResult {}

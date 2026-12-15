@@ -16,6 +16,10 @@ pub struct NoopCodegenAnchorResponse {
     pub token_usage: ::core::option::Option<
         super::super::super::super::immutable::sdk_models::v1::TokenUsage,
     >,
+    #[serde(default)]
+    pub verification_claims: ::core::option::Option<
+        super::super::super::super::immutable::sdk_models::v1::VerificationClaims,
+    >,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
@@ -1737,6 +1741,7 @@ pub struct ListSupportedAssetsResponse {
 #[derive(Clone, PartialEq)]
 pub struct GetIpAllowlistRequest {
     pub organization_id: ::prost::alloc::string::String,
+    pub allowlist_type: super::super::super::super::immutable::common::v1::IpAllowlistType,
     #[serde(default)]
     pub public_key: ::core::option::Option<::prost::alloc::string::String>,
 }
@@ -1746,8 +1751,7 @@ pub struct GetIpAllowlistRequest {
 #[derive(Clone, PartialEq)]
 pub struct IpAllowlistRule {
     pub cidr: ::prost::alloc::string::String,
-    #[serde(default)]
-    pub label: ::core::option::Option<::prost::alloc::string::String>,
+    pub label: ::prost::alloc::string::String,
     pub created_at: ::prost::alloc::string::String,
 }
 #[derive(Debug)]
@@ -1755,16 +1759,17 @@ pub struct IpAllowlistRule {
 #[serde(rename_all = "camelCase")]
 #[derive(Clone, PartialEq)]
 pub struct IpAllowlist {
+    pub id: ::prost::alloc::string::String,
     pub organization_id: ::prost::alloc::string::String,
-    #[serde(default)]
-    pub rules: ::prost::alloc::vec::Vec<IpAllowlistRule>,
+    pub allowlist_type: super::super::super::super::immutable::common::v1::IpAllowlistType,
     #[serde(default)]
     pub public_key: ::core::option::Option<::prost::alloc::string::String>,
     #[serde(default)]
-    pub enabled: ::core::option::Option<bool>,
-    /// @inject_tag: validate:"omitempty,oneof=ALLOW DENY"
+    pub enforced: bool,
     #[serde(default)]
-    pub on_evaluation_error: ::core::option::Option<::prost::alloc::string::String>,
+    pub rules: ::prost::alloc::vec::Vec<IpAllowlistRule>,
+    pub created_at: ::prost::alloc::string::String,
+    pub updated_at: ::prost::alloc::string::String,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
@@ -2201,4 +2206,23 @@ pub struct GetTvcManifestGenerationInfoResponse {
     pub qos_version: ::prost::alloc::string::String,
     #[serde(default)]
     pub default_dns_resolvers: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct ListIpAllowlistsRequest {
+    pub organization_id: ::prost::alloc::string::String,
+    #[serde(default)]
+    pub allowlist_type: Option<
+        super::super::super::super::immutable::common::v1::IpAllowlistType,
+    >,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct ListIpAllowlistsResponse {
+    #[serde(default)]
+    pub allowlists: ::prost::alloc::vec::Vec<IpAllowlist>,
 }

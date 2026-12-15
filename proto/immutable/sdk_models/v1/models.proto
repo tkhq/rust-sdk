@@ -63,47 +63,107 @@ message LoginUsage {
   ];
 }
 
-message WalletVerificationClaims {
-  string exp = 1 [
+// VerificationClaims is the payload of an enclave-signed verification JWT.
+// json_name is the claim name in that payload.
+message VerificationClaims {
+  string jti = 1 [
+    json_name = "jti",
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Expiration time of the claims"}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Unique identifier for this verification."}
   ];
-  string id = 2 [
+  string iss = 2 [
+    json_name = "iss",
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Unique identifier for the claims"}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Issuer. https://id.turnkey.com."}
   ];
-  string organization_id = 3 [
-    json_name = "organization_id",
+  string aud = 3 [
+    json_name = "aud",
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Organization ID of the claims"}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Audience. urn:turnkey:org:<organization id>, urn:turnkey:org:<parent organization id>:suborgs, or urn:turnkey:parent-orgs."}
   ];
-  WalletClaim wallet = 4 [
+  Confirmation cnf = 4 [
+    json_name = "cnf",
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Wallet for the claims"}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Ephemeral P-256 key that signs the attested stamp."}
   ];
-  string public_key = 5 [
-    json_name = "public_key",
+  string nonce = 5 [
+    json_name = "nonce",
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Public key for the claims"}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Hex SHA-256 of the ephemeral P-256 key."}
   ];
-  string ephemeral_public_key = 6 [
-    json_name = "ephemeral_public_key",
+  string auth_method = 6 [
+    json_name = "auth_method",
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Ephemeral public key for the claims"}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Authentication method that was verified."}
+  ];
+  SubjectIdentifier sub_id = 7 [
+    json_name = "sub_id",
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Subject of the verified authentication method. format selects which fields are set."}
+  ];
+  string scope = 8 [
+    json_name = "scope",
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "session_profile:<uuid>. The nil UUID is used when no session profile is set."}
+  ];
+  int64 iat = 9 [
+    json_name = "iat",
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Issued-at time, in seconds since the epoch."}
+  ];
+  int64 exp = 10 [
+    json_name = "exp",
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Expiration time, in seconds since the epoch."}
   ];
 }
 
-message WalletClaim {
-  string type = 1 [
+message Confirmation {
+  JsonWebKey jwk = 1 [
+    json_name = "jwk",
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Type of wallet for the claims"}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Ephemeral P-256 public key."}
   ];
-  string address = 2 [
+}
+
+message JsonWebKey {
+  string kty = 1 [
+    json_name = "kty",
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Address of the wallet for the claims"}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Key type. EC."}
   ];
-  string domain = 3 [
+  string crv = 2 [
+    json_name = "crv",
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Domain of the wallet for the claims"}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Curve. P-256."}
   ];
+  string x = 3 [
+    json_name = "x",
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Base64url-encoded X coordinate."}
+  ];
+  string y = 4 [
+    json_name = "y",
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Base64url-encoded Y coordinate."}
+  ];
+}
+
+message SubjectIdentifier {
+  string format = 1 [
+    json_name = "format",
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Subject shape."}
+  ];
+  optional string email = 2 [json_name = "email"];
+  optional string phone_number = 3 [json_name = "phone_number"];
+  optional string credential_id = 4 [json_name = "credential_id"];
+  optional string rp_id = 5 [json_name = "rp_id"];
+  optional JsonWebKey jwk = 6 [json_name = "jwk"];
+  optional string iss = 7 [json_name = "iss"];
+  optional string sub = 8 [json_name = "sub"];
+  optional string aud = 9 [json_name = "aud"];
+  optional string type = 10 [json_name = "type"];
+  optional string address = 11 [json_name = "address"];
+  optional string domain = 12 [json_name = "domain"];
 }

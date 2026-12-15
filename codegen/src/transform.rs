@@ -106,6 +106,8 @@ fn mutate_enum(enum_item: &syn::ItemEnum) -> TokenStream {
             enum_name_upper,
             variant_name.to_string().to_shouty_snake_case()
         );
+        // Prost names the ML_DSA_44 variants MlDsa44, which snake-cases back to ML_DSA44.
+        let full_name = full_name.replace("ML_DSA44", "ML_DSA_44");
 
         // A bit of a special case, but it doesn't make sense to rename result::Inner, intent::Inner, or TokenOrClaim
         // which are complex enums we flatten at serialization/parsing time.

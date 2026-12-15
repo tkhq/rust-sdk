@@ -5666,7 +5666,7 @@ impl<S: Stamp> TurnkeyClient<S> {
     }
     /// Get IP Allowlist
     ///
-    /// Get IP allowlist and rules for an organization.
+    /// Get one IP allowlist policy. public_key is required for an API key policy and absent for an organization policy.
     pub async fn get_ip_allowlist(
         &self,
         request: coordinator::GetIpAllowlistRequest,
@@ -6127,6 +6127,190 @@ impl<S: Stamp> TurnkeyClient<S> {
             status: activity.status,
             app_proofs: activity.app_proofs,
         })
+    }
+    /// Create IP Allowlists
+    ///
+    /// Create IP allowlist policies. An API key policy replaces the organization policy for that key.
+    pub async fn create_ip_allowlists(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::CreateIpAllowlistsIntent,
+    ) -> Result<ActivityResult<immutable_activity::CreateIpAllowlistsResult>, TurnkeyClientError>
+    {
+        let request = external_activity::CreateIpAllowlistsRequest {
+            r#type: "ACTIVITY_TYPE_CREATE_IP_ALLOWLISTS".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/create_ip_allowlists".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::CreateIpAllowlistsResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// Update IP Allowlist Rules
+    ///
+    /// Add and remove CIDRs on an IP allowlist policy.
+    pub async fn update_ip_allowlist_rules(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::UpdateIpAllowlistRulesIntent,
+    ) -> Result<ActivityResult<immutable_activity::UpdateIpAllowlistRulesResult>, TurnkeyClientError>
+    {
+        let request = external_activity::UpdateIpAllowlistRulesRequest {
+            r#type: "ACTIVITY_TYPE_UPDATE_IP_ALLOWLIST_RULES".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/update_ip_allowlist_rules".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::UpdateIpAllowlistRulesResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// Set IP Allowlist Enforcement
+    ///
+    /// Set whether an IP allowlist policy is enforced.
+    pub async fn set_ip_allowlist_enforcement(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::SetIpAllowlistEnforcementIntent,
+    ) -> Result<
+        ActivityResult<immutable_activity::SetIpAllowlistEnforcementResult>,
+        TurnkeyClientError,
+    > {
+        let request = external_activity::SetIpAllowlistEnforcementRequest {
+            r#type: "ACTIVITY_TYPE_SET_IP_ALLOWLIST_ENFORCEMENT".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/set_ip_allowlist_enforcement".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::SetIpAllowlistEnforcementResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// Delete IP Allowlists
+    ///
+    /// Delete IP allowlist policies and their CIDRs.
+    pub async fn delete_ip_allowlists(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::DeleteIpAllowlistsIntent,
+    ) -> Result<ActivityResult<immutable_activity::DeleteIpAllowlistsResult>, TurnkeyClientError>
+    {
+        let request = external_activity::DeleteIpAllowlistsRequest {
+            r#type: "ACTIVITY_TYPE_DELETE_IP_ALLOWLISTS".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/delete_ip_allowlists".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::DeleteIpAllowlistsResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// List IP Allowlists
+    ///
+    /// List IP allowlist policies. An omitted type returns both.
+    pub async fn list_ip_allowlists(
+        &self,
+        request: coordinator::ListIpAllowlistsRequest,
+    ) -> Result<coordinator::ListIpAllowlistsResponse, TurnkeyClientError> {
+        self.process_request(&request, "/public/v1/query/list_ip_allowlists".to_string())
+            .await
     }
 }
 impl<S: UniqueStamp> TurnkeyClient<S> {

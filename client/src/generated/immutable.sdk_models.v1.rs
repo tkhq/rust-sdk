@@ -96,26 +96,76 @@ pub struct LoginUsage {
     pub public_key: ::prost::alloc::string::String,
 }
 #[derive(Debug)]
+#[serde_with::serde_as]
+/// VerificationClaims is the payload of an enclave-signed verification JWT.
+/// json_name is the claim name in that payload.
 #[derive(::serde::Serialize, ::serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[derive(Clone, PartialEq)]
-pub struct WalletVerificationClaims {
-    pub exp: ::prost::alloc::string::String,
-    pub id: ::prost::alloc::string::String,
-    pub organization_id: ::prost::alloc::string::String,
+pub struct VerificationClaims {
+    pub jti: ::prost::alloc::string::String,
+    pub iss: ::prost::alloc::string::String,
+    pub aud: ::prost::alloc::string::String,
     #[serde(default)]
-    pub wallet: ::core::option::Option<WalletClaim>,
-    pub public_key: ::prost::alloc::string::String,
-    pub ephemeral_public_key: ::prost::alloc::string::String,
+    pub cnf: ::core::option::Option<Confirmation>,
+    pub nonce: ::prost::alloc::string::String,
+    pub auth_method: ::prost::alloc::string::String,
+    #[serde(default)]
+    pub sub_id: ::core::option::Option<SubjectIdentifier>,
+    pub scope: ::prost::alloc::string::String,
+    #[serde(default)]
+    #[serde_as(as = "serde_with::DisplayFromStr")]
+    pub iat: i64,
+    #[serde(default)]
+    #[serde_as(as = "serde_with::DisplayFromStr")]
+    pub exp: i64,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[derive(Clone, PartialEq)]
-pub struct WalletClaim {
-    pub r#type: ::prost::alloc::string::String,
-    pub address: ::prost::alloc::string::String,
-    pub domain: ::prost::alloc::string::String,
+pub struct Confirmation {
+    #[serde(default)]
+    pub jwk: ::core::option::Option<JsonWebKey>,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct JsonWebKey {
+    pub kty: ::prost::alloc::string::String,
+    pub crv: ::prost::alloc::string::String,
+    pub x: ::prost::alloc::string::String,
+    pub y: ::prost::alloc::string::String,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct SubjectIdentifier {
+    pub format: ::prost::alloc::string::String,
+    #[serde(default)]
+    pub email: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub phone_number: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub credential_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub rp_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub jwk: ::core::option::Option<JsonWebKey>,
+    #[serde(default)]
+    pub iss: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub sub: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub aud: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub address: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub domain: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(::serde::Serialize, ::serde::Deserialize)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

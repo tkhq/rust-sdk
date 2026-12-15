@@ -46,6 +46,8 @@ pub enum ApiKeyCurve {
     Secp256k1 = 3,
     #[serde(rename = "API_KEY_CURVE_ED25519")]
     Ed25519 = 4,
+    #[serde(rename = "API_KEY_CURVE_ML_DSA_44")]
+    MlDsa44 = 5,
 }
 impl ApiKeyCurve {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -58,6 +60,7 @@ impl ApiKeyCurve {
             Self::P256 => "API_KEY_CURVE_P256",
             Self::Secp256k1 => "API_KEY_CURVE_SECP256K1",
             Self::Ed25519 => "API_KEY_CURVE_ED25519",
+            Self::MlDsa44 => "API_KEY_CURVE_ML_DSA_44",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -67,6 +70,7 @@ impl ApiKeyCurve {
             "API_KEY_CURVE_P256" => Some(Self::P256),
             "API_KEY_CURVE_SECP256K1" => Some(Self::Secp256k1),
             "API_KEY_CURVE_ED25519" => Some(Self::Ed25519),
+            "API_KEY_CURVE_ML_DSA_44" => Some(Self::MlDsa44),
             _ => None,
         }
     }
@@ -569,6 +573,8 @@ pub enum CredentialType {
     OauthKeyP256 = 9,
     #[serde(rename = "CREDENTIAL_TYPE_LOGIN")]
     Login = 10,
+    #[serde(rename = "CREDENTIAL_TYPE_API_KEY_ML_DSA_44")]
+    ApiKeyMlDsa44 = 11,
 }
 impl CredentialType {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -590,6 +596,7 @@ impl CredentialType {
             }
             Self::OauthKeyP256 => "CREDENTIAL_TYPE_OAUTH_KEY_P256",
             Self::Login => "CREDENTIAL_TYPE_LOGIN",
+            Self::ApiKeyMlDsa44 => "CREDENTIAL_TYPE_API_KEY_ML_DSA_44",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -608,6 +615,7 @@ impl CredentialType {
             }
             "CREDENTIAL_TYPE_OAUTH_KEY_P256" => Some(Self::OauthKeyP256),
             "CREDENTIAL_TYPE_LOGIN" => Some(Self::Login),
+            "CREDENTIAL_TYPE_API_KEY_ML_DSA_44" => Some(Self::ApiKeyMlDsa44),
             _ => None,
         }
     }
@@ -1742,6 +1750,8 @@ pub enum AuthenticationType {
     Session = 6,
     #[serde(rename = "AUTHENTICATION_TYPE_WALLET")]
     Wallet = 7,
+    #[serde(rename = "AUTHENTICATION_TYPE_EXTERNAL_SIGNER")]
+    ExternalSigner = 8,
 }
 impl AuthenticationType {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -1758,6 +1768,7 @@ impl AuthenticationType {
             Self::Oauth => "AUTHENTICATION_TYPE_OAUTH",
             Self::Session => "AUTHENTICATION_TYPE_SESSION",
             Self::Wallet => "AUTHENTICATION_TYPE_WALLET",
+            Self::ExternalSigner => "AUTHENTICATION_TYPE_EXTERNAL_SIGNER",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -1771,6 +1782,7 @@ impl AuthenticationType {
             "AUTHENTICATION_TYPE_OAUTH" => Some(Self::Oauth),
             "AUTHENTICATION_TYPE_SESSION" => Some(Self::Session),
             "AUTHENTICATION_TYPE_WALLET" => Some(Self::Wallet),
+            "AUTHENTICATION_TYPE_EXTERNAL_SIGNER" => Some(Self::ExternalSigner),
             _ => None,
         }
     }
@@ -1800,6 +1812,39 @@ impl JwtProfile {
         match value {
             "JWT_PROFILE_UNSPECIFIED" => Some(Self::Unspecified),
             "JWT_PROFILE_HTTP_AUTHZ_V1" => Some(Self::HttpAuthzV1),
+            _ => None,
+        }
+    }
+}
+/// Whether an IP allowlist policy applies to one organization or to one API key.
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum IpAllowlistType {
+    #[serde(rename = "IP_ALLOWLIST_TYPE_UNSPECIFIED")]
+    Unspecified = 0,
+    #[serde(rename = "IP_ALLOWLIST_TYPE_ORGANIZATION")]
+    Organization = 1,
+    #[serde(rename = "IP_ALLOWLIST_TYPE_API_KEY")]
+    ApiKey = 2,
+}
+impl IpAllowlistType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "IP_ALLOWLIST_TYPE_UNSPECIFIED",
+            Self::Organization => "IP_ALLOWLIST_TYPE_ORGANIZATION",
+            Self::ApiKey => "IP_ALLOWLIST_TYPE_API_KEY",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "IP_ALLOWLIST_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "IP_ALLOWLIST_TYPE_ORGANIZATION" => Some(Self::Organization),
+            "IP_ALLOWLIST_TYPE_API_KEY" => Some(Self::ApiKey),
             _ => None,
         }
     }

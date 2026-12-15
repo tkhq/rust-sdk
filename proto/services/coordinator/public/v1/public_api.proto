@@ -1917,6 +1917,19 @@ service PublicApiService {
     };
   }
 
+  rpc TronSendTransaction(external.activity.v1.TronSendTransactionRequest) returns (ActivityResponse) {
+    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.http) = {
+      post: "/public/v1/submit/tron_send_transaction"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Submit a transaction intent describing a Tron transaction you would like to sign and broadcast."
+      summary: "Broadcast Tron transaction"
+      tags: "Broadcasting"
+    };
+  }
+
   rpc EarnDeployWrapper(external.activity.v1.EarnDeployWrapperRequest) returns (ActivityResponse) {
     option (google.api.http) = {
       post: "/public/v1/submit/earn_deploy_wrapper"
@@ -2655,7 +2668,7 @@ service PublicApiService {
       body: "*"
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
-      description: "Get IP allowlist and rules for an organization."
+      description: "Get one IP allowlist policy. public_key is required for an API key policy and absent for an organization policy."
       summary: "Get IP Allowlist"
       tags: "IP Allowlist"
     };
@@ -2865,6 +2878,66 @@ service PublicApiService {
     };
   }
 
+  rpc CreateIpAllowlists(external.activity.v1.CreateIpAllowlistsRequest) returns (ActivityResponse) {
+    option (google.api.http) = {
+      post: "/public/v1/submit/create_ip_allowlists"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Create IP allowlist policies. An API key policy replaces the organization policy for that key."
+      summary: "Create IP Allowlists"
+      tags: "IP Allowlist"
+    };
+  }
+
+  rpc UpdateIpAllowlistRules(external.activity.v1.UpdateIpAllowlistRulesRequest) returns (ActivityResponse) {
+    option (google.api.http) = {
+      post: "/public/v1/submit/update_ip_allowlist_rules"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Add and remove CIDRs on an IP allowlist policy."
+      summary: "Update IP Allowlist Rules"
+      tags: "IP Allowlist"
+    };
+  }
+
+  rpc SetIpAllowlistEnforcement(external.activity.v1.SetIpAllowlistEnforcementRequest) returns (ActivityResponse) {
+    option (google.api.http) = {
+      post: "/public/v1/submit/set_ip_allowlist_enforcement"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Set whether an IP allowlist policy is enforced."
+      summary: "Set IP Allowlist Enforcement"
+      tags: "IP Allowlist"
+    };
+  }
+
+  rpc DeleteIpAllowlists(external.activity.v1.DeleteIpAllowlistsRequest) returns (ActivityResponse) {
+    option (google.api.http) = {
+      post: "/public/v1/submit/delete_ip_allowlists"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Delete IP allowlist policies and their CIDRs."
+      summary: "Delete IP Allowlists"
+      tags: "IP Allowlist"
+    };
+  }
+
+  rpc ListIpAllowlists(ListIpAllowlistsRequest) returns (ListIpAllowlistsResponse) {
+    option (google.api.http) = {
+      post: "/public/v1/query/list_ip_allowlists"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "List IP allowlist policies. An omitted type returns both."
+      summary: "List IP Allowlists"
+      tags: "IP Allowlist"
+    };
+  }
+
   // This route does nothing and does not need an implementation, but please don't remove it.
   // It's used at compile time for generating extra OpenAPI/TypeScript types
   // that are not directly referenced in requests.
@@ -2884,6 +2957,8 @@ message NOOPCodegenAnchorResponse {
   external.webauthn.v1.WebAuthnStamp stamp = 1 [(google.api.field_behavior) = REQUIRED];
 
   immutable.sdk_models.v1.TokenUsage token_usage = 2;
+
+  immutable.sdk_models.v1.VerificationClaims verification_claims = 3;
 }
 
 message TestRateLimitsRequest {
@@ -4761,34 +4836,64 @@ message GetIpAllowlistRequest {
     (google.api.field_behavior) = REQUIRED,
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Unique identifier for a given Organization."}
   ];
-  optional string public_key = 2 [
+  immutable.common.v1.IpAllowlistType allowlist_type = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "An organization policy applies to that organization only. An API key policy applies to the organization family."}
+  ];
+  optional string public_key = 3 [
     (google.api.field_behavior) = OPTIONAL,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "If provided, return only the allowlist for this specific API key."}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Required for an API key policy. Absent for an organization policy."}
   ];
 }
 
 message IpAllowlistRule {
   string cidr = 1 [
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "CIDR block (e.g., '192.168.1.0/24')."}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "CIDR block."}
   ];
-  optional string label = 2 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Optional human-readable label for this rule."}];
-  string created_at = 3 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Creation timestamp as millisecond epoch string."}];
+  string label = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Human-readable label for this CIDR."}
+  ];
+  string created_at = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Creation timestamp as a millisecond epoch string."}
+  ];
 }
 
 message IpAllowlist {
-  string organization_id = 1 [
+  string id = 1 [
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Unique identifier for the organization this allowlist belongs to."}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Policy identifier."}
   ];
-  repeated IpAllowlistRule rules = 4 [
+  string organization_id = 2 [
     (google.api.field_behavior) = REQUIRED,
-    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "List of IP allowlist rules with their metadata."}
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Unique identifier for a given Organization."}
   ];
-  optional string public_key = 2 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Public key of the API key this allowlist applies to. Null means the allowlist applies to the entire organization."}];
-  optional bool enabled = 3 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Whether the IP allowlist is enabled. Only present for organization-level allowlists. Null for API key-level allowlists (presence of the allowlist implies enablement)."}];
-  // @inject_tag: validate:"omitempty,oneof=ALLOW DENY"
-  optional string on_evaluation_error = 5 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Behavior when an error occurs during IP allowlist evaluation. Valid values: ALLOW, DENY. Defaults to DENY."}];
+  immutable.common.v1.IpAllowlistType allowlist_type = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "An organization policy applies to that organization only. An API key policy applies to the organization family."}
+  ];
+  optional string public_key = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Set for an API key policy. Absent for an organization policy."}
+  ];
+  bool enforced = 5 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Whether the policy is enforced."}
+  ];
+  repeated IpAllowlistRule rules = 6 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "CIDRs for this policy."}
+  ];
+  string created_at = 7 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Creation timestamp as a millisecond epoch string."}
+  ];
+  string updated_at = 8 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Update timestamp as a millisecond epoch string."}
+  ];
 }
 
 message GetIpAllowlistResponse {
@@ -5378,4 +5483,19 @@ message GetTvcManifestGenerationInfoResponse {
   // The version these values are for, which the deployment must use.
   string qos_version = 7 [(google.api.field_behavior) = REQUIRED];
   repeated string default_dns_resolvers = 8;
+}
+
+message ListIpAllowlistsRequest {
+  string organization_id = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Unique identifier for a given Organization."}
+  ];
+  optional immutable.common.v1.IpAllowlistType allowlist_type = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {description: "Omitted, the list returns both."}
+  ];
+}
+
+message ListIpAllowlistsResponse {
+  repeated IpAllowlist allowlists = 1 [(google.api.field_behavior) = REQUIRED];
 }
