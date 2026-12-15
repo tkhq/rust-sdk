@@ -1714,4 +1714,22 @@ mod test {
             }
         }
     }
+
+    #[test]
+    fn ml_dsa_registration() {
+        use crate::generated::immutable::common::v1::ApiKeyCurve;
+        let name = crate::ApiKeyCurve::MlDsa44.api_name();
+        let curve = ApiKeyCurve::from_str_name(name).unwrap();
+        assert_eq!(serde_json::to_value(curve).unwrap(), name);
+    }
+
+    #[test]
+    fn ml_dsa_credential() {
+        let _: crate::generated::external::data::v1::Credential =
+            serde_json::from_value(serde_json::json!({
+                "publicKey": "11".repeat(32),
+                "type": "CREDENTIAL_TYPE_API_KEY_ML_DSA_44"
+            }))
+            .unwrap();
+    }
 }

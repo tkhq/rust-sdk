@@ -1,8 +1,8 @@
 use base64::{Engine as _, prelude::BASE64_URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 use turnkey_api_key_stamper::{
-    API_KEY_STAMP_HEADER_NAME, SIGNATURE_SCHEME_P256, SIGNATURE_SCHEME_SECP256K1, StampHeader,
-    UniqueStamp,
+    API_KEY_STAMP_HEADER_NAME, SIGNATURE_SCHEME_ML_DSA_44, SIGNATURE_SCHEME_P256,
+    SIGNATURE_SCHEME_SECP256K1, StampHeader, UniqueStamp,
 };
 use uuid::Uuid;
 
@@ -51,6 +51,7 @@ impl RequestFingerprint {
         let scheme = match stamp.scheme.as_str() {
             SIGNATURE_SCHEME_P256 => SignatureScheme::TkApiP256,
             SIGNATURE_SCHEME_SECP256K1 => SignatureScheme::TkApiSecp256k1,
+            SIGNATURE_SCHEME_ML_DSA_44 => SignatureScheme::TkApiMlDsa44,
             _ => {
                 return Err(TurnkeyClientError::InvalidReceiptStamp(
                     "unsupported signature scheme",
@@ -2138,5 +2139,18 @@ mod tests {
             );
         }
         assert_eq!(requests[0].body, serde_json::to_vec(&body).unwrap());
+    }
+
+    #[tokio::test]
+    async fn ml_dsa_receipt_submissions() {
+        assert_submissions_fingerprint_the_exact_wire_stamp(crate::TurnkeyMlDsa44ApiKey::generate())
+            .await;
+    }
+
+    #[test]
+    fn generic_ml_dsa_receipt_fingerprint() {
+        let key = crate::TurnkeyApiKey::generate(crate::ApiKeyCurve::MlDsa44);
+        let stamp = key.stamp(b"body").unwrap();
+        RequestFingerprint::from_stamp(&stamp, "body").unwrap();
     }
 }
