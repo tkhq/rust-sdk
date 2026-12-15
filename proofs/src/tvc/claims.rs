@@ -58,12 +58,9 @@ impl ContextWire<u32> {
         } = self.into_v1()?;
         if verified_signature_digests.is_empty()
             || verified_signature_digests.len() > 1024
-            || verified_signature_digests.iter().any(|d| {
-                d.len() != 64
-                    || !d
-                        .bytes()
-                        .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
-            })
+            || verified_signature_digests
+                .iter()
+                .any(|d| d.len() != 64 || !crate::is_lowercase_hex(d))
         {
             return Err(TvcProvenanceError::MalformedEvidence(
                 "expected 1 through 1024 lowercase 32-byte signature digests".into(),

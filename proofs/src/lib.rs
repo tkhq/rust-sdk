@@ -26,9 +26,9 @@ use turnkey_client::generated::services::coordinator::public::v1::{
     BootProofResponse, GetBootProofRequest,
 };
 use turnkey_client::{TurnkeyClient, TurnkeyClientError};
-use turnkey_enclave_encrypt::QuorumPublicKey;
 
 pub mod tvc;
+pub mod verifier;
 
 mod error;
 mod syntactic_validation;
@@ -368,12 +368,18 @@ pub enum EphemeralPublicKeyError {
     InvalidKey(qos_p256::P256Error),
 }
 
+fn is_lowercase_hex(value: &str) -> bool {
+    value
+        .bytes()
+        .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+}
+
 impl FromStr for EphemeralPublicKey {
     type Err = EphemeralPublicKeyError;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         let bytes = hex::decode(value)?;
-        if hex::encode(&bytes) != value {
+        if !is_lowercase_hex(value) {
             return Err(EphemeralPublicKeyError::NonCanonicalHex);
         }
         P256Public::from_bytes(&bytes)
@@ -430,6 +436,9 @@ impl std::fmt::Display for EphemeralPublicKey {
 ///
 /// * `app_proof` - an app proof from an activity being verified.
 /// * `boot_proof` - the boot proof for the given app proof.
+#[deprecated(
+    note = "checks only that the proofs agree with each other; use `verifier::TurnkeySigner::verify_app_proof`"
+)]
 pub fn verify(app_proof: &AppProof, boot_proof: &BootProof) -> Result<(), VerifyError> {
     // 1. Verify App Proof
     verify_app_proof_signature(app_proof)
@@ -454,16 +463,12 @@ pub fn verify(app_proof: &AppProof, boot_proof: &BootProof) -> Result<(), Verify
         .parse::<EphemeralPublicKey>()
         .map_err(|e| AppProofError::InvalidPublicKey(e.to_string()))
         .map_err(|e| VerifyError::InvalidAppProof(e.to_string()))?;
-    verify_boot_binding(
-        &app_ephemeral_pub_key,
-        parsed_boot_proof,
-        attestation_doc,
-        None,
-    )
+    verify_boot_binding(&app_ephemeral_pub_key, parsed_boot_proof, attestation_doc)
 }
 
 /// Decoded boot inputs. Parsing and reporting do not establish their validity.
 struct ParsedBootProof {
+    manifest_bytes: Vec<u8>,
     manifest: VersionedManifest,
     manifest_envelope: VersionedManifestEnvelope,
     ephemeral_key: EphemeralPublicKey,
@@ -480,6 +485,7 @@ impl ParsedBootProof {
         let manifest_envelope = VersionedManifestEnvelope::try_from_slice_compat(&decoded_envelope)
             .map_err(|e| VerifyError::InvalidBootProof(e.to_string()))?;
         Ok(Self {
+            manifest_bytes: decoded_manifest,
             manifest,
             manifest_envelope,
             ephemeral_key: boot_proof
@@ -488,45 +494,30 @@ impl ParsedBootProof {
                 .map_err(|e| VerifyError::InvalidBootProof(e.to_string()))?,
         })
     }
+
+    fn approved_manifest_hash(&self) -> Result<[u8; 32], VerifyError> {
+        self.manifest_envelope
+            .check_approvals()
+            .map_err(|e| VerifyError::InvalidBootProof(format!("{e:?}")))?;
+        let manifest_hash = self.manifest_envelope.manifest_hash();
+        let standalone_manifest_hash = self.manifest.manifest_hash();
+        if manifest_hash != standalone_manifest_hash {
+            return Err(VerifyError::DifferentManifest(format!(
+                "boot proof manifest hash ({standalone_manifest_hash:?}) does not match manifest envelope hash ({manifest_hash:?})"
+            )));
+        }
+        Ok(manifest_hash)
+    }
 }
 
-/// Checks supplied manifest approvals, commitments, PCRs and the app proof's
-/// ephemeral-key binding. The attestation must already be authenticated.
-///
-/// Activities that support Signer-pinned verification supply `signer_quorum_pub_key`.
-/// When present, any nonempty manifest quorum key must match that trusted pin.
+/// Checks the boot binding for an authenticated attestation without a Signer pin.
 fn verify_boot_binding(
     app_ephemeral_pub_key: &EphemeralPublicKey,
     boot_proof: ParsedBootProof,
     attestation_doc: AttestationDoc,
-    signer_quorum_pub_key: Option<&QuorumPublicKey>,
 ) -> Result<(), VerifyError> {
-    let ParsedBootProof {
-        manifest,
-        manifest_envelope,
-        ephemeral_key,
-    } = boot_proof;
-    manifest_envelope
-        .check_approvals()
-        .map_err(|e| VerifyError::InvalidBootProof(format!("{e:?}")))?;
-
-    if let Some(expected) = signer_quorum_pub_key {
-        let supplied = &manifest.namespace().quorum_key;
-        if !supplied.is_empty() && supplied.as_slice() != expected.as_ref() {
-            return Err(VerifyError::InvalidBootProof(
-                "manifest quorum key differs from the selected Signer quorum key".into(),
-            ));
-        }
-    }
-
-    let manifest_hash = manifest_envelope.manifest_hash();
-    let standalone_manifest_hash = manifest.manifest_hash();
-    if manifest_hash != standalone_manifest_hash {
-        return Err(VerifyError::DifferentManifest(format!(
-            "boot proof manifest hash ({standalone_manifest_hash:?}) does not match manifest envelope hash ({manifest_hash:?})"
-        )));
-    }
-
+    let manifest_hash = boot_proof.approved_manifest_hash()?;
+    let ephemeral_key = boot_proof.ephemeral_key;
     let user_data = attestation_doc.user_data.as_ref().ok_or_else(|| {
         VerifyError::InvalidAttestation(
             "attestation doc is missing user_data, which is required to verify the manifest hash"
@@ -557,8 +548,7 @@ fn verify_boot_binding(
         )));
     }
 
-    let envelope_manifest = manifest_envelope.manifest();
-    let enclave = envelope_manifest.enclave();
+    let enclave = boot_proof.manifest_envelope.enclave();
     verify_attestation_doc_against_manifest_live(
         &attestation_doc,
         ManifestAttestationInput {
@@ -722,6 +712,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated)]
     fn test_should_not_verify_with_malformed_boot_proofs() {
         let app_proof1 = test_app_proof1();
         let boot_proof1 = test_boot_proof1();
@@ -774,7 +765,7 @@ mod tests {
     }
 
     #[test]
-    fn test_verify_boot_binding_checks_signer_pin_and_reports_evidence() {
+    fn test_verify_boot_binding_reports_evidence() {
         let (app, boot, attestation) = test_boot_binding_inputs();
         let parsed = ParsedBootProof::parse(&boot).unwrap();
         let details = tvc::BootEvidence::from(&parsed);
@@ -791,27 +782,7 @@ mod tests {
             assert_eq!(pcr, &attestation.pcrs[&index].to_vec());
         }
         let app_key = app.public_key.parse::<EphemeralPublicKey>().unwrap();
-        verify_boot_binding(&app_key, parsed, attestation.clone(), None).unwrap();
-
-        let quorum_key = QuorumPublicKey::from_bytes(&details.manifest_quorum_key).unwrap();
-        verify_boot_binding(
-            &app_key,
-            ParsedBootProof::parse(&boot).unwrap(),
-            attestation.clone(),
-            Some(&quorum_key),
-        )
-        .unwrap();
-        let wrong_key = QuorumPublicKey::dev_signer();
-        assert_ne!(wrong_key, quorum_key);
-        assert!(matches!(
-            verify_boot_binding(
-                &app_key,
-                ParsedBootProof::parse(&boot).unwrap(),
-                attestation,
-                Some(&wrong_key),
-            ),
-            Err(VerifyError::InvalidBootProof(_))
-        ));
+        verify_boot_binding(&app_key, parsed, attestation).unwrap();
     }
 
     #[test]
@@ -823,12 +794,7 @@ mod tests {
             ..attestation.clone()
         };
         assert!(matches!(
-            verify_boot_binding(
-                &app_key,
-                ParsedBootProof::parse(&boot).unwrap(),
-                missing,
-                None,
-            ),
+            verify_boot_binding(&app_key, ParsedBootProof::parse(&boot).unwrap(), missing),
             Err(VerifyError::InvalidAttestation(_))
         ));
         let wrong = AttestationDoc {
@@ -836,12 +802,7 @@ mod tests {
             ..attestation
         };
         assert!(matches!(
-            verify_boot_binding(
-                &app_key,
-                ParsedBootProof::parse(&boot).unwrap(),
-                wrong,
-                None
-            ),
+            verify_boot_binding(&app_key, ParsedBootProof::parse(&boot).unwrap(), wrong),
             Err(VerifyError::DifferentManifest(_))
         ));
     }
@@ -856,7 +817,6 @@ mod tests {
                 &other_key.parse::<EphemeralPublicKey>().unwrap(),
                 ParsedBootProof::parse(&boot).unwrap(),
                 attestation.clone(),
-                None,
             ),
             Err(VerifyError::DifferentEphemeralKey(_))
         ));
@@ -866,7 +826,7 @@ mod tests {
         };
         let wrong_parsed = ParsedBootProof::parse(&wrong_boot).unwrap();
         assert!(matches!(
-            verify_boot_binding(&app_key, wrong_parsed, attestation.clone(), None),
+            verify_boot_binding(&app_key, wrong_parsed, attestation.clone()),
             Err(VerifyError::DifferentEphemeralKey(_))
         ));
         let wrong_attestation = AttestationDoc {
@@ -878,7 +838,6 @@ mod tests {
                 &app_key,
                 ParsedBootProof::parse(&boot).unwrap(),
                 wrong_attestation,
-                None,
             ),
             Err(VerifyError::DifferentEphemeralKey(_))
         ));
@@ -887,12 +846,7 @@ mod tests {
             ..attestation
         };
         assert!(matches!(
-            verify_boot_binding(
-                &app_key,
-                ParsedBootProof::parse(&boot).unwrap(),
-                missing,
-                None
-            ),
+            verify_boot_binding(&app_key, ParsedBootProof::parse(&boot).unwrap(), missing),
             Err(VerifyError::InvalidAttestation(_))
         ));
     }
@@ -906,12 +860,7 @@ mod tests {
             wrong.pcrs.insert(index, ByteBuf::from(vec![0; 48]));
             assert!(
                 matches!(
-                    verify_boot_binding(
-                        &app_key,
-                        ParsedBootProof::parse(&boot).unwrap(),
-                        wrong,
-                        None,
-                    ),
+                    verify_boot_binding(&app_key, ParsedBootProof::parse(&boot).unwrap(), wrong),
                     Err(VerifyError::InvalidAttestation(_))
                 ),
                 "PCR {index} must match the manifest commitment"
@@ -920,6 +869,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated)]
     fn test_ephemeral_public_key_conversion_requires_a_canonical_composite_key() {
         let key = test_app_proof1().public_key;
         assert_eq!(key.parse::<EphemeralPublicKey>().unwrap().to_string(), key);

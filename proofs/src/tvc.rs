@@ -169,7 +169,7 @@ impl<S: Stamp> TvcProvenance<S> {
         };
         AcceptanceFacts::assemble(
             self.endorsement.environment,
-            self.endorsement.quorum_key,
+            self.endorsement.signer.pin().clone(),
             AcceptanceEvidence::Operator {
                 organization: expected.organization,
                 wallet: expected.wallet,
@@ -243,7 +243,7 @@ impl<S: Stamp> TvcProvenance<S> {
         };
         AcceptanceFacts::assemble(
             self.endorsement.environment,
-            self.endorsement.quorum_key,
+            self.endorsement.signer.pin().clone(),
             AcceptanceEvidence::Quorum {
                 organization: expected.organization,
                 threshold: expected.threshold,
@@ -586,7 +586,7 @@ fn match_common_submission(
 }
 
 #[cfg(test)]
-mod fixture {
+pub(crate) mod fixture {
     use super::{
         endorsement::{
             AuthenticatedPayload, ParsedAppProof, SelectedEndorsement, SignerEnvironment,
@@ -594,22 +594,6 @@ mod fixture {
         facts::{BootObservation, CheckTrace},
     };
     use turnkey_enclave_encrypt::QuorumPublicKey;
-
-    use x509_cert::{
-        Certificate,
-        der::{Decode, Encode},
-    };
-
-    pub(super) fn with_test_roots(
-        quorum_key: QuorumPublicKey,
-        attestation_root: Certificate,
-    ) -> SelectedEndorsement {
-        SelectedEndorsement {
-            quorum_key,
-            environment: SignerEnvironment::Synthetic,
-            attestation_root: attestation_root.to_der().unwrap(),
-        }
-    }
 
     use crate::{CoseError, CoseSign1, MessageDigest, Sha2, SignatureAlgorithm, SigningPublicKey};
     use aws_nitro_enclaves_cose::{crypto::SigningPrivateKey, header_map::HeaderMap};
@@ -627,14 +611,21 @@ mod fixture {
     use std::collections::BTreeMap;
     use turnkey_client::generated::external::data::v1::{AppProof, BootProof, SignatureScheme};
 
-    pub(super) fn signer() -> SelectedEndorsement {
-        with_test_roots(
+    pub(crate) fn turnkey_signer() -> crate::verifier::TurnkeySigner {
+        crate::verifier::TurnkeySigner::with_test_root(
             QuorumPublicKey::from_bytes(quorum_key()).unwrap(),
-            Certificate::from_der(ROOT).unwrap(),
+            ROOT,
         )
     }
 
-    pub(super) fn proof(payload: String) -> AppProof {
+    pub(super) fn signer() -> SelectedEndorsement {
+        SelectedEndorsement {
+            signer: turnkey_signer(),
+            environment: SignerEnvironment::Synthetic,
+        }
+    }
+
+    pub(crate) fn proof(payload: String) -> AppProof {
         let signature: Signature = SigningKey::from_slice(&[9; 32])
             .unwrap()
             .sign(payload.as_bytes());
@@ -660,7 +651,7 @@ mod fixture {
         verified_boot.authenticate(parsed).unwrap()
     }
 
-    pub(super) fn point(seed: u8) -> String {
+    pub(crate) fn point(seed: u8) -> String {
         hex::encode(
             SigningKey::from_slice(&[seed; 32])
                 .unwrap()
@@ -670,32 +661,32 @@ mod fixture {
         )
     }
 
-    pub(super) fn pin() -> [u8; 130] {
+    pub(crate) fn pin() -> [u8; 130] {
         hex::decode(format!("{}{}", point(8), point(9)))
             .unwrap()
             .try_into()
             .unwrap()
     }
 
-    pub(super) const ROOT: &[u8] =
+    pub(crate) const ROOT: &[u8] =
         include_bytes!("../tests/fixtures/synthetic-attestation/root.der");
     pub(super) const LEAF: &[u8] =
         include_bytes!("../tests/fixtures/synthetic-attestation/leaf.der");
-    pub(super) const ISSUED_AT: u64 = 1_717_200_000_000;
+    pub(crate) const ISSUED_AT: u64 = 1_717_200_000_000;
 
-    pub(super) fn quorum_key() -> [u8; 130] {
+    pub(crate) fn quorum_key() -> [u8; 130] {
         hex::decode(format!("{}{}", point(10), point(11)))
             .unwrap()
             .try_into()
             .unwrap()
     }
-    pub(super) fn sign_document(document: &[u8], prefix: &[u8]) -> String {
+    pub(crate) fn sign_document(document: &[u8], prefix: &[u8]) -> String {
         let mut message = prefix.to_vec();
         message.extend_from_slice(document);
         let signature: Signature = SigningKey::from_slice(&[11; 32]).unwrap().sign(&message);
         hex::encode(signature.to_bytes())
     }
-    pub(super) fn manifest() -> Manifest {
+    pub(crate) fn manifest() -> Manifest {
         let member = QuorumMember {
             alias: "fixture-approver".into(),
             pub_key: pin().to_vec(),
@@ -737,7 +728,7 @@ mod fixture {
             },
         }
     }
-    pub(super) fn envelope(manifest: Manifest) -> ManifestEnvelope {
+    pub(crate) fn envelope(manifest: Manifest) -> ManifestEnvelope {
         let signature: Signature = SigningKey::from_slice(&[9; 32])
             .unwrap()
             .sign(&manifest.qos_hash());
@@ -750,11 +741,12 @@ mod fixture {
             manifest,
         }
     }
-    pub(super) fn attestation(manifest: &Manifest) -> AttestationDoc {
+    pub(crate) fn attestation(manifest: &Manifest) -> AttestationDoc {
         let hash = manifest.qos_hash();
         let pcr17 =
             qos_nsm::nitro::expected_manifest_commitment_pcr::<qos_nsm::nitro::Live>(&hash, &pin())
                 .unwrap();
+        let pcr18 = qos_nsm::nitro::expected_manifest_only_commitment_pcr(&hash).unwrap();
         let mut pcrs = (0..32)
             .map(|index| (index, ByteBuf::from(vec![0; 48])))
             .collect::<BTreeMap<_, _>>();
@@ -764,6 +756,7 @@ mod fixture {
             (2, ByteBuf::from(manifest.enclave.pcr2.clone())),
             (3, ByteBuf::from(manifest.enclave.pcr3.clone())),
             (17, ByteBuf::from(pcr17.to_vec())),
+            (18, ByteBuf::from(pcr18.to_vec())),
         ]));
         AttestationDoc {
             module_id: "fixture-nsm".into(),
@@ -796,7 +789,7 @@ mod fixture {
             Ok(signature.to_bytes().to_vec())
         }
     }
-    pub(super) fn document(doc: &AttestationDoc) -> Vec<u8> {
+    pub(crate) fn document(doc: &AttestationDoc) -> Vec<u8> {
         CoseSign1::new::<Sha2>(
             &doc.to_binary(),
             &HeaderMap::new(),
@@ -806,7 +799,7 @@ mod fixture {
         .as_bytes(true)
         .unwrap()
     }
-    pub(super) fn boot_from(manifest: Manifest, doc: &AttestationDoc) -> BootProof {
+    pub(crate) fn boot_from(manifest: Manifest, doc: &AttestationDoc) -> BootProof {
         let bytes = document(doc);
         BootProof {
             ephemeral_public_key_hex: hex::encode(pin()),
@@ -824,7 +817,7 @@ mod fixture {
             )),
         }
     }
-    pub(super) fn boot() -> BootProof {
+    pub(crate) fn boot() -> BootProof {
         let manifest = manifest();
         let doc = attestation(&manifest);
         boot_from(manifest, &doc)
@@ -856,7 +849,6 @@ mod tests {
 
     use turnkey_enclave_encrypt::QuorumPublicKey;
     use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate, matchers::method};
-    use x509_cert::{Certificate, der::Decode};
 
     const ORGANIZATION_ID: &str = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
@@ -919,7 +911,7 @@ mod tests {
         ] {
             let verifier = TvcProvenance::try_from(capture_client(url.into())).unwrap();
             assert_eq!(verifier.client().base_url(), url);
-            assert_eq!(verifier.endorsement.quorum_key, expected, "{url}");
+            assert_eq!(verifier.endorsement.signer.pin(), &expected, "{url}");
         }
         for url in [
             "http://127.0.0.1:1",
@@ -939,7 +931,7 @@ mod tests {
         let verifier = TvcProvenance::try_from((client, "https://api.turnkey.com")).unwrap();
         assert_eq!(verifier.client().base_url(), "http://127.0.0.1:1");
         assert_eq!(
-            &verifier.endorsement.quorum_key,
+            verifier.endorsement.signer.pin(),
             &QuorumPublicKey::production_signer()
         );
         let client = capture_client("http://127.0.0.1:1".into());
@@ -2017,37 +2009,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn real_signer_endorsement_vector_fixes_purpose_bytes_and_raw_signature_encoding() {
-        let v: Value =
-            serde_json::from_str(include_str!("../tests/fixtures/boot_endorsement_v1.json"))
-                .unwrap();
-        let q = claims::composite(v["quorumPublicKeyHex"].as_str().unwrap()).unwrap();
-        let verifier = fixture::with_test_roots(q, Certificate::from_der(fixture::ROOT).unwrap());
-        let document = hex::decode(v["documentHex"].as_str().unwrap()).unwrap();
-        assert_eq!(hex::encode(endorsement::ENDORSEMENT_PREFIX), v["prefixHex"]);
-        let mut message = endorsement::ENDORSEMENT_PREFIX.to_vec();
-        message.extend_from_slice(&document);
-        assert_eq!(hex::encode(message), v["messageHex"]);
-        verifier
-            .verify_document_signature(&document, v["signatureHex"].as_str().unwrap())
-            .unwrap();
-        for (_, signature) in v["negativeSignatures"].as_object().unwrap() {
-            assert!(
-                verifier
-                    .verify_document_signature(&document, signature.as_str().unwrap())
-                    .is_err()
-            );
-        }
-        let mut changed = document.clone();
-        changed[10] ^= 1;
-        assert!(
-            verifier
-                .verify_document_signature(&changed, v["signatureHex"].as_str().unwrap())
-                .is_err()
-        );
-    }
-
     #[tokio::test]
     async fn boot_lookup_checks_the_requested_key_and_requires_evidence() {
         let proof = proof(operator_payload(0, vec!["ab".repeat(32)]).to_string());
@@ -2117,7 +2078,7 @@ mod tests {
             let result = self.collect_claims(organization, proofs, &mut trace).await;
             AcceptanceFacts::assemble(
                 self.endorsement.environment,
-                self.endorsement.quorum_key.clone(),
+                self.endorsement.signer.pin().clone(),
                 AcceptanceEvidence::Operator {
                     organization: organization.into(),
                     wallet: None,

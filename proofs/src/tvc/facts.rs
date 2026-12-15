@@ -366,9 +366,7 @@ impl Rejected {
 
 impl From<&crate::ParsedBootProof> for BootEvidence {
     fn from(parsed: &crate::ParsedBootProof) -> Self {
-        // QOS's accessor consumes the envelope. Retain its supplied PCRs even on binding failure.
-        let supplied_manifest = parsed.manifest_envelope.clone().manifest();
-        let enclave = supplied_manifest.enclave();
+        let enclave = parsed.manifest_envelope.enclave();
         Self {
             manifest_hash: parsed.manifest.manifest_hash().to_vec(),
             envelope_manifest_hash: parsed.manifest_envelope.manifest_hash().to_vec(),

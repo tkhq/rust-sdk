@@ -25,6 +25,7 @@ rust-version = "1.97"
 
 [workspace.dependencies]
 # QuorumOS
+qos_attestation = { version = "0.17.0", default-features = false }
 qos_client = { version = "0.17.0", default-features = false, features = ["smartcard"] }
 qos_core = { version = "0.17.0", default-features = false }
 qos_crypto = { version = "0.17.0", default-features = false }
@@ -129,3 +130,14 @@ turnkey_client = { path = "client", version = "0.24.0" }
 turnkey_enclave_encrypt = { path = "enclave_encrypt", version = "0.24.0" }
 turnkey_jwt_verify = { path = "jwt_verify", version = "0.24.0" }
 turnkey_proofs = { path = "proofs", version = "0.24.0" }
+
+# Draft only. Merge requires a QoS version bump in place of these patches.
+[patch.crates-io]
+qos_attestation = { git = "https://github.com/tkhq/qos", branch = "avi/verifier" }
+qos_client = { git = "https://github.com/tkhq/qos", branch = "avi/verifier" }
+qos_core = { git = "https://github.com/tkhq/qos", branch = "avi/verifier" }
+qos_crypto = { git = "https://github.com/tkhq/qos", branch = "avi/verifier" }
+qos_hex = { git = "https://github.com/tkhq/qos", branch = "avi/verifier" }
+qos_json = { git = "https://github.com/tkhq/qos", branch = "avi/verifier" }
+qos_nsm = { git = "https://github.com/tkhq/qos", branch = "avi/verifier" }
+qos_p256 = { git = "https://github.com/tkhq/qos", branch = "avi/verifier" }

@@ -1,5 +1,6 @@
 use std::env;
 use std::error::Error;
+use std::time::SystemTime;
 use turnkey_api_key_stamper::Stamp;
 use turnkey_client::ActivityResult;
 use turnkey_client::generated::DeleteWalletsIntent;
@@ -7,7 +8,7 @@ use turnkey_client::generated::WalletAccountParams;
 use turnkey_client::generated::immutable::activity::v1 as immutable_activity;
 use turnkey_client::generated::immutable::common::v1::{AddressFormat, Curve, PathFormat};
 use turnkey_examples::load_api_key_from_env;
-use turnkey_proofs::{get_boot_proof_for_app_proof, verify};
+use turnkey_proofs::{get_boot_proof_for_app_proof, verifier::TurnkeySigner};
 
 async fn create_wallet(
     client: &turnkey_client::TurnkeyClient<impl Stamp>,
@@ -115,7 +116,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
         // Verify the app proof and boot proof
         println!("Verifying app proof and boot proof...");
 
-        verify(&app_proof, &boot_proof).map_err(|e| format!("Verification failed: {e:?}"))?;
+        // The client uses the production API, so pin the production Signer.
+        TurnkeySigner::production()
+            .verify_app_proof(&app_proof, &boot_proof, SystemTime::now())
+            .map_err(|e| format!("Verification failed: {e:?}"))?;
 
         println!(
             "Verification successful! The wallet creation was performed in a secure Turnkey enclave."
