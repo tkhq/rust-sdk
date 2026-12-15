@@ -465,8 +465,16 @@ pub enum SignatureScheme {
     /// The signed input is a per-type domain prefix followed by the blob bytes.
     /// The verifier supplies the expected prefix. A new blob type gets a new prefix, not a new scheme.
     /// First blob type: external signer key records use "TURNKEY_EXTERNAL_SIGNER_KEY_RECORD_V1\n".
+    /// External signer task results use "TURNKEY_EXTERNAL_SIGNER_TASK_RESULT_V1\n".
     #[serde(rename = "SIGNATURE_SCHEME_TK_SIGNED_BLOB_P256")]
     TkSignedBlobP256 = 9,
+    /// Scheme used for Turnkey's public API: FIPS 204 ML-DSA-44 (pure, empty context) over the request body.
+    /// public_key is the key ID (SHA-256 of the full public key, hex-encoded), and `signature` is base64url encoded.
+    #[serde(rename = "SIGNATURE_SCHEME_TK_API_ML_DSA_44")]
+    TkApiMlDsa44 = 10,
+    /// Same as used for public api but meant for external 3rd party signers
+    #[serde(rename = "SIGNATURE_SCHEME_EXTERNAL_SIGNER_P256")]
+    ExternalSignerP256 = 11,
 }
 impl SignatureScheme {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -485,6 +493,8 @@ impl SignatureScheme {
             Self::TkAttestedP256 => "SIGNATURE_SCHEME_TK_ATTESTED_P256",
             Self::TkQuorumP256SigningKey => "SIGNATURE_SCHEME_TK_QUORUM_P256_SIGNING_KEY",
             Self::TkSignedBlobP256 => "SIGNATURE_SCHEME_TK_SIGNED_BLOB_P256",
+            Self::TkApiMlDsa44 => "SIGNATURE_SCHEME_TK_API_ML_DSA_44",
+            Self::ExternalSignerP256 => "SIGNATURE_SCHEME_EXTERNAL_SIGNER_P256",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -504,6 +514,8 @@ impl SignatureScheme {
                 Some(Self::TkQuorumP256SigningKey)
             }
             "SIGNATURE_SCHEME_TK_SIGNED_BLOB_P256" => Some(Self::TkSignedBlobP256),
+            "SIGNATURE_SCHEME_TK_API_ML_DSA_44" => Some(Self::TkApiMlDsa44),
+            "SIGNATURE_SCHEME_EXTERNAL_SIGNER_P256" => Some(Self::ExternalSignerP256),
             _ => None,
         }
     }

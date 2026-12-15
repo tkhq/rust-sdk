@@ -210,6 +210,12 @@ pub mod intent {
         DeleteNotificationDomainsIntent(super::DeleteNotificationDomainsIntent),
         InitOauth2AuthenticateIntent(super::InitOauth2AuthenticateIntent),
         Oauth2AuthenticateIntentV2(super::Oauth2AuthenticateIntentV2),
+        CreateIpAllowlistsIntent(super::CreateIpAllowlistsIntent),
+        UpdateIpAllowlistRulesIntent(super::UpdateIpAllowlistRulesIntent),
+        SetIpAllowlistEnforcementIntent(super::SetIpAllowlistEnforcementIntent),
+        DeleteIpAllowlistsIntent(super::DeleteIpAllowlistsIntent),
+        VerifyOtpIntentV3(super::VerifyOtpIntentV3),
+        TronSendTransactionIntent(super::TronSendTransactionIntent),
     }
 }
 #[derive(Debug)]
@@ -927,6 +933,54 @@ pub struct SolSendTransactionIntent {
     pub recent_blockhash: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Debug)]
+/// TronSendTransactionIntent describes one Tron transaction for Turnkey to build, sign and send.
+/// Without data it is a TRX transfer (TransferContract); with data it is a contract call
+/// (TriggerSmartContract), such as a TRC20 transfer. An unset timestamp defaults to the activity's
+/// timestamp, and an unset expiration to 5 minutes after the newest approval, so both follow from what
+/// the approvers sign. Turnkey picks an unset reference block when it sends. Set ref_block_id as well
+/// to fix every byte of the transaction in what the approvers sign.
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct TronSendTransactionIntent {
+    /// @inject_tag: validate:"required"
+    pub from: ::prost::alloc::string::String,
+    /// @inject_tag: validate:"required"
+    pub caip2: ::prost::alloc::string::String,
+    /// @inject_tag: validate:"required"
+    pub to: ::prost::alloc::string::String,
+    #[serde(default)]
+    pub value: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub data: ::core::option::Option<::prost::alloc::string::String>,
+    /// fee_limit is the most TRX, in SUN, the sender lets a contract call burn to pay for Energy, the
+    /// resource Tron meters contract execution in (as EVM chains meter it in gas). Energy is paid
+    /// first from the sender's staked or delegated Energy, and only the shortfall is burned as TRX at
+    /// the network's Energy price, so the fee limit is a cap, not a price: the sender is charged for
+    /// the Energy actually used and the rest stays in the account. Tron has no fee market, so a higher
+    /// limit does not make a transaction land sooner. A call that would need more than the limit fails
+    /// on chain with OUT_OF_ENERGY and still pays for the Energy it used. The limit is part of the
+    /// signed transaction, so policies can check it (tron.tx.fee_limit). It does not cover Bandwidth
+    /// (the transaction's size), and a TRX transfer has none. The network caps it (getmaxfeelimit,
+    /// 15,000 TRX on mainnet). When omitted, Turnkey estimates the call's Energy and adds a margin.
+    #[serde(default)]
+    pub fee_limit: ::core::option::Option<::prost::alloc::string::String>,
+    /// sponsor is reserved for sponsored sends, which are not supported yet; true is rejected. Policies
+    /// can already check it (activity.params.sponsor).
+    #[serde(default)]
+    pub sponsor: ::core::option::Option<bool>,
+    /// ref_block_id is the reference block (TaPoS). Tron transactions carry no chain ID: a node accepts
+    /// one only if its recent blocks include the referenced block, so the reference block is what ties
+    /// the transaction to one network. Bytes 6..8 of the ID become ref_block_bytes and bytes 8..16
+    /// ref_block_hash. A node keeps the last 65,536 blocks (about two days) for this check.
+    #[serde(default)]
+    pub ref_block_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub expiration: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub timestamp: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[derive(Clone, PartialEq)]
@@ -1519,6 +1573,8 @@ pub struct EarnDepositIntent {
     /// If true, Turnkey acts as fee payer via Gas Station.
     #[serde(default)]
     pub sponsor: ::core::option::Option<bool>,
+    #[serde(default)]
+    pub evm_data_suffix: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
@@ -1536,6 +1592,8 @@ pub struct EarnWithdrawIntent {
     pub sponsor: ::core::option::Option<bool>,
     /// @inject_tag: validate:"required"
     pub amount_value: ::prost::alloc::string::String,
+    #[serde(default)]
+    pub evm_data_suffix: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
@@ -1568,6 +1626,8 @@ pub struct EarnClaimRewardsIntent {
     /// If true, Turnkey acts as fee payer via Gas Station.
     #[serde(default)]
     pub sponsor: ::core::option::Option<bool>,
+    #[serde(default)]
+    pub evm_data_suffix: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
@@ -2239,6 +2299,18 @@ pub struct VerifyOtpIntent {
     /// @inject_tag: validate:"omitempty,hexadecimal"
     #[serde(default)]
     pub public_key: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct VerifyOtpIntentV3 {
+    /// @inject_tag: validate:"required"
+    pub otp_id: ::prost::alloc::string::String,
+    pub encrypted_otp_bundle: ::prost::alloc::string::String,
+    /// @inject_tag: validate:"omitempty,numeric,max=86400"
+    #[serde(default)]
+    pub expiration_seconds: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
@@ -3106,6 +3178,11 @@ pub mod result {
         AddNotificationDomainsResult(super::AddNotificationDomainsResult),
         DeleteNotificationDomainsResult(super::DeleteNotificationDomainsResult),
         InitOauth2AuthenticateResult(super::InitOauth2AuthenticateResult),
+        CreateIpAllowlistsResult(super::CreateIpAllowlistsResult),
+        UpdateIpAllowlistRulesResult(super::UpdateIpAllowlistRulesResult),
+        SetIpAllowlistEnforcementResult(super::SetIpAllowlistEnforcementResult),
+        DeleteIpAllowlistsResult(super::DeleteIpAllowlistsResult),
+        TronSendTransactionResult(super::TronSendTransactionResult),
     }
 }
 #[derive(Debug)]
@@ -3281,6 +3358,26 @@ pub struct CreatePrivateKeysResult {
 pub struct CreatePrivateKeysResultV2 {
     #[serde(default)]
     pub private_keys: ::prost::alloc::vec::Vec<PrivateKeyResult>,
+    #[serde(default)]
+    pub external_signer_encrypted_private_keys: ::prost::alloc::vec::Vec<
+        ExternalSignerEncryptedPrivateKey,
+    >,
+}
+#[derive(Debug)]
+/// A private key an external signer generated and wrapped, as the signer returned it.
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct ExternalSignerEncryptedPrivateKey {
+    pub private_key_id: ::prost::alloc::string::String,
+    pub wrapping_key_id: ::prost::alloc::string::String,
+    pub wrapped_private_key: ::prost::alloc::string::String,
+    /// SIGNATURE_SCHEME_TK_SIGNED_BLOB_P256 by the external signer, with the domain prefix
+    /// "TURNKEY_EXTERNAL_SIGNER_KEY_RECORD_V1\n". signature.message is hex of the exact
+    /// ExternalSignerKeyRecord bytes the signer produced; it holds wrapping_key_id and
+    /// wrapped_private_key. Verifiers decode these bytes, never re-encode.
+    #[serde(default)]
+    pub signed_key_record: ::core::option::Option<super::super::models::v1::Signature>,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
@@ -4165,6 +4262,13 @@ pub struct SolSendTransactionResult {
 #[serde(rename_all = "camelCase")]
 #[derive(Clone, PartialEq)]
 pub struct SolSendTransactionResultV2 {
+    pub send_transaction_status_id: ::prost::alloc::string::String,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct TronSendTransactionResult {
     pub send_transaction_status_id: ::prost::alloc::string::String,
 }
 #[derive(Debug)]
@@ -5477,6 +5581,8 @@ pub struct CreateSwapQuoteIntentV3 {
     /// Request a 1:1 conversion before fees for eligible stablecoins.
     #[serde(default)]
     pub fixed_rate: ::core::option::Option<bool>,
+    #[serde(default)]
+    pub evm_data_suffix: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
@@ -5608,6 +5714,8 @@ pub struct ExecuteSwapMarketTerms {
     pub fee_sponsorship: ::core::option::Option<bool>,
     #[serde(default)]
     pub fixed_rate: ::core::option::Option<bool>,
+    #[serde(default)]
+    pub evm_data_suffix: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Debug)]
 #[derive(::serde::Serialize, ::serde::Deserialize)]
@@ -5643,6 +5751,88 @@ pub struct DeleteExternalSignerIntentV1 {
 pub struct DeleteExternalSignerResultV1 {
     pub public_key: ::prost::alloc::string::String,
 }
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct IpAllowlistParams {
+    /// @inject_tag: validate:"required,oneof=IP_ALLOWLIST_TYPE_ORGANIZATION IP_ALLOWLIST_TYPE_API_KEY"
+    pub allowlist_type: ::prost::alloc::string::String,
+    /// @inject_tag: validate:"omitempty,max=1024"
+    #[serde(default)]
+    pub public_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[serde(default)]
+    pub enforced: bool,
+    /// @inject_tag: validate:"required,min=1,max=20,dive,required"
+    #[serde(default)]
+    pub rules: ::prost::alloc::vec::Vec<IpAllowlistIntentRule>,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct CreateIpAllowlistsIntent {
+    /// @inject_tag: validate:"required,min=1,max=20,dive,required"
+    #[serde(default)]
+    pub allowlists: ::prost::alloc::vec::Vec<IpAllowlistParams>,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct CreateIpAllowlistsResult {
+    /// @inject_tag: validate:"required,min=1,dive,uuid"
+    #[serde(default)]
+    pub allowlist_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct UpdateIpAllowlistRulesIntent {
+    /// @inject_tag: validate:"required,uuid"
+    pub allowlist_id: ::prost::alloc::string::String,
+    /// @inject_tag: validate:"max=20,dive,required"
+    #[serde(default)]
+    pub add_rules: ::prost::alloc::vec::Vec<IpAllowlistIntentRule>,
+    /// @inject_tag: validate:"dive,required"
+    #[serde(default)]
+    pub remove_rules: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, PartialEq)]
+pub struct UpdateIpAllowlistRulesResult {}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct SetIpAllowlistEnforcementIntent {
+    /// @inject_tag: validate:"required,uuid"
+    pub allowlist_id: ::prost::alloc::string::String,
+    #[serde(default)]
+    pub enforced: bool,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, PartialEq)]
+pub struct SetIpAllowlistEnforcementResult {}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct DeleteIpAllowlistsIntent {
+    /// @inject_tag: validate:"required,min=1,max=20,unique,dive,required,uuid"
+    #[serde(default)]
+    pub allowlist_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Debug)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, PartialEq)]
+pub struct DeleteIpAllowlistsResult {}
 /// Type of Activity, such as Add User, or Sign Transaction.
 #[derive(::serde::Serialize, ::serde::Deserialize)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -6029,6 +6219,18 @@ pub enum ActivityType {
     InitOauth2Authenticate = 191,
     #[serde(rename = "ACTIVITY_TYPE_OAUTH2_AUTHENTICATE_V2")]
     Oauth2AuthenticateV2 = 192,
+    #[serde(rename = "ACTIVITY_TYPE_CREATE_IP_ALLOWLISTS")]
+    CreateIpAllowlists = 193,
+    #[serde(rename = "ACTIVITY_TYPE_UPDATE_IP_ALLOWLIST_RULES")]
+    UpdateIpAllowlistRules = 194,
+    #[serde(rename = "ACTIVITY_TYPE_SET_IP_ALLOWLIST_ENFORCEMENT")]
+    SetIpAllowlistEnforcement = 195,
+    #[serde(rename = "ACTIVITY_TYPE_DELETE_IP_ALLOWLISTS")]
+    DeleteIpAllowlists = 196,
+    #[serde(rename = "ACTIVITY_TYPE_VERIFY_OTP_V3")]
+    VerifyOtpV3 = 197,
+    #[serde(rename = "ACTIVITY_TYPE_TRON_SEND_TRANSACTION")]
+    TronSendTransaction = 198,
 }
 impl ActivityType {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -6266,6 +6468,14 @@ impl ActivityType {
             }
             Self::InitOauth2Authenticate => "ACTIVITY_TYPE_INIT_OAUTH2_AUTHENTICATE",
             Self::Oauth2AuthenticateV2 => "ACTIVITY_TYPE_OAUTH2_AUTHENTICATE_V2",
+            Self::CreateIpAllowlists => "ACTIVITY_TYPE_CREATE_IP_ALLOWLISTS",
+            Self::UpdateIpAllowlistRules => "ACTIVITY_TYPE_UPDATE_IP_ALLOWLIST_RULES",
+            Self::SetIpAllowlistEnforcement => {
+                "ACTIVITY_TYPE_SET_IP_ALLOWLIST_ENFORCEMENT"
+            }
+            Self::DeleteIpAllowlists => "ACTIVITY_TYPE_DELETE_IP_ALLOWLISTS",
+            Self::VerifyOtpV3 => "ACTIVITY_TYPE_VERIFY_OTP_V3",
+            Self::TronSendTransaction => "ACTIVITY_TYPE_TRON_SEND_TRANSACTION",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -6554,6 +6764,16 @@ impl ActivityType {
                 Some(Self::InitOauth2Authenticate)
             }
             "ACTIVITY_TYPE_OAUTH2_AUTHENTICATE_V2" => Some(Self::Oauth2AuthenticateV2),
+            "ACTIVITY_TYPE_CREATE_IP_ALLOWLISTS" => Some(Self::CreateIpAllowlists),
+            "ACTIVITY_TYPE_UPDATE_IP_ALLOWLIST_RULES" => {
+                Some(Self::UpdateIpAllowlistRules)
+            }
+            "ACTIVITY_TYPE_SET_IP_ALLOWLIST_ENFORCEMENT" => {
+                Some(Self::SetIpAllowlistEnforcement)
+            }
+            "ACTIVITY_TYPE_DELETE_IP_ALLOWLISTS" => Some(Self::DeleteIpAllowlists),
+            "ACTIVITY_TYPE_VERIFY_OTP_V3" => Some(Self::VerifyOtpV3),
+            "ACTIVITY_TYPE_TRON_SEND_TRANSACTION" => Some(Self::TronSendTransaction),
             _ => None,
         }
     }

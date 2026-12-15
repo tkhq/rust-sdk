@@ -10,8 +10,10 @@ option go_package = "github.com/tkhq/mono/src/go/gen/pkg/external/attestation/v1
 enum StampAttestedScheme {
   STAMP_ATTESTED_SCHEME_UNSPECIFIED = 0;
   STAMP_ATTESTED_SCHEME_P256_OIDC = 1;
+  // Legacy and enclave OTP verification tokens from VerifyOtp and VerifyOtpV2.
   STAMP_ATTESTED_SCHEME_P256_VERIFICATION_TOKEN = 2;
-  STAMP_ATTESTED_SCHEME_P256_WALLET_VERIFICATION_TOKEN = 3;
+  // Generic verification tokens (application/vnd.turnkey.verification-v1+jwt) for any auth method.
+  STAMP_ATTESTED_SCHEME_GENERIC_VERIFICATION_TOKEN = 3;
 }
 
 // We expect this to be passed in as a JSON-encoded, then base64-encoded string within a X-Stamp-Attested header
