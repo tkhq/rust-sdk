@@ -76,7 +76,7 @@ pub struct ActivityResult<T> {
 
 // Re-export this for convenience
 pub use turnkey_api_key_stamper::{
-    ApiKeyCurve, TurnkeyApiKey, TurnkeyMlDsa44ApiKey, TurnkeyP256ApiKey, TurnkeySecp256k1ApiKey,
+    ApiKeyAlgorithm, TurnkeyApiKey, TurnkeyMlDsa44ApiKey, TurnkeyP256ApiKey, TurnkeySecp256k1ApiKey,
 };
 
 pub mod generated;
@@ -1718,7 +1718,7 @@ mod test {
     #[test]
     fn ml_dsa_registration() {
         use crate::generated::immutable::common::v1::ApiKeyCurve;
-        let name = crate::ApiKeyCurve::MlDsa44.api_name();
+        let name = crate::ApiKeyAlgorithm::MlDsa44.api_name();
         let curve = ApiKeyCurve::from_str_name(name).unwrap();
         assert_eq!(serde_json::to_value(curve).unwrap(), name);
     }

@@ -67,15 +67,15 @@ let stamp = api_key.stamp("POST request body goes here".as_bytes());
 
 Stamps carry the key ID (the SHA-256 of the public key) instead of the full public key.
 
-## Choosing a key by curve
+## Choosing a key by algorithm
 
-`TurnkeyApiKey` wraps a key on any supported curve, so code that loads keys from config can stamp without knowing the key type. Each `ApiKeyCurve` maps to the curve type you register the key under and the signature scheme its stamps use:
+`TurnkeyApiKey` wraps a key for any supported algorithm, so code that loads keys from config can stamp without knowing the key type. Each `ApiKeyAlgorithm` maps to the `API_KEY_CURVE_*` name you register the key under and the signature scheme its stamps use:
 
 ```rust
-use turnkey_api_key_stamper::{ApiKeyCurve, Stamp, TurnkeyApiKey};
+use turnkey_api_key_stamper::{ApiKeyAlgorithm, Stamp, TurnkeyApiKey};
 
-let api_key = TurnkeyApiKey::generate(ApiKeyCurve::MlDsa44);
-assert_eq!(api_key.curve().api_name(), "API_KEY_CURVE_ML_DSA_44");
+let api_key = TurnkeyApiKey::generate(ApiKeyAlgorithm::MlDsa44);
+assert_eq!(api_key.algorithm().api_name(), "API_KEY_CURVE_ML_DSA_44");
 
 let stamp = api_key.stamp("POST request body goes here".as_bytes());
 ```

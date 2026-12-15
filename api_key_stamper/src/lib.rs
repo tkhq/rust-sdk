@@ -31,17 +31,17 @@ pub const SIGNATURE_SCHEME_ML_DSA_44: &str = "SIGNATURE_SCHEME_TK_API_ML_DSA_44"
 pub const API_KEY_STAMP_HEADER_NAME: &str = "X-Stamp";
 pub const SECP256K1_PRIVATE_KEY_SIZE: usize = 32;
 
-/// The curve of a Turnkey API key.
+/// The signature algorithm of a Turnkey API key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum ApiKeyCurve {
+pub enum ApiKeyAlgorithm {
     P256,
     Secp256k1,
     MlDsa44,
 }
 
-impl ApiKeyCurve {
-    /// Returns the signature scheme used to stamp with keys on this curve.
+impl ApiKeyAlgorithm {
+    /// Returns the signature scheme used to stamp with keys for this algorithm.
     pub const fn scheme(self) -> &'static str {
         match self {
             Self::P256 => SIGNATURE_SCHEME_P256,
@@ -366,12 +366,13 @@ impl UniqueStamp for TurnkeySecp256k1ApiKey {}
 
 /// An ML-DSA parameter set that Turnkey accepts for API keys.
 pub trait TurnkeyMlDsaParams: MlDsaParams {
-    /// The curve Turnkey registers keys with this parameter set under.
-    const CURVE: ApiKeyCurve;
+    /// The algorithm Turnkey registers keys with this parameter set under.
+    /// `api_name` is still the `API_KEY_CURVE_*` string the API expects.
+    const ALGORITHM: ApiKeyAlgorithm;
 }
 
 impl TurnkeyMlDsaParams for MlDsa44 {
-    const CURVE: ApiKeyCurve = ApiKeyCurve::MlDsa44;
+    const ALGORITHM: ApiKeyAlgorithm = ApiKeyAlgorithm::MlDsa44;
 }
 
 /// Represents a Turnkey API key using ML-DSA.
@@ -476,7 +477,7 @@ impl<P: TurnkeyMlDsaParams> Stamp for TurnkeyMlDsaApiKey<P> {
         let stamp = TurnkeyApiStamp {
             public_key: hex::encode(self.key_id()),
             signature: BASE64_URL_SAFE_NO_PAD.encode(sig.encode()),
-            scheme: P::CURVE.scheme().to_string(),
+            scheme: P::ALGORITHM.scheme().to_string(),
         };
         let json = serde_json::to_vec(&stamp).map_err(|_| StamperError::RandomizedSigningFailed)?;
         Ok(StampHeader {
@@ -488,7 +489,7 @@ impl<P: TurnkeyMlDsaParams> Stamp for TurnkeyMlDsaApiKey<P> {
 
 impl<P: TurnkeyMlDsaParams> UniqueStamp for TurnkeyMlDsaApiKey<P> {}
 
-/// A Turnkey API key on any supported curve.
+/// A Turnkey API key for any supported algorithm.
 #[derive(Debug, PartialEq)]
 #[non_exhaustive]
 pub enum TurnkeyApiKey {
@@ -498,43 +499,43 @@ pub enum TurnkeyApiKey {
 }
 
 impl TurnkeyApiKey {
-    /// Generates a new random API key on the given curve.
-    pub fn generate(curve: ApiKeyCurve) -> Self {
-        match curve {
-            ApiKeyCurve::P256 => Self::P256(TurnkeyP256ApiKey::generate()),
-            ApiKeyCurve::Secp256k1 => Self::Secp256k1(TurnkeySecp256k1ApiKey::generate()),
-            ApiKeyCurve::MlDsa44 => Self::MlDsa44(TurnkeyMlDsa44ApiKey::generate()),
+    /// Generates a new random API key for the given algorithm.
+    pub fn generate(algorithm: ApiKeyAlgorithm) -> Self {
+        match algorithm {
+            ApiKeyAlgorithm::P256 => Self::P256(TurnkeyP256ApiKey::generate()),
+            ApiKeyAlgorithm::Secp256k1 => Self::Secp256k1(TurnkeySecp256k1ApiKey::generate()),
+            ApiKeyAlgorithm::MlDsa44 => Self::MlDsa44(TurnkeyMlDsa44ApiKey::generate()),
         }
     }
 
-    /// Load an API key on the given curve from hex-encoded strings.
+    /// Load an API key for the given algorithm from hex-encoded strings.
     /// Optionally takes in a public key to check against, after derivation.
     /// If the derived public key doesn't match the passed in value, `PublicKeyMismatch` is returned.
     pub fn from_strings<S: AsRef<str>>(
-        curve: ApiKeyCurve,
+        algorithm: ApiKeyAlgorithm,
         private_key: S,
         public_key: Option<S>,
     ) -> Result<Self, StamperError> {
-        Ok(match curve {
-            ApiKeyCurve::P256 => {
+        Ok(match algorithm {
+            ApiKeyAlgorithm::P256 => {
                 Self::P256(TurnkeyP256ApiKey::from_strings(private_key, public_key)?)
             }
-            ApiKeyCurve::Secp256k1 => Self::Secp256k1(TurnkeySecp256k1ApiKey::from_strings(
+            ApiKeyAlgorithm::Secp256k1 => Self::Secp256k1(TurnkeySecp256k1ApiKey::from_strings(
                 private_key,
                 public_key,
             )?),
-            ApiKeyCurve::MlDsa44 => {
+            ApiKeyAlgorithm::MlDsa44 => {
                 Self::MlDsa44(TurnkeyMlDsa44ApiKey::from_strings(private_key, public_key)?)
             }
         })
     }
 
-    /// Returns the curve of this key.
-    pub fn curve(&self) -> ApiKeyCurve {
+    /// Returns the algorithm of this key.
+    pub fn algorithm(&self) -> ApiKeyAlgorithm {
         match self {
-            Self::P256(_) => ApiKeyCurve::P256,
-            Self::Secp256k1(_) => ApiKeyCurve::Secp256k1,
-            Self::MlDsa44(_) => ApiKeyCurve::MlDsa44,
+            Self::P256(_) => ApiKeyAlgorithm::P256,
+            Self::Secp256k1(_) => ApiKeyAlgorithm::Secp256k1,
+            Self::MlDsa44(_) => ApiKeyAlgorithm::MlDsa44,
         }
     }
 
@@ -639,19 +640,19 @@ mod tests {
         ));
     }
 
-    fn assert_generated_key_stamps_with_curve_scheme(curve: ApiKeyCurve) {
-        let key = TurnkeyApiKey::generate(curve);
-        assert_eq!(key.curve(), curve);
+    fn assert_generated_key_stamps_with_algorithm_scheme(algorithm: ApiKeyAlgorithm) {
+        let key = TurnkeyApiKey::generate(algorithm);
+        assert_eq!(key.algorithm(), algorithm);
         let header = key.stamp(b"body").unwrap();
         let decoded = BASE64_URL_SAFE_NO_PAD.decode(header.value).unwrap();
         let stamp: Value = serde_json::from_slice(&decoded).unwrap();
-        assert_eq!(stamp["scheme"], curve.scheme());
+        assert_eq!(stamp["scheme"], algorithm.scheme());
     }
 
-    fn assert_key_round_trips_through_strings(curve: ApiKeyCurve) {
-        let key = TurnkeyApiKey::generate(curve);
+    fn assert_key_round_trips_through_strings(algorithm: ApiKeyAlgorithm) {
+        let key = TurnkeyApiKey::generate(algorithm);
         let loaded = TurnkeyApiKey::from_strings(
-            curve,
+            algorithm,
             hex::encode(key.private_key()),
             Some(hex::encode(key.public_key())),
         )
@@ -661,32 +662,32 @@ mod tests {
 
     #[test]
     fn turnkey_api_key_p256_stamps_with_p256_scheme() {
-        assert_generated_key_stamps_with_curve_scheme(ApiKeyCurve::P256);
+        assert_generated_key_stamps_with_algorithm_scheme(ApiKeyAlgorithm::P256);
     }
 
     #[test]
     fn turnkey_api_key_secp256k1_stamps_with_secp256k1_scheme() {
-        assert_generated_key_stamps_with_curve_scheme(ApiKeyCurve::Secp256k1);
+        assert_generated_key_stamps_with_algorithm_scheme(ApiKeyAlgorithm::Secp256k1);
     }
 
     #[test]
     fn turnkey_api_key_ml_dsa_44_stamps_with_ml_dsa_44_scheme() {
-        assert_generated_key_stamps_with_curve_scheme(ApiKeyCurve::MlDsa44);
+        assert_generated_key_stamps_with_algorithm_scheme(ApiKeyAlgorithm::MlDsa44);
     }
 
     #[test]
     fn turnkey_api_key_p256_round_trips_through_strings() {
-        assert_key_round_trips_through_strings(ApiKeyCurve::P256);
+        assert_key_round_trips_through_strings(ApiKeyAlgorithm::P256);
     }
 
     #[test]
     fn turnkey_api_key_secp256k1_round_trips_through_strings() {
-        assert_key_round_trips_through_strings(ApiKeyCurve::Secp256k1);
+        assert_key_round_trips_through_strings(ApiKeyAlgorithm::Secp256k1);
     }
 
     #[test]
     fn turnkey_api_key_ml_dsa_44_round_trips_through_strings() {
-        assert_key_round_trips_through_strings(ApiKeyCurve::MlDsa44);
+        assert_key_round_trips_through_strings(ApiKeyAlgorithm::MlDsa44);
     }
 
     #[test]
