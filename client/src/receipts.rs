@@ -2149,7 +2149,7 @@ mod tests {
 
     #[test]
     fn generic_ml_dsa_receipt_fingerprint() {
-        let key = crate::TurnkeyApiKey::generate(crate::ApiKeyCurve::MlDsa44);
+        let key = crate::TurnkeyApiKey::generate(crate::ApiKeyAlgorithm::MlDsa44);
         let stamp = key.stamp(b"body").unwrap();
         RequestFingerprint::from_stamp(&stamp, "body").unwrap();
     }
