@@ -277,6 +277,14 @@ async fn run_with_app_config(
         .context("system time before unix epoch")?
         .as_millis();
 
+    // The IDs saved after creation are keyed by profile, so they are recorded
+    // only when the active profile is the organization the app is created in.
+    // Env auth can run with no profile, or with one logged into another
+    // organization.
+    let active_profile_owns_app = config
+        .active_org_config()
+        .is_some_and(|(_, org)| org.id == auth.org_id);
+
     let result = auth
         .client
         .create_tvc_app(auth.org_id, timestamp_ms, intent)
@@ -286,9 +294,11 @@ async fn run_with_app_config(
     let app_id = result.result.app_id;
     let operator_ids = result.result.manifest_set_operator_ids;
 
-    config.set_last_app_id(&app_id)?;
-    config.set_last_operator_ids(&operator_ids)?;
-    config.save().await?;
+    if active_profile_owns_app {
+        config.set_last_app_id(&app_id)?;
+        config.set_last_operator_ids(&operator_ids)?;
+        config.save().await?;
+    }
 
     Ok(Outcome::AppCreated(AppCreated {
         app_id,
