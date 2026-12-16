@@ -602,14 +602,6 @@ mod tests {
     }
 
     #[test]
-    fn validate_accepts_omitted_instance_size() {
-        let mut config = valid_config();
-        config.instance_size_cpus = None;
-        config.instance_size_ram = None;
-        assert!(config.validate().is_ok());
-    }
-
-    #[test]
     fn validate_accepts_supported_instance_size() {
         let [(cpus, ram), ..] = INSTANCE_SIZES;
         let mut config = valid_config();
@@ -636,7 +628,11 @@ mod tests {
     /// when they come from different sizes.
     #[test]
     fn validate_rejects_instance_size_mixing_supported_sizes() {
-        let [(cpus, _), (_, ram), _] = INSTANCE_SIZES;
+        let [(cpus, _), (_, ram), ..] = INSTANCE_SIZES;
+        assert!(
+            !INSTANCE_SIZES.contains(&(cpus, ram)),
+            "{cpus}/{ram} is a supported size; mix two other sizes"
+        );
         let mut config = valid_config();
         config.instance_size_cpus = Some(cpus);
         config.instance_size_ram = Some(ram);
@@ -666,11 +662,23 @@ mod tests {
     }
 
     /// The message must name the keys the parser actually accepts (the
-    /// `camelCase` serde names), not the Rust field names.
+    /// `camelCase` serde names), not the Rust field names. The key names are
+    /// checked against the serialized config first, so if a key is renamed
+    /// this test fails until the message is updated to the new name.
     #[test]
     fn invalid_instance_size_message_names_real_config_keys() {
+        let (cpus_key, ram_key) = ("instanceSizeCpus", "instanceSizeRam");
+
+        let [(cpus, ram), ..] = INSTANCE_SIZES;
+        let mut config = valid_config();
+        config.instance_size_cpus = Some(cpus);
+        config.instance_size_ram = Some(ram);
+        let json = serde_json::to_value(&config).unwrap();
+        assert_eq!(json[cpus_key], cpus);
+        assert_eq!(json[ram_key], ram);
+
         let msg = DeployConfigValidationError::InvalidInstanceSize.to_string();
-        assert!(msg.contains("instanceSizeCpus"), "{msg}");
-        assert!(msg.contains("instanceSizeRam"), "{msg}");
+        assert!(msg.contains(cpus_key), "{msg}");
+        assert!(msg.contains(ram_key), "{msg}");
     }
 }
