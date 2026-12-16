@@ -29,6 +29,10 @@ pub struct Args {
 }
 
 /// Run the deploy post-share command.
+///
+/// # Errors
+/// Returns an error if the share file is unreadable or invalid, the clock is before the Unix epoch,
+/// or authentication or posting the share fails.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let re_encrypted_share: ReEncryptedShareOutput =

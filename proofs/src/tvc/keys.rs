@@ -116,6 +116,11 @@ pub struct OperatorExpectation {
 
 impl OperatorExpectation {
     /// Parse the caller-owned organization, wallet and derivation path.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the organization, derivation path, or supplied
+    /// wallet is empty.
     pub fn parse(
         organization: String,
         wallet: Option<String>,
@@ -146,6 +151,11 @@ pub struct QuorumExpectation {
 
 impl QuorumExpectation {
     /// Assemble a quorum expectation from already parsed recipient keys.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the organization is empty, the threshold or
+    /// recipient count is invalid, or a recipient key appears more than once.
     pub fn new(
         organization: String,
         threshold: u32,

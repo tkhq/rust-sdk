@@ -35,7 +35,7 @@ impl ManifestReview {
     /// Resolve the review the flags choose. Without
     /// `--dangerous-skip-interactive` the review is interactive, which requires
     /// `can_prompt`.
-    pub(crate) fn from_args(args: ManifestReviewArgs, can_prompt: bool) -> Result<Self> {
+    pub(crate) fn from_args(args: &ManifestReviewArgs, can_prompt: bool) -> Result<Self> {
         if args.dangerous_skip_interactive {
             Ok(Self(Mode::DangerousSkip))
         } else if can_prompt {
@@ -54,7 +54,7 @@ impl ManifestReview {
     ) -> Result<Reviewed<T>> {
         match self.0 {
             Mode::Interactive => {
-                interactive_approve(ctx, &value.manifest_envelope().clone().manifest())?
+                interactive_approve(ctx, &value.manifest_envelope().clone().manifest())?;
             }
             Mode::DangerousSkip => {}
         }

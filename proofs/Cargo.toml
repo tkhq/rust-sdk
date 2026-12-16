@@ -12,6 +12,9 @@ documentation = "https://docs.rs/turnkey_proofs"
 keywords = ["turnkey", "nitro", "enclaves", "attestation", "cryptography"]
 categories = ["cryptography", "hardware-support"]
 
+[lints]
+workspace = true
+
 [dependencies]
 attestation-doc-validation.workspace = true
 aws-nitro-enclaves-nsm-api.workspace = true

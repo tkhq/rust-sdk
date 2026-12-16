@@ -145,7 +145,7 @@ fn check_value(name: &str, bytes: &[u8]) -> Result<(), HeaderError> {
 pub fn header_value(name: &str, headers: &HeaderMap) -> Result<String, HeaderError> {
     let mut out = String::new();
     join_bound_lines(name, headers, |b| {
-        out.extend(b.iter().map(|&c| char::from(c)))
+        out.extend(b.iter().map(|&c| char::from(c)));
     })?;
     Ok(out)
 }

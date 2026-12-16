@@ -204,7 +204,7 @@ async fn run_with_activity_env(
     output
 }
 
-fn success_json(output: Output) -> Value {
+fn success_json(output: &Output) -> Value {
     assert!(output.status.success(), "{output:?}");
     assert!(output.stderr.is_empty(), "{output:?}");
     let stdout = std::str::from_utf8(&output.stdout).unwrap();
@@ -212,7 +212,7 @@ fn success_json(output: Output) -> Value {
     serde_json::from_str(stdout).unwrap()
 }
 
-fn assert_operator_output(output: Output, activity: &Value) {
+fn assert_operator_output(output: &Output, activity: &Value) {
     let value = success_json(output);
     let result = &activity["result"]["createTvcOperatorResult"];
     assert_eq!(
@@ -230,7 +230,7 @@ fn assert_operator_output(output: Output, activity: &Value) {
     );
 }
 
-fn assert_quorum_output(output: Output, activity: &Value) {
+fn assert_quorum_output(output: &Output, activity: &Value) {
     let value = success_json(output);
     let result = &activity["result"]["createTvcQuorumKeyResult"];
     assert_eq!(
@@ -256,7 +256,7 @@ async fn skipped_operator_creation_reports_unsigned_keys_without_registering_the
         &["operator", "create", SKIP],
     )
     .await;
-    assert_operator_output(output, &activity);
+    assert_operator_output(&output, &activity);
 }
 
 #[tokio::test]
@@ -272,21 +272,21 @@ async fn skipped_quorum_creation_reports_unsigned_keys() {
         &args,
     )
     .await;
-    assert_quorum_output(output, &activity);
+    assert_quorum_output(&output, &activity);
 }
 
 #[tokio::test]
 async fn skipped_operator_lookup_reports_unsigned_keys_without_a_checkpoint() {
     let activity = operator_activity();
     let output = run_with_activity(GET_ACTIVITY, &activity, "json", &OPERATOR_LOOKUP).await;
-    assert_operator_output(output, &activity);
+    assert_operator_output(&output, &activity);
 }
 
 #[tokio::test]
 async fn skipped_quorum_lookup_reports_unsigned_keys_without_a_checkpoint() {
     let activity = quorum_activity();
     let output = run_with_activity(GET_ACTIVITY, &activity, "json", &QUORUM_LOOKUP).await;
-    assert_quorum_output(output, &activity);
+    assert_quorum_output(&output, &activity);
 }
 
 fn assert_skipped_report(output: Output, verbose: bool) -> String {
@@ -374,7 +374,7 @@ async fn env_skipped_quorum_lookup_preserves_verbose_ndjson() {
     let activity = quorum_activity();
     let args = [&QUORUM_LOOKUP[..5], &[VERBOSE]].concat();
     let output = run_with_activity_env(GET_ACTIVITY, &activity, "json", &args, SKIP_ENV).await;
-    assert_quorum_output(output, &activity);
+    assert_quorum_output(&output, &activity);
 }
 
 #[tokio::test]

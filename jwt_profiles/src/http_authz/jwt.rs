@@ -107,9 +107,9 @@ pub struct RequestDescriptor {
 pub struct Claims {
     /// Exact audience origin.
     pub aud: String,
-    /// Expiry, NumericDate. At most `iat + max_lifetime_secs` (see `VerifierConfig`).
+    /// Expiry, `NumericDate`. At most `iat + max_lifetime_secs` (see `VerifierConfig`).
     pub exp: u64,
-    /// Issued-at, NumericDate (activity timestamp).
+    /// Issued-at, `NumericDate` (activity timestamp).
     pub iat: u64,
     /// `https://id.turnkey.com/t/<id>` of the top-level organization: the
     /// parent of the minting organization, or the minting organization itself.

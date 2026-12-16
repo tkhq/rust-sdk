@@ -26,6 +26,9 @@ pub struct Args {
 }
 
 /// Run the app list command.
+///
+/// # Errors
+/// Returns an error if authentication or fetching the app list fails.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let auth = crate::client::build_client(&config).await?;
@@ -138,13 +141,13 @@ impl Display for AppSummary {
         let live = self.live_deployment_id.as_deref().unwrap_or("(none)");
         write!(
             f,
-            r#"Name: {}
+            r"Name: {}
 ID: {}
 Quorum Public Key: {}
 Live Deployment: {live}
 {}
 Static Egress IPs: {}{}
-Debug Mode Deployments: {}"#,
+Debug Mode Deployments: {}",
             self.name,
             self.id,
             self.quorum_public_key,
@@ -301,7 +304,7 @@ mod tests {
     fn render_full_golden() {
         assert_eq!(
             full_summary().to_string(),
-            r#"Name: my-app
+            r"Name: my-app
 ID: app-1
 Quorum Public Key: 04abcd
 Live Deployment: dep-9
@@ -311,7 +314,7 @@ Static Egress Addresses: 192.0.2.1, 198.51.100.2
 Debug Mode Deployments: yes
 Region: ap-southeast-1
 Public Domain: my-app.example.com
-────────────────────────────────────────"#
+────────────────────────────────────────"
         );
     }
 
@@ -319,14 +322,14 @@ Public Domain: my-app.example.com
     fn render_minimal_golden() {
         assert_eq!(
             minimal_summary().to_string(),
-            r#"Name: bare
+            r"Name: bare
 ID: app-2
 Quorum Public Key: 04ef
 Live Deployment: (none)
 Egress Enabled: no
 Static Egress IPs: no
 Debug Mode Deployments: no
-────────────────────────────────────────"#
+────────────────────────────────────────"
         );
     }
 

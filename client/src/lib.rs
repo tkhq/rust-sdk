@@ -152,7 +152,7 @@ pub enum TurnkeyClientError {
     ActivityRequiresApproval(String),
 
     #[error("Maximum number of attempts reached (after {0} retries)")]
-    ExceededRetries(usize),
+    ExceededRetries(i32),
 
     #[error("Refused to follow redirect (status {0}) to {1}")]
     RefusedRedirect(u16, String),
@@ -195,8 +195,16 @@ pub struct TurnkeyClientBuilder<S: Stamp> {
 
 impl<S: Stamp> std::fmt::Debug for TurnkeyClientBuilder<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            api_key: _,
+            base_url,
+            retry_config: _,
+            reqwest_builder: _,
+            timeout: _,
+        } = self;
+
         f.debug_struct("TurnkeyClientBuilder")
-            .field("base_url", &self.base_url)
+            .field("base_url", base_url)
             .finish()
     }
 }
@@ -219,24 +227,28 @@ impl<S: Stamp> TurnkeyClientBuilder<S> {
     }
 
     /// Sets the API key for the Turnkey client.
+    #[must_use]
     pub fn api_key(mut self, api_key: S) -> Self {
         self.api_key = Some(api_key);
         self
     }
 
     /// Sets the base URL for the Turnkey client. Default: `https://api.turnkey.com`
+    #[must_use]
     pub fn base_url(mut self, base_url: impl Into<String>) -> Self {
         self.base_url = Some(base_url.into());
         self
     }
 
     /// Sets the retry configuration for the Turnkey client
+    #[must_use]
     pub fn retry_config(mut self, retry_config: RetryConfig) -> Self {
         self.retry_config = Some(retry_config);
         self
     }
 
     /// Sets the connect timeout for the underlying `reqwest` client
+    #[must_use]
     pub fn connect_timeout(mut self, timeout: Duration) -> Self {
         self.reqwest_builder = self.reqwest_builder.connect_timeout(timeout);
         self
@@ -244,6 +256,7 @@ impl<S: Stamp> TurnkeyClientBuilder<S> {
 
     /// Sets the HTTP timeout for the underlying `reqwest` client
     /// Default: 20 seconds
+    #[must_use]
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = Some(timeout);
         self.reqwest_builder = self.reqwest_builder.timeout(timeout);
@@ -251,6 +264,7 @@ impl<S: Stamp> TurnkeyClientBuilder<S> {
     }
 
     /// Provide your own `reqwest::ClientBuilder` (useful for power users who need to configure reqwest in specific ways)
+    #[must_use]
     pub fn with_reqwest_builder(
         mut self,
         f: impl FnOnce(reqwest::ClientBuilder) -> reqwest::ClientBuilder,
@@ -259,6 +273,10 @@ impl<S: Stamp> TurnkeyClientBuilder<S> {
         self
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if no API key was configured or the HTTP client could
+    /// not be built.
     pub fn build(mut self) -> Result<TurnkeyClient<S>, TurnkeyClientError> {
         if self.timeout.is_none() {
             self.reqwest_builder = self.reqwest_builder.timeout(Duration::from_secs(20));
@@ -337,8 +355,16 @@ pub struct TurnkeyClient<S: Stamp> {
 
 impl<S: Stamp> std::fmt::Debug for TurnkeyClient<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            http: _,
+            base_url,
+            api_key: _,
+            retry_config: _,
+            generate_app_proofs: _,
+        } = self;
+
         f.debug_struct("TurnkeyClient")
-            .field("base_url", &self.base_url)
+            .field("base_url", base_url)
             .finish()
     }
 }
@@ -368,6 +394,7 @@ impl<S: Stamp> TurnkeyClient<S> {
     ///     .build()?
     ///     .with_app_proofs();
     /// ```
+    #[must_use]
     pub fn with_app_proofs(mut self) -> Self {
         self.generate_app_proofs = Some(true);
         self
@@ -386,7 +413,7 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// for subsequent proof verification.
     ///
     /// Given the Turnkey API is backwards-compatible, this function can be used to submit old versions of activities.
-    /// For example, if the latest version for create_sub_organization is "ACTIVITY_TYPE_CREATE_SUB_ORGANIZATION_V7",
+    /// For example, if the latest version for `create_sub_organization` is "`ACTIVITY_TYPE_CREATE_SUB_ORGANIZATION_V7`",
     /// you may want to use `process_activity` to process `ACTIVITY_TYPE_CREATE_SUB_ORGANIZATION_V6`. Note that this
     /// requires manually setting the correct URL and activity request type.
     /// The response is a generic Activity. If you're invoking this function manually you'll have to manually look at
@@ -428,7 +455,6 @@ impl<S: Stamp> TurnkeyClient<S> {
 
                     let delay = self.retry_config.compute_delay(retry_count);
                     tokio::time::sleep(delay).await;
-                    continue;
                 }
                 ActivityStatus::Failed => {
                     return Err(TurnkeyClientError::ActivityFailed(activity.failure));
@@ -448,6 +474,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     }
 
     /// Returns the current timestamp as a u128.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the system clock is before the Unix epoch.
     pub fn current_timestamp(&self) -> u128 {
         let now = SystemTime::now();
 
@@ -459,11 +489,17 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Processes a `Request` (at `path`) by:
     /// * Serializing the request to JSON
     /// * Signing the request with the client's API key
-    /// * POSTing the POST body and the associated stamp to the Turnkey API
+    /// * `POSTing` the POST body and the associated stamp to the Turnkey API
     ///
-    /// This function is generic and can handle POSTing queries or activities.
+    /// This function is generic and can handle `POSTing` queries or activities.
     /// It does not retry based on activity status or return a local submission
     /// receipt. Use an activity method when Pending retries are needed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if request serialization, stamping, or transport fails,
+    /// or if the server returns a refused redirect, an unsuccessful HTTP
+    /// status, or a response with an invalid content type or body.
     pub async fn process_request<Request, Response>(
         &self,
         request: &Request,
@@ -550,6 +586,11 @@ impl<S: Stamp> TurnkeyClient<S> {
 
 impl<S: Stamp> TurnkeyClient<S> {
     /// Imports one UTF-8 secret and returns the created secret ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either activity fails, the server returns an
+    /// unexpected result, or the secret cannot be encrypted for the enclave.
     pub async fn import_secret(
         &self,
         organization_id: String,
@@ -642,6 +683,12 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Takes a slice so that any number of secrets exports in a single
     /// activity. The singular name is only because `export_secrets` is the
     /// generated method this one is built on.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the export activity fails, the server returns an
+    /// unexpected result, or the encrypted transport cannot be set up or used
+    /// to decrypt the returned secrets.
     pub async fn export_secret(
         &self,
         organization_id: String,
@@ -748,7 +795,7 @@ mod test {
             .retry_config(RetryConfig {
                 initial_delay: Duration::from_millis(50),
                 multiplier: 2.0,
-                max_delay: Duration::from_millis(1000),
+                max_delay: Duration::from_secs(1),
                 max_retries: 3,
             })
             .build()
@@ -765,7 +812,7 @@ mod test {
             .retry_config(RetryConfig {
                 initial_delay: Duration::from_millis(50),
                 multiplier: 2.0,
-                max_delay: Duration::from_millis(1000),
+                max_delay: Duration::from_secs(1),
                 max_retries: 3,
             })
             .build()
@@ -1077,7 +1124,7 @@ mod test {
                 assert_eq!(
                     res.sub_organization_id,
                     "d047f3a2-6c66-40ee-ab71-95f8a0148fe3"
-                )
+                );
             }
             _other => {
                 panic!("didn't match on the right type!")
@@ -1120,7 +1167,7 @@ mod test {
                 assert_eq!(
                     res.sub_organization_uuid,
                     "35e5c619-ba95-417c-bb48-b16f1543aea0"
-                )
+                );
             }
             _other => {
                 panic!("didn't match on the right type!")

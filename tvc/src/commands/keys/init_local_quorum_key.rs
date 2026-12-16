@@ -26,6 +26,9 @@ pub struct Args {
 }
 
 /// Run the quorum key init command.
+///
+/// # Errors
+/// Returns an error if the output already exists or the template cannot be serialized or written.
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     if args.output.exists() {
         anyhow::bail!("File already exists: {}", args.output.display());
@@ -54,14 +57,14 @@ impl Display for QuorumKeyConfigCreated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Created quorum key config template: {}
+            r"Created quorum key config template: {}
 
 Constraints:
   shares    : 1..={MAX_SHARES}
   threshold : >= {MIN_THRESHOLD} and <= shares
 
 Edit the file to fill in your values, then run:
-  tvc keys generate-local-quorum-key --config-file {}"#,
+  tvc keys generate-local-quorum-key --config-file {}",
             self.path, self.path
         )
     }

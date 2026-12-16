@@ -24,6 +24,10 @@ pub struct Args {
 }
 
 /// Run the deploy restore command.
+///
+/// # Errors
+/// Returns an error if authentication or deployment restoration fails, or if the clock is before
+/// the Unix epoch.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let auth = crate::client::build_client(&config).await?;
@@ -75,12 +79,12 @@ impl Display for DeploymentRestored {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 Deployment restore accepted; deployment is no longer marked for deletion.
 
 Deployment ID: {}
 Activity ID: {}
-Activity Status: {}"#,
+Activity Status: {}",
             self.deployment_id,
             self.activity_id,
             self.activity_status.as_str_name()

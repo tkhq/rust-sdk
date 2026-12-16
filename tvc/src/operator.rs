@@ -68,13 +68,13 @@ impl FromStr for OperatorPublicKey {
     type Err = OperatorPublicKeyParseError;
 
     fn from_str(value: &str) -> std::result::Result<Self, Self::Err> {
+        const SEC1_UNCOMPRESSED_POINT_TAG: u8 = Tag::Uncompressed as u8;
         let value = value.trim();
         if value.is_empty() {
             return Err(OperatorPublicKeyParseError::Empty);
         }
 
         let bytes = hex::decode(value).map_err(|_| OperatorPublicKeyParseError::InvalidHex)?;
-        const SEC1_UNCOMPRESSED_POINT_TAG: u8 = Tag::Uncompressed as u8;
         if bytes.len() != 65 || bytes.first() != Some(&SEC1_UNCOMPRESSED_POINT_TAG) {
             return Err(OperatorPublicKeyParseError::InvalidEncoding);
         }
@@ -157,9 +157,9 @@ impl ResolvedOperator {
     }
 }
 
-pub(crate) fn ensure_authenticated_org<Id: PartialEq + Display>(
-    authenticated_org_id: Id,
-    configured_org_id: Id,
+pub(crate) fn ensure_authenticated_org<Id: PartialEq + Display + ?Sized>(
+    authenticated_org_id: &Id,
+    configured_org_id: &Id,
 ) -> Result<()> {
     ensure!(
         authenticated_org_id == configured_org_id,
