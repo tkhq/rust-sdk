@@ -72,11 +72,7 @@ impl FromStr for P256PublicKey {
     type Err = TvcProvenanceError;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        if value.len() != 130
-            || !value
-                .bytes()
-                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
-        {
+        if value.len() != 130 || !crate::is_lowercase_hex(value) {
             return Err(TvcProvenanceError::MalformedEvidence(
                 "role key must be 65-byte lowercase hex".into(),
             ));

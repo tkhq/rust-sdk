@@ -3013,10 +3013,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "qos_attestation"
+version = "0.17.0"
+source = "git+https://github.com/tkhq/qos?branch=avi%2Fverifier#056aadf9eb7c0469ee4b082f11c4b5a790e02aa6"
+dependencies = [
+ "aws-nitro-enclaves-nsm-api",
+ "borsh",
+ "qos_core",
+ "qos_crypto",
+ "qos_hex",
+ "qos_json",
+ "qos_nsm",
+ "qos_p256",
+ "serde",
+ "thiserror 2.0.12",
+ "x509-cert 0.3.1",
+]
+
+[[package]]
 name = "qos_client"
 version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e4f14e7587b7add4f676ee9349a060c4ae5427140a98ac12010a8e2416a7391b"
+source = "git+https://github.com/tkhq/qos?branch=avi%2Fverifier#056aadf9eb7c0469ee4b082f11c4b5a790e02aa6"
 dependencies = [
  "aws-nitro-enclaves-nsm-api",
  "borsh",
@@ -3040,8 +3057,7 @@ dependencies = [
 [[package]]
 name = "qos_core"
 version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e21320bda6d7863852d940fd29541189c791720762d86e7fd231408f5fbab1ab"
+source = "git+https://github.com/tkhq/qos?branch=avi%2Fverifier#056aadf9eb7c0469ee4b082f11c4b5a790e02aa6"
 dependencies = [
  "aws-nitro-enclaves-nsm-api",
  "borsh",
@@ -3065,8 +3081,7 @@ dependencies = [
 [[package]]
 name = "qos_crypto"
 version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b9d3455ffdf7c777b4a178399cb5b5a4cd4cb25b905dd4d245fc559c6c67ecf"
+source = "git+https://github.com/tkhq/qos?branch=avi%2Fverifier#056aadf9eb7c0469ee4b082f11c4b5a790e02aa6"
 dependencies = [
  "getrandom 0.4.3",
  "sha2 0.11.3",
@@ -3078,8 +3093,7 @@ dependencies = [
 [[package]]
 name = "qos_hex"
 version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95a1e0bd81c8dd952c4700244a28d0d6da323ee70d33f320e75191c0f47e98b5"
+source = "git+https://github.com/tkhq/qos?branch=avi%2Fverifier#056aadf9eb7c0469ee4b082f11c4b5a790e02aa6"
 dependencies = [
  "serde",
 ]
@@ -3087,8 +3101,7 @@ dependencies = [
 [[package]]
 name = "qos_json"
 version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1492fc8db6e0d5a2efe0037be1c741a72225ffcf7f11d5573d997fe71c682ab9"
+source = "git+https://github.com/tkhq/qos?branch=avi%2Fverifier#056aadf9eb7c0469ee4b082f11c4b5a790e02aa6"
 dependencies = [
  "qos_hex",
  "serde",
@@ -3099,8 +3112,7 @@ dependencies = [
 [[package]]
 name = "qos_nsm"
 version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4359fc5476af65e79a2f1de89d146d2db7a4ed6dfb5355288589e2e697526fd0"
+source = "git+https://github.com/tkhq/qos?branch=avi%2Fverifier#056aadf9eb7c0469ee4b082f11c4b5a790e02aa6"
 dependencies = [
  "aws-nitro-enclaves-cose",
  "aws-nitro-enclaves-nsm-api",
@@ -3118,8 +3130,7 @@ dependencies = [
 [[package]]
 name = "qos_p256"
 version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0a3497f1324241b9bbc161cdbd3e12fe72c70fe00d15e87529d723564001a414"
+source = "git+https://github.com/tkhq/qos?branch=avi%2Fverifier#056aadf9eb7c0469ee4b082f11c4b5a790e02aa6"
 dependencies = [
  "aes-gcm 0.11.1",
  "borsh",
@@ -4663,6 +4674,7 @@ dependencies = [
  "hex-literal",
  "p256 0.14.0",
  "p384 0.13.1",
+ "qos_attestation",
  "qos_core",
  "qos_nsm",
  "qos_p256",

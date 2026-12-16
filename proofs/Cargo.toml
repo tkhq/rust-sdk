@@ -31,6 +31,7 @@ webpki.workspace = true
 x509-cert.workspace = true
 x509-parser.workspace = true
 hex.workspace = true
+qos_attestation.workspace = true
 qos_core.workspace = true
 qos_nsm.workspace = true
 qos_p256.workspace = true
@@ -42,6 +43,7 @@ thiserror.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+qos_attestation = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 wiremock.workspace = true
 

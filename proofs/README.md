@@ -4,6 +4,119 @@ This crate contains utilities to parse and verify Turnkey secure enclave proofs.
 * App proofs, signing structured data with enclave ephemeral keys.
 * Boot proofs, which are proofs that a given enclave was provisioned correctly. Boot proofs reference via their `public_key` field the enclave ephemeral key. This links App and Boot proofs together.
 
+## Verify your own TVC app
+
+`turnkey_proofs::verifier` exposes the QOS verifier. This price oracle
+signs canonical QOS JSON with its enclave's live key. Obtain the trusted
+manifest hash independently of the response.
+
+Pin only a manifest whose measured code commits the live key and manifest
+hash to PCR17, commits the manifest hash to PCR18 and locks the PCR bank
+before starting the app. It must release the live key only upon provisioning.
+The verifier cannot check these properties of the code.
+
+Both enclave chains check the AWS certificate chain at signed issuance.
+The boot must be no later than `at`. There is no maximum age.
+All 32 PCRs must be present. PCR0–3 must match the manifest and PCR0–2
+must each be nonzero. PCR5–15 and PCR19–31 must be zero. PCR4 (host)
+and PCR16 (setup key) have no expected value in a live proof.
+
+```rust
+use std::time::SystemTime;
+use serde::{Deserialize, Serialize};
+use turnkey_proofs::verifier::{
+    Attestation, ExactManifest, HasManifestHash, Manifest, ManifestHash,
+    PayloadWithSignature, Signature, SignedByEnclaveKey, TrustPolicy,
+    TrustedApp, VerificationError,
+};
+
+struct Oracle(ManifestHash);
+
+impl HasManifestHash for Oracle {
+    fn manifest_hash(&self) -> &ManifestHash { &self.0 }
+}
+
+impl TrustedApp<ExactManifest> for Oracle {
+    fn trust_policy(&self) -> TrustPolicy<Self, ExactManifest> {
+        TrustPolicy::builder(self).exact_manifest().build()
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Quote {
+    pair: String,
+    price: String,
+}
+
+fn verify_quote(
+    trusted_hash_hex: &str,
+    document: &[u8],
+    manifest_bytes: &[u8],
+    quote_json: &[u8],
+    signature_hex: &str,
+    at: SystemTime,
+) -> Result<SignedByEnclaveKey<Oracle, Quote>, VerificationError> {
+    let pin: ManifestHash = ManifestHash::from_hex(trusted_hash_hex)?;
+    let oracle: Oracle = Oracle(pin);
+    let attestation: Attestation = Attestation::from_nitro_document(document)?;
+    let manifest: Manifest = Manifest::from_bytes(manifest_bytes)?;
+    let signature: Signature = Signature::from_p256_hex(signature_hex)?;
+    let payload: PayloadWithSignature<Quote> =
+        PayloadWithSignature::from_qos_json_bytes(quote_json, signature)?;
+    oracle.verifier()
+        .with_attestation(&attestation)
+        .with_manifest(&manifest)
+        .with_payload(&payload)
+        .verify(at)
+}
+```
+
+On success, `payload()` returns the authenticated quote and `enclave()`
+identifies the boot. Check the pair, price and freshness separately.
+The attestation time does not date the quote.
+
+## Verify a Turnkey Signer proof
+
+Select `TurnkeySigner::production()`, `preprod()` or `dev()` independently
+of the proof.
+The manifest must name the selected quorum key, which must endorse the
+original Nitro document. Both methods check the boot time as above,
+manifest approvals, both manifest hashes and the full ephemeral key.
+Use `verify_app_proof` directly when you have both proofs. It also verifies
+the exact bytes of `proof_payload` under the enclave key.
+
+```rust
+use std::time::SystemTime;
+use turnkey_client::generated::external::data::v1::{AppProof, BootProof};
+use turnkey_proofs::verifier::{
+    ExactBytes, SignedByEnclaveKey, TurnkeySigner, VerificationError,
+    VerifiedEnclave,
+};
+
+fn verify_boot(
+    boot: &BootProof,
+    at: SystemTime,
+) -> Result<VerifiedEnclave<TurnkeySigner>, VerificationError> {
+    let signer: TurnkeySigner = TurnkeySigner::production();
+    signer.verify_boot_proof(boot, at)
+}
+
+fn verify_app(
+    app: &AppProof,
+    boot: &BootProof,
+    at: SystemTime,
+) -> Result<SignedByEnclaveKey<TurnkeySigner, ExactBytes>, VerificationError> {
+    let signer: TurnkeySigner = TurnkeySigner::production();
+    signer.verify_app_proof(app, boot, at)
+}
+```
+
+The boot timestamp does not date the app proof.
+Decode the bytes from `payload().as_bytes()` and match the claims to your
+request. For TVC key creation, use the request-bound acceptance
+methods below. `turnkey_proofs::verify` checks proof consistency
+and AWS authenticity without requiring the pinned Signer endorsement.
+
 ## Request-bound TVC acceptance
 
 Before you use a hosted operator's public keys or a quorum public key, verify
@@ -93,7 +206,7 @@ This is a cryptographic self-consistency and AWS enclave authenticity claim. It 
 
 Given an app proof, you can request the boot proof for that app proof using `get_boot_proof_for_app_proof`.
 
-To verify the app proof in conjunction with the boot proof, you call `verify(appProof, bootProof)`. 
+To verify a Signer app proof, use `TurnkeySigner::verify_app_proof`, described above. The deprecated `verify(appProof, bootProof)` checks only that the proofs agree with each other.
 This verification goes through the following steps:
  - Verify app proof signature
  - Verify the boot proof
