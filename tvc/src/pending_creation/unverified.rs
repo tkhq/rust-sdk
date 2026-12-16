@@ -6,7 +6,7 @@ use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 use std::fmt::{self, Display, Formatter};
 use turnkey_client::{
-    SubmissionPendingReason, TurnkeyClientError,
+    SubmissionPendingReason, TurnkeyClientError, TurnkeyClientErrorKind,
     generated::{
         Activity, ActivityStatus, ActivityType, CreateTvcOperatorResult, CreateTvcQuorumKeyResult,
         immutable::activity::v1::result::Inner,
@@ -49,8 +49,10 @@ pub(super) fn result(
         ActivityStatus::ConsensusNeeded => Some(SubmissionPendingReason::ConsensusNeeded),
         ActivityStatus::AuthenticatorsNeeded => Some(SubmissionPendingReason::AuthenticatorsNeeded),
         ActivityStatus::Failed | ActivityStatus::Rejected | ActivityStatus::Unspecified => {
-            return Err(TurnkeyClientError::UnexpectedActivityStatus(
-                activity.status.as_str_name().into(),
+            return Err(TurnkeyClientError::from(
+                TurnkeyClientErrorKind::UnexpectedActivityStatus(
+                    activity.status.as_str_name().into(),
+                ),
             )
             .into());
         }
@@ -118,10 +120,12 @@ pub(super) fn result(
                 },
             ))
         }
-        _ => Err(TurnkeyClientError::InvalidSubmissionActivity(
-            "missing or mismatched creation result",
-        )
-        .into()),
+        _ => Err(
+            TurnkeyClientError::from(TurnkeyClientErrorKind::InvalidSubmissionActivity(
+                "missing or mismatched creation result",
+            ))
+            .into(),
+        ),
     }
 }
 

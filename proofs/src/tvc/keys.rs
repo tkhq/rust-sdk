@@ -1,7 +1,7 @@
 //! Parsed creation expectations and authenticated key outputs.
 
 use std::{collections::HashSet, fmt, str::FromStr};
-use turnkey_client::TurnkeyClientError;
+use turnkey_client::{TurnkeyClientError, TurnkeyClientErrorKind};
 use turnkey_enclave_encrypt::QuorumPublicKey;
 use uuid::Uuid;
 
@@ -55,10 +55,10 @@ pub enum BootProofLookupError {
 }
 impl From<TurnkeyClientError> for BootProofLookupError {
     fn from(error: TurnkeyClientError) -> Self {
-        match error {
-            TurnkeyClientError::Http(_) => Self::Transport,
-            TurnkeyClientError::UnexpectedHttpStatus(status, _)
-            | TurnkeyClientError::RefusedRedirect(status, _) => Self::HttpStatus(status),
+        match error.kind {
+            TurnkeyClientErrorKind::Http(_) => Self::Transport,
+            TurnkeyClientErrorKind::UnexpectedHttpStatus(status, _)
+            | TurnkeyClientErrorKind::RefusedRedirect(status, _) => Self::HttpStatus(status),
             _ => Self::InvalidResponse,
         }
     }

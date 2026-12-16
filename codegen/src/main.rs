@@ -267,10 +267,10 @@ fn main() {
                         }}
 
                         fn parse_{fn_name}_result(result: Option<immutable_activity::Result>) -> Result<immutable_activity::{activity_result}, TurnkeyClientError> {{
-                            let inner = result.ok_or(TurnkeyClientError::MissingResult)?.inner.ok_or(TurnkeyClientError::MissingInnerResult)?;
+                            let inner = result.ok_or(TurnkeyClientErrorKind::MissingResult)?.inner.ok_or(TurnkeyClientErrorKind::MissingInnerResult)?;
                             match inner {{
                                 immutable_activity::result::Inner::{activity_result}(res) => Ok(res),
-                                other => Err(TurnkeyClientError::UnexpectedInnerActivityResult(serde_json::to_string(&other)?)),
+                                other => Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(serde_json::to_string(&other)?).into()),
                             }}
                         }}
                     "#
@@ -295,14 +295,14 @@ fn main() {
 
                                 let inner = activity
                                     .result
-                                    .ok_or_else(|| TurnkeyClientError::MissingResult)?
+                                    .ok_or_else(|| TurnkeyClientErrorKind::MissingResult)?
                                     .inner
-                                    .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+                                    .ok_or_else(|| TurnkeyClientErrorKind::MissingInnerResult)?;
                                 let result = match inner {{
                                     immutable_activity::result::Inner::{activity_result}(res) => res,
-                                    other => return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                                    other => return Err(TurnkeyClientErrorKind::UnexpectedInnerActivityResult(
                                         serde_json::to_string(&other)?,
-                                    )),
+                                    ).into()),
                                 }};
 
                                 Ok(ActivityResult {{

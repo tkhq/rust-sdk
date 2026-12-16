@@ -10,6 +10,7 @@ use serde::Serialize;
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 use std::io::{self, IsTerminal, Stderr, Stdout, Write};
+use turnkey_client::{RequestId, TurnkeyClientError};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
 pub enum MessageFormat {
@@ -317,6 +318,8 @@ pub struct ErrorMessage {
     code: ErrorCode,
     #[serde(rename = "httpStatus", skip_serializing_if = "Option::is_none")]
     http_status: Option<u16>,
+    #[serde(rename = "requestId", skip_serializing_if = "Option::is_none")]
+    request_id: Option<String>,
     message: String,
 }
 
@@ -338,15 +341,24 @@ impl ErrorMessage {
                 reason: Self::MISSING_INPUT_REASON,
                 code: ErrorCode::MissingRequiredInput,
                 http_status: None,
+                request_id: None,
                 message: render_error_chain(error),
             };
         }
 
         let Classification { code, http_status } = classify(error);
+        let request_id = error
+            .chain()
+            .find_map(|cause| cause.downcast_ref::<TurnkeyClientError>())
+            .and_then(TurnkeyClientError::request_id)
+            .map(RequestId::as_str)
+            .map(str::to_owned);
+
         Self {
             reason: Self::RUNTIME_REASON,
             code,
             http_status,
+            request_id,
             message: render_error_chain(error),
         }
     }
@@ -357,6 +369,7 @@ impl ErrorMessage {
             reason: Self::RUNTIME_REASON,
             code: ErrorCode::UsageError,
             http_status: None,
+            request_id: None,
             message,
         }
     }
