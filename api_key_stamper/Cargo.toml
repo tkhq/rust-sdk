@@ -11,6 +11,9 @@ documentation = "https://docs.rs/turnkey_api_key_stamper"
 keywords = ["turnkey", "api-key", "stamp", "p256", "ml-dsa"]
 categories = ["cryptography", "authentication", "api-bindings"]
 
+[lints]
+workspace = true
+
 [dependencies]
 base64.workspace = true
 hex.workspace = true

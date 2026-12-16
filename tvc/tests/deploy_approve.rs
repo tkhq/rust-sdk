@@ -54,8 +54,8 @@ fn write_config(home: &TempDir, config: &Config) {
     fs::write(
         config_dir.join("tvc.config.toml"),
         format!(
-            r#"version = 1
-{}"#,
+            r"version = 1
+{}",
             toml::to_string_pretty(config).unwrap()
         ),
     )

@@ -49,6 +49,10 @@ impl QuorumKeyConfig {
     /// Validate numeric constraints before consuming the config.
     ///
     /// Called by `generate_local_quorum_key`.
+    ///
+    /// # Errors
+    /// Returns an error if the share count or threshold is invalid, the key count differs from the
+    /// share count, or any operator key is a placeholder, invalid, or duplicated.
     pub fn validate(&self) -> anyhow::Result<()> {
         if self.has_placeholders() {
             anyhow::bail!("config contains placeholder operator public keys");

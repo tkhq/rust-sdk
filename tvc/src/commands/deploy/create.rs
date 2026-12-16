@@ -25,7 +25,7 @@ use turnkey_client::generated::{
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-pub(crate) const LONG_ABOUT: &str = r#"
+pub(crate) const LONG_ABOUT: &str = r"
 Create a new TVC deployment.
 
 Use --config-file, flags, env vars, or a mix of them. Command-line flags
@@ -70,7 +70,7 @@ Examples:
   TVC_PIVOT_PATH=... \
   TVC_PIVOT_IMAGE_URL=... \
   TVC_EXPECTED_PIVOT_DIGEST=... \
-    tvc deploy create"#;
+    tvc deploy create";
 
 /// Create a new TVC deployment from a config file or CLI flags.
 #[derive(Debug, ClapArgs)]
@@ -185,6 +185,9 @@ struct ResolvedDeployInputs {
     pull_secret_expires_at: Option<DateTime<Utc>>,
 }
 
+/// # Errors
+/// Returns an error if deployment inputs cannot be resolved, the pull secret cannot be prepared, or
+/// authentication, terminal output, or deployment creation fails.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     let inputs = if ctx.is_non_interactive() {
@@ -214,8 +217,10 @@ async fn build_inputs_interactive(
                 .with_context(|| format!("failed to parse config file: {}", path.display()))
         })
         .transpose()?
-        .map(|deploy_config| (deploy_config, true))
-        .unwrap_or_else(|| (flag_only_template(), false));
+        .map_or_else(
+            || (flag_only_template(), false),
+            |deploy_config| (deploy_config, true),
+        );
 
     apply_overrides(&mut deploy_config, &overrides);
 
@@ -224,7 +229,7 @@ async fn build_inputs_interactive(
         match deploy_config.validate() {
             Ok(()) => break,
             Err(errors) if errors.has_non_placeholder_error() => {
-                return Err(invalid_deploy_config_error(errors));
+                return Err(invalid_deploy_config_error(&errors));
             }
             _ => {
                 config_updated = true;
@@ -269,7 +274,7 @@ async fn build_inputs_non_interactive(args: Args) -> Result<ResolvedDeployInputs
     apply_overrides(&mut config, &overrides);
 
     if let Err(errors) = config.validate() {
-        return Err(invalid_deploy_config_error(errors));
+        return Err(invalid_deploy_config_error(&errors));
     }
 
     Ok(ResolvedDeployInputs {
@@ -322,22 +327,22 @@ fn flag_only_template() -> DeployConfig {
 
 fn apply_overrides(config: &mut DeployConfig, overrides: &Overrides) {
     if let Some(v) = &overrides.app_id {
-        config.app_id = v.clone();
+        config.app_id.clone_from(v);
     }
     if let Some(v) = &overrides.qos_version {
-        config.qos_version = v.clone();
+        config.qos_version.clone_from(v);
     }
     if let Some(v) = &overrides.pivot_image_url {
-        config.pivot_container_image_url = v.clone();
+        config.pivot_container_image_url.clone_from(v);
     }
     if let Some(v) = &overrides.expected_pivot_digest {
-        config.expected_pivot_digest = v.clone();
+        config.expected_pivot_digest.clone_from(v);
     }
     if let Some(v) = &overrides.pivot_path {
-        config.pivot_path = v.clone();
+        config.pivot_path.clone_from(v);
     }
     if !overrides.pivot_args.is_empty() {
-        config.pivot_args = overrides.pivot_args.clone();
+        config.pivot_args.clone_from(&overrides.pivot_args);
     }
     // One-way: only ever flips false -> true.
     if overrides.dangerous_deploy_debug_mode {
@@ -355,7 +360,7 @@ fn apply_overrides(config: &mut DeployConfig, overrides: &Overrides) {
     }
 }
 
-fn invalid_deploy_config_error(errors: DeployConfigValidationErrors) -> anyhow::Error {
+fn invalid_deploy_config_error(errors: &DeployConfigValidationErrors) -> anyhow::Error {
     anyhow!("invalid deploy config: {}", errors)
 }
 
@@ -410,8 +415,8 @@ fn build_create_intent(
         debug_mode: deploy_config.dangerous_deploy_debug_mode.into(),
         nonce: None,
         health_check_type: deploy_config.health_check_type,
-        health_check_port: deploy_config.health_check_port as u32,
-        public_ingress_port: deploy_config.public_ingress_port as u32,
+        health_check_port: u32::from(deploy_config.health_check_port),
+        public_ingress_port: u32::from(deploy_config.public_ingress_port),
         replicas: deploy_config.replicas,
         instance_size_cpus: deploy_config.instance_size_cpus,
         instance_size_ram: deploy_config.instance_size_ram,
@@ -420,7 +425,7 @@ fn build_create_intent(
 }
 
 fn pin_image_url(image_url: &str, resolved_digest: &str) -> String {
-    if image_url.contains("@") {
+    if image_url.contains('@') {
         image_url.to_string()
     } else {
         format!("{image_url}@{resolved_digest}") // works for docker pull even if image_url included a :tag
@@ -551,11 +556,11 @@ impl Display for DeploymentCreated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 Deployment created successfully!
 
 Deployment ID: {}
-App ID: {}"#,
+App ID: {}",
             self.deployment_id, self.app_id
         )?;
 
@@ -565,11 +570,11 @@ App ID: {}"#,
 
         write!(
             f,
-            r#"
+            r"
 
 Next steps:
   - Run `tvc deploy status --deploy-id {}` to check deployment status
-  - Run `tvc deploy approve --deploy-id {} --operator-id <operator-id>` to approve the manifest"#,
+  - Run `tvc deploy approve --deploy-id {} --operator-id <operator-id>` to approve the manifest",
             self.deployment_id, self.deployment_id
         )
     }
@@ -654,7 +659,7 @@ mod tests {
                 };
                 apply_overrides(&mut config, &args.overrides);
                 if let Err(errors) = config.validate() {
-                    return Err(invalid_deploy_config_error(errors));
+                    return Err(invalid_deploy_config_error(&errors));
                 }
                 anyhow::Ok(config)
             })
@@ -712,7 +717,7 @@ mod tests {
 
     #[test]
     fn no_file_no_required_flags_bails_naming_each_field() {
-        let err = run_resolve(&Default::default()).unwrap_err();
+        let err = run_resolve(&Args::default()).unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("app_id"), "{msg}");
         assert!(msg.contains("pivot_container_image_url"), "{msg}");
@@ -801,7 +806,7 @@ mod tests {
         );
     }
 
-    /// The intent builder wraps the resolved config's dangerous_deploy_debug_mode
+    /// The intent builder wraps the resolved config's `dangerous_deploy_debug_mode`
     /// in `Some(...)` when constructing the outgoing `CreateTvcDeploymentIntent`.
     #[test]
     fn build_intent_forwards_debug_mode() {

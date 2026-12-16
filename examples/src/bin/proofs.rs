@@ -50,7 +50,7 @@ async fn delete_wallet(
 
     let deleted_wallets = activity_result.result.wallet_ids;
     assert_eq!(deleted_wallets.len(), 1);
-    assert_eq!(deleted_wallets.first().unwrap().to_string(), wallet_id);
+    assert_eq!(deleted_wallets.first().unwrap().clone(), wallet_id);
 
     Ok(())
 }

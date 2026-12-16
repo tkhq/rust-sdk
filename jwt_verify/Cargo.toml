@@ -12,6 +12,9 @@ documentation = "https://docs.rs/turnkey_jwt_verify"
 keywords = ["turnkey", "jwt", "jws", "es256", "p256"]
 categories = ["cryptography", "authentication"]
 
+[lints]
+workspace = true
+
 [dependencies]
 base64.workspace = true
 p256.workspace = true

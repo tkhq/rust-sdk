@@ -12,6 +12,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Who am I?
     ///
     /// Get basic information about your current API or WebAuthn user and their organization. Affords sub-organization lookups via parent organization for WebAuthn or API key users.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_whoami(
         &self,
         request: coordinator::GetWhoamiRequest,
@@ -22,6 +26,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get sub-organizations
     ///
     /// Get all suborg IDs (verified and unverified) associated with a given parent organization ID and an optional filter.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_sub_org_ids(
         &self,
         request: coordinator::GetSubOrgIdsRequest,
@@ -32,6 +40,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get verified sub-organizations
     ///
     /// Get all verified suborg IDs associated with a given parent organization ID and an optional filter.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_verified_sub_org_ids(
         &self,
         request: coordinator::GetVerifiedSubOrgIdsRequest,
@@ -45,6 +57,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get activity
     ///
     /// Get details about an activity.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_activity(
         &self,
         request: coordinator::GetActivityRequest,
@@ -55,6 +71,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List activities
     ///
     /// List all activities within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_activities(
         &self,
         request: coordinator::GetActivitiesRequest,
@@ -65,6 +85,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Approve activity
     ///
     /// Approve an activity.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`].
     pub async fn approve_activity(
         &self,
         organization_id: String,
@@ -84,6 +108,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Reject activity
     ///
     /// Reject an activity.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`].
     pub async fn reject_activity(
         &self,
         organization_id: String,
@@ -103,6 +131,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get user
     ///
     /// Get details about a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_user(
         &self,
         request: coordinator::GetUserRequest,
@@ -113,6 +145,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List users
     ///
     /// List all users within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_users(
         &self,
         request: coordinator::GetUsersRequest,
@@ -123,6 +159,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete users
     ///
     /// Delete users within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_users(
         &self,
         organization_id: String,
@@ -162,6 +203,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create policy
     ///
     /// Create a new policy.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_policy(
         &self,
         organization_id: String,
@@ -201,6 +247,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create policies
     ///
     /// Create new policies.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_policies(
         &self,
         organization_id: String,
@@ -240,6 +291,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update policy
     ///
     /// Update an existing policy.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_policy(
         &self,
         organization_id: String,
@@ -279,6 +335,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete policy
     ///
     /// Delete an existing policy.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_policy(
         &self,
         organization_id: String,
@@ -318,6 +379,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete policies
     ///
     /// Delete existing policies.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_policies(
         &self,
         organization_id: String,
@@ -357,6 +423,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List policies
     ///
     /// List all policies within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_policies(
         &self,
         request: coordinator::GetPoliciesRequest,
@@ -367,6 +437,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get policy
     ///
     /// Get details about a policy.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_policy(
         &self,
         request: coordinator::GetPolicyRequest,
@@ -377,6 +451,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get active policies
     ///
     /// For each policy in an organization, report whether it is currently active based on the enclave's trusted timestamp and the policy's time window (if any). Policies without a time field are always active.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_active_policies(
         &self,
         request: coordinator::GetActivePoliciesRequest,
@@ -387,6 +465,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create read only session
     ///
     /// Create a read only session for a user (valid for 1 hour).
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_read_only_session(
         &self,
         organization_id: String,
@@ -430,6 +513,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create read write session
     ///
     /// Create a read write session for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_read_write_session(
         &self,
         organization_id: String,
@@ -475,6 +563,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Login with OAuth
     ///
     /// Create an Oauth session for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn oauth_login(
         &self,
         organization_id: String,
@@ -514,6 +607,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Login with a stamp
     ///
     /// Create a session for a user through stamping client side (API key, wallet client, or passkey client).
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn stamp_login(
         &self,
         organization_id: String,
@@ -553,6 +651,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Login with OTP
     ///
     /// Create an OTP session for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn otp_login(
         &self,
         organization_id: String,
@@ -592,6 +695,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create private keys
     ///
     /// Create new private keys.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_private_keys(
         &self,
         organization_id: String,
@@ -635,6 +743,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get private key
     ///
     /// Get details about a private key.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_private_key(
         &self,
         request: coordinator::GetPrivateKeyRequest,
@@ -645,6 +757,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List private keys
     ///
     /// List all private keys within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_private_keys(
         &self,
         request: coordinator::GetPrivateKeysRequest,
@@ -655,6 +771,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create API keys
     ///
     /// Add API keys to an existing user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_api_keys(
         &self,
         organization_id: String,
@@ -694,6 +815,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete API keys
     ///
     /// Remove API keys from a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_api_keys(
         &self,
         organization_id: String,
@@ -733,6 +859,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get OAuth providers
     ///
     /// Get details about Oauth providers for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_oauth_providers(
         &self,
         request: coordinator::GetOauthProvidersRequest,
@@ -743,6 +873,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get API keys
     ///
     /// Get details about API keys for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_api_keys(
         &self,
         request: coordinator::GetApiKeysRequest,
@@ -753,6 +887,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List Fiat Off Ramp quotes
     ///
     /// Quote enabled fiat off-ramp providers for a sell. Returns one quote per payment method the provider can offer for this route. Providers and methods that cannot serve the route are omitted.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_fiat_off_ramp_quotes(
         &self,
         request: coordinator::GetFiatOffRampQuotesRequest,
@@ -766,6 +904,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create Fiat Off Ramp Session
     ///
     /// Open a fiat off-ramp session for a saved quote.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_fiat_off_ramp_session(
         &self,
         organization_id: String,
@@ -811,6 +954,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get On Ramp transaction status
     ///
     /// Get the status of an on ramp transaction.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_on_ramp_transaction_status(
         &self,
         request: coordinator::GetOnRampTransactionStatusRequest,
@@ -824,6 +971,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get send transaction status
     ///
     /// Get the status of a send transaction request.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_send_transaction_status(
         &self,
         request: coordinator::GetSendTransactionStatusRequest,
@@ -837,6 +988,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get API key
     ///
     /// Get details about an API key.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_api_key(
         &self,
         request: coordinator::GetApiKeyRequest,
@@ -847,6 +1002,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create authenticators
     ///
     /// Create authenticators to authenticate requests to Turnkey.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_authenticators(
         &self,
         organization_id: String,
@@ -890,6 +1050,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete authenticators
     ///
     /// Remove authenticators from a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_authenticators(
         &self,
         organization_id: String,
@@ -933,6 +1098,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create wallet authenticators
     ///
     /// Add wallet authenticators to an existing user. Omit verification_token to attach unverified.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_wallet_authenticators(
         &self,
         organization_id: String,
@@ -978,6 +1148,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete wallet authenticators
     ///
     /// Remove wallet authenticators from a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_wallet_authenticators(
         &self,
         organization_id: String,
@@ -1023,6 +1198,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get wallet authenticators
     ///
     /// Get wallet authenticators for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_wallet_authenticators(
         &self,
         request: coordinator::GetWalletAuthenticatorsRequest,
@@ -1036,6 +1215,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get authenticators
     ///
     /// Get details about authenticators for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_authenticators(
         &self,
         request: coordinator::GetAuthenticatorsRequest,
@@ -1046,6 +1229,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get authenticator
     ///
     /// Get details about an authenticator.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_authenticator(
         &self,
         request: coordinator::GetAuthenticatorRequest,
@@ -1056,6 +1243,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create invitations
     ///
     /// Create invitations to join an existing organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_invitations(
         &self,
         organization_id: String,
@@ -1096,6 +1288,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete invitation
     ///
     /// Delete an existing invitation.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_invitation(
         &self,
         organization_id: String,
@@ -1136,6 +1333,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create users
     ///
     /// Create users in an existing organization. Each user must have at least one valid credential: an API key, an authenticator, an OAuth provider, or an email or phone number with a login method enabled on the organization (email, email OTP, or SMS).
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_users(
         &self,
         organization_id: String,
@@ -1175,6 +1377,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update user
     ///
     /// Update a user in an existing organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_user(
         &self,
         organization_id: String,
@@ -1214,6 +1421,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update user's name
     ///
     /// Update a user's name in an existing organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_user_name(
         &self,
         organization_id: String,
@@ -1253,6 +1465,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update user's email
     ///
     /// Update a user's email in an existing organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_user_email(
         &self,
         organization_id: String,
@@ -1292,6 +1509,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update user's phone number
     ///
     /// Update a user's phone number in an existing organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_user_phone_number(
         &self,
         organization_id: String,
@@ -1335,6 +1557,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create user tag
     ///
     /// Create a user tag and add it to users.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_user_tag(
         &self,
         organization_id: String,
@@ -1374,6 +1601,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create private key tag
     ///
     /// Create a private key tag and add it to private keys.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_private_key_tag(
         &self,
         organization_id: String,
@@ -1417,6 +1649,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update user tag
     ///
     /// Update human-readable name or associated users. Note that this activity is atomic: all of the updates will succeed at once, or all of them will fail.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_user_tag(
         &self,
         organization_id: String,
@@ -1456,6 +1693,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List user tags
     ///
     /// List all user tags within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_user_tags(
         &self,
         request: coordinator::ListUserTagsRequest,
@@ -1466,6 +1707,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete user tags
     ///
     /// Delete user tags within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_user_tags(
         &self,
         organization_id: String,
@@ -1505,6 +1751,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update private key tag
     ///
     /// Update human-readable name or associated private keys. Note that this activity is atomic: all of the updates will succeed at once, or all of them will fail.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_private_key_tag(
         &self,
         organization_id: String,
@@ -1548,6 +1799,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List private key tags
     ///
     /// List all private key tags within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_private_key_tags(
         &self,
         request: coordinator::ListPrivateKeyTagsRequest,
@@ -1561,6 +1816,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete private key tags
     ///
     /// Delete private key tags within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_private_key_tags(
         &self,
         organization_id: String,
@@ -1604,6 +1864,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Sign raw payload
     ///
     /// Sign a raw payload.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn sign_raw_payload(
         &self,
         organization_id: String,
@@ -1643,6 +1908,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Sign raw payloads
     ///
     /// Sign multiple raw payloads with the same signing parameters.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn sign_raw_payloads(
         &self,
         organization_id: String,
@@ -1682,6 +1952,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Sign transaction
     ///
     /// Sign a transaction.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn sign_transaction(
         &self,
         organization_id: String,
@@ -1721,6 +1996,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create smart contract interface
     ///
     /// Create an ABI/IDL in JSON.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_smart_contract_interface(
         &self,
         organization_id: String,
@@ -1766,6 +2046,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete smart contract interface
     ///
     /// Delete a smart contract interface.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_smart_contract_interface(
         &self,
         organization_id: String,
@@ -1811,6 +2096,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List smart contract interfaces
     ///
     /// List all smart contract interfaces within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_smart_contract_interfaces(
         &self,
         request: coordinator::GetSmartContractInterfacesRequest,
@@ -1824,6 +2113,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get smart contract interface
     ///
     /// Get details about a smart contract interface.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_smart_contract_interface(
         &self,
         request: coordinator::GetSmartContractInterfaceRequest,
@@ -1837,6 +2130,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update root quorum
     ///
     /// Set the threshold and members of the root quorum. This activity must be approved by the current root quorum.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_root_quorum(
         &self,
         organization_id: String,
@@ -1877,6 +2175,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create wallet
     ///
     /// Create a wallet and derive addresses.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_wallet(
         &self,
         organization_id: String,
@@ -1916,6 +2219,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List wallets
     ///
     /// List all wallets within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_wallets(
         &self,
         request: coordinator::GetWalletsRequest,
@@ -1926,6 +2233,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get wallet
     ///
     /// Get details about a wallet.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_wallet(
         &self,
         request: coordinator::GetWalletRequest,
@@ -1936,6 +2247,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create wallet accounts
     ///
     /// Derive additional addresses using an existing wallet.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_wallet_accounts(
         &self,
         organization_id: String,
@@ -1979,6 +2295,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List wallet accounts
     ///
     /// List all accounts within a wallet.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_wallet_accounts(
         &self,
         request: coordinator::GetWalletAccountsRequest,
@@ -1992,6 +2312,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get wallet account
     ///
     /// Get a single wallet account.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_wallet_account(
         &self,
         request: coordinator::GetWalletAccountRequest,
@@ -2002,6 +2326,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create sub-organization
     ///
     /// Create a new sub-organization. Each root user must have at least one valid credential: an API key, an authenticator, an OAuth provider, a wallet authenticator, or an email or phone number with a login method enabled on the sub-organization (email, email OTP, or SMS).
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_sub_organization(
         &self,
         organization_id: String,
@@ -2045,6 +2374,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update organization name
     ///
     /// Update the name of an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_organization_name(
         &self,
         organization_id: String,
@@ -2088,6 +2422,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Init email recovery
     ///
     /// Initialize a new email recovery.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn init_user_email_recovery(
         &self,
         organization_id: String,
@@ -2131,6 +2470,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Recover a user
     ///
     /// Complete the process of recovering a user by adding an authenticator.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn recover_user(
         &self,
         organization_id: String,
@@ -2170,6 +2514,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Set organization feature
     ///
     /// Set an organization feature. This activity must be approved by the current root quorum.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn set_organization_feature(
         &self,
         organization_id: String,
@@ -2213,6 +2562,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Remove organization feature
     ///
     /// Remove an organization feature. This activity must be approved by the current root quorum.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn remove_organization_feature(
         &self,
         organization_id: String,
@@ -2258,6 +2612,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Export private key
     ///
     /// Export a private key.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn export_private_key(
         &self,
         organization_id: String,
@@ -2298,6 +2657,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Export wallet
     ///
     /// Export a wallet.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn export_wallet(
         &self,
         organization_id: String,
@@ -2337,6 +2701,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Perform email auth
     ///
     /// Authenticate a user via email.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn email_auth(
         &self,
         organization_id: String,
@@ -2376,6 +2745,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Export wallet account
     ///
     /// Export a wallet account.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn export_wallet_account(
         &self,
         organization_id: String,
@@ -2419,6 +2793,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Init Fiat On Ramp
     ///
     /// Deprecated: use CreateFiatOnRampSession with a quote from GetFiatOnRampQuotes.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn init_fiat_on_ramp(
         &self,
         organization_id: String,
@@ -2458,6 +2837,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create Fiat On Ramp Session
     ///
     /// Open a fiat on-ramp session for a saved quote.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_fiat_on_ramp_session(
         &self,
         organization_id: String,
@@ -2501,6 +2885,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Init import wallet
     ///
     /// Initialize a new wallet import.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn init_import_wallet(
         &self,
         organization_id: String,
@@ -2541,6 +2930,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Import wallet
     ///
     /// Import a wallet.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn import_wallet(
         &self,
         organization_id: String,
@@ -2580,6 +2974,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Init import private key
     ///
     /// Initialize a new private key import.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn init_import_private_key(
         &self,
         organization_id: String,
@@ -2623,6 +3022,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Import private key
     ///
     /// Import a private key.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn import_private_key(
         &self,
         organization_id: String,
@@ -2663,6 +3067,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// OAuth
     ///
     /// Authenticate a user with an OIDC token (Oauth).
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn oauth(
         &self,
         organization_id: String,
@@ -2702,6 +3111,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Init generic OTP
     ///
     /// Initiate a generic OTP activity.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn init_otp(
         &self,
         organization_id: String,
@@ -2741,6 +3155,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Verify wallet authenticator
     ///
     /// Verify a SIWE or SIWS login and return an enclave-signed wallet verification token.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn verify_wallet_authenticator(
         &self,
         organization_id: String,
@@ -2786,6 +3205,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Verify generic OTP
     ///
     /// Verify a generic OTP.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn verify_otp(
         &self,
         organization_id: String,
@@ -2825,6 +3249,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Init OTP auth
     ///
     /// Initiate an OTP auth activity.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn init_otp_auth(
         &self,
         organization_id: String,
@@ -2864,6 +3293,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// OTP auth
     ///
     /// Authenticate a user with an OTP code sent via email or SMS.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn otp_auth(
         &self,
         organization_id: String,
@@ -2903,6 +3337,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create OAuth providers
     ///
     /// Create Oauth providers for a specified user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_oauth_providers(
         &self,
         organization_id: String,
@@ -2946,6 +3385,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete OAuth providers
     ///
     /// Remove Oauth providers for a specified user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_oauth_providers(
         &self,
         organization_id: String,
@@ -2989,6 +3433,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get configs
     ///
     /// Get quorum settings and features for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_organization_configs(
         &self,
         request: coordinator::GetOrganizationConfigsRequest,
@@ -3002,6 +3450,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete private keys
     ///
     /// Delete private keys for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_private_keys(
         &self,
         organization_id: String,
@@ -3045,6 +3498,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update wallet
     ///
     /// Update a wallet for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_wallet(
         &self,
         organization_id: String,
@@ -3084,6 +3542,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete wallets
     ///
     /// Delete wallets for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_wallets(
         &self,
         organization_id: String,
@@ -3123,6 +3586,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete sub-organization
     ///
     /// Delete a sub-organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_sub_organization(
         &self,
         organization_id: String,
@@ -3166,6 +3634,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get policy evaluations
     ///
     /// Get the policy evaluations for an activity.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_policy_evaluations(
         &self,
         request: coordinator::GetPolicyEvaluationsRequest,
@@ -3179,6 +3651,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create an OAuth 2.0 credential
     ///
     /// Enable authentication for end users with an OAuth 2.0 provider.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_oauth2_credential(
         &self,
         organization_id: String,
@@ -3222,6 +3699,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update an OAuth 2.0 credential
     ///
     /// Update an OAuth 2.0 provider credential.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_oauth2_credential(
         &self,
         organization_id: String,
@@ -3265,6 +3747,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete an OAuth 2.0 credential
     ///
     /// Disable authentication for end users with an OAuth 2.0 provider.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_oauth2_credential(
         &self,
         organization_id: String,
@@ -3308,6 +3795,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create webhook endpoint
     ///
     /// Create a webhook endpoint for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_webhook_endpoint(
         &self,
         organization_id: String,
@@ -3351,6 +3843,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update webhook endpoint
     ///
     /// Update a webhook endpoint for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_webhook_endpoint(
         &self,
         organization_id: String,
@@ -3394,6 +3891,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete webhook endpoint
     ///
     /// Delete a webhook endpoint for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_webhook_endpoint(
         &self,
         organization_id: String,
@@ -3437,6 +3939,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get a specific Boot Proof
     ///
     /// Get the Boot Proof for a given ephemeral key.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_boot_proof(
         &self,
         request: coordinator::GetBootProofRequest,
@@ -3447,6 +3953,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get the latest Boot Proof for an app
     ///
     /// Get the latest Boot Proof for a given enclave app name.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_latest_boot_proof(
         &self,
         request: coordinator::GetLatestBootProofRequest,
@@ -3460,6 +3970,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List App Proofs for an activity
     ///
     /// List the App Proofs for the given activity.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_app_proofs(
         &self,
         request: coordinator::GetAppProofsRequest,
@@ -3470,6 +3984,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List OAuth 2.0 credentials
     ///
     /// List all OAuth 2.0 credentials within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_oauth2_credentials(
         &self,
         request: coordinator::ListOauth2CredentialsRequest,
@@ -3483,6 +4001,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List webhook endpoints
     ///
     /// List webhook endpoints within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_webhook_endpoints(
         &self,
         request: coordinator::ListWebhookEndpointsRequest,
@@ -3496,6 +4018,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get OAuth 2.0 credential
     ///
     /// Get details about an OAuth 2.0 credential.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_oauth2_credential(
         &self,
         request: coordinator::GetOauth2CredentialRequest,
@@ -3509,6 +4035,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Initialize OAuth 2.0 authentication
     ///
     /// Create an encryption target for confidential OAuth 2.0 authentication inputs.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn init_oauth2_authenticate(
         &self,
         organization_id: String,
@@ -3552,6 +4083,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// OAuth 2.0 authentication
     ///
     /// Authenticate a user with an OAuth 2.0 provider and receive an OIDC token to use with the LoginWithOAuth or CreateSubOrganization activities.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn oauth2_authenticate(
         &self,
         organization_id: String,
@@ -3595,6 +4131,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete wallet accounts
     ///
     /// Delete wallet accounts for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_wallet_accounts(
         &self,
         organization_id: String,
@@ -3638,6 +4179,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create a Fiat On Ramp credential
     ///
     /// Deprecated: use CreateFiatRampCredential.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_fiat_on_ramp_credential(
         &self,
         organization_id: String,
@@ -3683,6 +4229,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update a Fiat On Ramp credential
     ///
     /// Deprecated: use UpdateFiatRampCredential.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_fiat_on_ramp_credential(
         &self,
         organization_id: String,
@@ -3728,6 +4279,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create a Fiat Ramp credential
     ///
     /// Create a fiat ramp provider credential.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_fiat_ramp_credential(
         &self,
         organization_id: String,
@@ -3773,6 +4329,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update a Fiat Ramp credential
     ///
     /// Update a fiat ramp provider credential.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_fiat_ramp_credential(
         &self,
         organization_id: String,
@@ -3818,6 +4379,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete a Fiat On Ramp credential
     ///
     /// Delete a fiat on ramp provider credential.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_fiat_on_ramp_credential(
         &self,
         organization_id: String,
@@ -3863,6 +4429,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List Fiat On Ramp credentials
     ///
     /// List all fiat on ramp provider credentials within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_fiat_on_ramp_credentials(
         &self,
         request: coordinator::ListFiatOnRampCredentialsRequest,
@@ -3876,6 +4446,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List Fiat On Ramp quotes
     ///
     /// Quote enabled fiat on-ramp providers for a buy. Returns one quote per payment method the provider can offer for this route. Providers and methods that cannot serve the route are omitted.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_fiat_on_ramp_quotes(
         &self,
         request: coordinator::GetFiatOnRampQuotesRequest,
@@ -3889,6 +4463,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Broadcast EVM transaction
     ///
     /// Submit a transaction intent describing an EVM transaction you would like to broadcast.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn eth_send_transaction(
         &self,
         organization_id: String,
@@ -3942,6 +4521,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Broadcast SVM transaction
     ///
     /// Submit a transaction intent describing an SVM transaction you would like to broadcast. Supports single- and multi-signer intents via activity type versioning.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn sol_send_transaction(
         &self,
         organization_id: String,
@@ -3985,6 +4569,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Deploy Earn wrapper
     ///
     /// Enable a yield vault for an organization by deploying its fee wrapper. Must be called before any deposits into the vault.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn earn_deploy_wrapper(
         &self,
         organization_id: String,
@@ -4028,6 +4617,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Deposit into Earn vault
     ///
     /// Deposit assets from a wallet into an enabled yield vault.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn earn_deposit(
         &self,
         organization_id: String,
@@ -4067,6 +4661,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Withdraw from Earn vault
     ///
     /// Withdraw assets or redeem shares from an enabled yield vault.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn earn_withdraw(
         &self,
         organization_id: String,
@@ -4106,6 +4705,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Set Earn wrapper state
     ///
     /// Enable or disable deposits to a deployed Earn wrapper. Withdrawals are always allowed.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn earn_set_wrapper_state(
         &self,
         organization_id: String,
@@ -4149,6 +4753,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Claim Earn fees
     ///
     /// Claim earn fees through the activity pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn claim_earn_fees(
         &self,
         organization_id: String,
@@ -4188,6 +4797,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Claim Earn rewards
     ///
     /// Claim the Merkl protocol rewards attributed to a wallet's Earn positions. The claim is signed by the wallet itself and every reward token is transferred to it; see ListEarnRewards for what is claimable.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn earn_claim_rewards(
         &self,
         organization_id: String,
@@ -4228,6 +4842,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get Earn vault catalog
     ///
     /// Get the catalog of all wrappable yield vaults across supported chains, enriched with live TVL and APY. Annotates which vaults the organization has already enabled.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_earn_vaults(
         &self,
         request: coordinator::ListEarnVaultsRequest,
@@ -4238,6 +4856,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get Earn enabled vaults
     ///
     /// Get the organization's deployed wrappers with on-chain total deposited and live APY. The management view, distinct from per-wallet positions.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_earn_enabled_vaults(
         &self,
         request: coordinator::ListEarnEnabledVaultsRequest,
@@ -4251,6 +4873,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get Earn positions
     ///
     /// Get the active Earn positions for a specific wallet, including current value, cost basis, yield, and projected fees.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_earn_positions(
         &self,
         request: coordinator::ListEarnPositionsRequest,
@@ -4261,6 +4887,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List Earn rewards
     ///
     /// List the protocol rewards (e.g. MORPHO and third-party campaign tokens, distributed off-chain via Merkl) attributed to a wallet: claimable, lifetime claimed, and pending amounts per reward token.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_earn_rewards(
         &self,
         request: coordinator::ListEarnRewardsRequest,
@@ -4271,6 +4901,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get Earn withdraw status
     ///
     /// Poll the status of a withdrawal by its withdraw_request_id.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_earn_withdraw_status(
         &self,
         request: coordinator::GetEarnWithdrawStatusRequest,
@@ -4284,6 +4918,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get Earn deposit status
     ///
     /// Poll the status of a deposit by its deposit_request_id (for the async/sponsored deposit path).
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_earn_deposit_status(
         &self,
         request: coordinator::GetEarnDepositStatusRequest,
@@ -4297,6 +4935,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get Earn claim fees status
     ///
     /// Poll the status of a fee claim by its claim_request_id.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_claim_earn_fees_status(
         &self,
         request: coordinator::GetClaimEarnFeesStatusRequest,
@@ -4310,6 +4952,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get Earn claim rewards status
     ///
     /// Poll the status of a rewards claim by its claim_request_id.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_earn_claim_rewards_status(
         &self,
         request: coordinator::GetEarnClaimRewardsStatusRequest,
@@ -4323,6 +4969,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get Earn deploy status
     ///
     /// Poll the status of a wrapper deployment by its deploy_request_id.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_earn_deploy_status(
         &self,
         request: coordinator::GetEarnDeployStatusRequest,
@@ -4336,6 +4986,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create Swap quote
     ///
     /// Create a swap quote. Asset chains are derived from CAIP-19 asset IDs; cross-chain quotes are supported. Requests must use ACTIVITY_TYPE_CREATE_SWAP_QUOTE_V3, which returns its quotes in createSwapQuoteResultV2.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_swap_quote(
         &self,
         organization_id: String,
@@ -4376,6 +5031,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get Swap status
     ///
     /// Poll the status of a swap by its swap_request_id. Covers same-chain and cross-chain swaps.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_swap_status(
         &self,
         request: coordinator::GetSwapStatusRequest,
@@ -4386,6 +5045,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get indicative swap quote
     ///
     /// Preview the provider's current price for a swap without creating an activity. The quote is not binding and has no quote ID: a market swap executed later fetches its own quote, so its price can differ.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_indicative_swap_quote(
         &self,
         request: coordinator::GetIndicativeSwapQuoteRequest,
@@ -4399,6 +5062,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Execute Swap
     ///
     /// Execute a swap through the activity pipeline and Turnkey broadcasting. With bound_quote, execution is bound to the quote create_swap_quote returned. With market, the swap executes at the provider's price when the activity is approved, within slippage_bps and min_output_amount; use get_indicative_swap_quote to preview that price. Requests must use ACTIVITY_TYPE_EXECUTE_SWAP_V4.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn execute_swap(
         &self,
         organization_id: String,
@@ -4438,6 +5106,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Claim Swap fees
     ///
     /// Claim swap fees through the activity pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn claim_swap_fees(
         &self,
         organization_id: String,
@@ -4477,6 +5150,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Upsert Swap config
     ///
     /// Enable or disable swap configuration for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn upsert_swap_config(
         &self,
         organization_id: String,
@@ -4517,6 +5195,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Upsert swap fee sponsorship limits
     ///
     /// Replace this feature's spending window. Requires the billing parent's signed permission and activity authorization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn upsert_swap_fee_sponsorship_limit_config(
         &self,
         organization_id: String,
@@ -4563,6 +5246,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Upsert swap fixed rate limits
     ///
     /// Replace this feature's spending window. Requires the billing parent's signed permission and activity authorization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn upsert_swap_fixed_rate_limit_config(
         &self,
         organization_id: String,
@@ -4607,6 +5295,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get swap sponsorship usage
     ///
     /// Read each swap sponsorship feature's spending window and settled spending in the current rolling window. Parents see aggregate spending; children see their own spending. Pending swaps are not reserved.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_swap_sponsorship_usage(
         &self,
         request: coordinator::GetSwapSponsorshipUsageRequest,
@@ -4620,6 +5312,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get gas usage
     ///
     /// Get gas usage and gas limits for either the parent organization or a sub-organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_gas_usage(
         &self,
         request: coordinator::GetGasUsageRequest,
@@ -4630,6 +5326,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get nonces
     ///
     /// Get nonce values for an address on a given network. Can fetch the standard on-chain nonce and/or the gas station nonce used for sponsored transactions.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_nonces(
         &self,
         request: coordinator::GetNoncesRequest,
@@ -4640,6 +5340,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create a TVC app
     ///
     /// Create a new TVC application.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_tvc_app(
         &self,
         organization_id: String,
@@ -4678,6 +5383,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create TVC operator
     ///
     /// Create a TVC operator backed by uncompressed P-256 Turnkey wallet accounts.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_tvc_operator(
         &self,
         organization_id: String,
@@ -4731,6 +5441,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete a TVC app and all of its deployments
     ///
     /// Delete a TVC app and all of its deployments.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_tvc_app_and_deployments(
         &self,
         organization_id: String,
@@ -4776,6 +5491,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List TVC Quorum Keys
     ///
     /// List all hosted TVC Quorum Keys within an organization, newest first.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_tvc_quorum_keys(
         &self,
         request: coordinator::GetTvcQuorumKeysRequest,
@@ -4789,6 +5508,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List TVC operators
     ///
     /// List all TVC operators within an organization, newest first.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_tvc_operators(
         &self,
         request: coordinator::GetTvcOperatorsRequest,
@@ -4799,6 +5522,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List TVC apps
     ///
     /// List all TVC apps within an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_tvc_apps(
         &self,
         request: coordinator::GetTvcAppsRequest,
@@ -4809,6 +5536,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get TVC app
     ///
     /// Get details about a single TVC app.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_tvc_app(
         &self,
         request: coordinator::GetTvcAppRequest,
@@ -4819,6 +5550,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create a TVC deployment
     ///
     /// Create a new TVC deployment.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_tvc_deployment(
         &self,
         organization_id: String,
@@ -4861,6 +5597,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Set TVC app live deployment
     ///
     /// Set the live deployment for a TVC app.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_tvc_app_live_deployment(
         &self,
         organization_id: String,
@@ -4906,6 +5647,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete a TVC deployment
     ///
     /// Delete a TVC deployment.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_tvc_deployment(
         &self,
         organization_id: String,
@@ -4949,6 +5695,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Restore a TVC deployment
     ///
     /// Restore a deleted TVC deployment.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn restore_tvc_deployment(
         &self,
         organization_id: String,
@@ -4992,6 +5743,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Validate container image for TVC
     ///
     /// Validate a container image URL and pull secret for TVC deployment.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn validate_tvc_image(
         &self,
         request: coordinator::ValidateTvcImageRequest,
@@ -5002,6 +5757,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get TVC QOS versions
     ///
     /// List QOS versions supported for new TVC deployments and the latest recommended QOS version.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_tvc_qos_versions(
         &self,
         request: coordinator::GetTvcQosVersionsRequest,
@@ -5015,6 +5774,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get TVC manifest generation info
     ///
     /// Get default values for creating a QOS manifest. Relevant for client manifest generation.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_tvc_manifest_generation_info(
         &self,
         request: coordinator::GetTvcManifestGenerationInfoRequest,
@@ -5028,6 +5791,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List TVC deployments
     ///
     /// List all deployments for a given TVC app.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_tvc_app_deployments(
         &self,
         request: coordinator::GetTvcAppDeploymentsRequest,
@@ -5041,6 +5808,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get TVC deployment
     ///
     /// Get details about a single TVC deployment.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_tvc_deployment(
         &self,
         request: coordinator::GetTvcDeploymentRequest,
@@ -5051,6 +5822,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get TVC deployment's provisioning details
     ///
     /// Get the attestation document and manifest envelope of the provisioning enclave for a TVC deployment.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_tvc_deployment_provisioning_details(
         &self,
         request: coordinator::GetTvcDeploymentProvisioningDetailsRequest,
@@ -5064,6 +5839,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create TVC manifest approvals
     ///
     /// Post one or more manifest approvals for a TVC manifest.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_tvc_manifest_approvals(
         &self,
         organization_id: String,
@@ -5108,6 +5888,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Post TVC Quorum Key share
     ///
     /// Post re-encrypted Quorum Key share for a TVC deployment.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn post_tvc_quorum_key_share(
         &self,
         organization_id: String,
@@ -5150,6 +5935,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create TVC Quorum Key
     ///
     /// Create a hosted TVC Quorum Key and encrypted shares.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_tvc_quorum_key(
         &self,
         organization_id: String,
@@ -5203,6 +5993,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Re-encrypt TVC Quorum Key share
     ///
     /// Re-encrypt a hosted TVC Quorum Key share for a deployment.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn re_encrypt_tvc_quorum_key_share(
         &self,
         organization_id: String,
@@ -5248,6 +6043,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get TVC app status
     ///
     /// Get live runtime status for a TVC app from the cluster.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_app_status(
         &self,
         request: coordinator::GetAppStatusRequest,
@@ -5258,6 +6057,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get TVC deployment debug logs
     ///
     /// Get a bounded window of application logs from a debug-mode TVC deployment. Returned lines are collected from every running replica and sorted by platform timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_tvc_deployment_debug_logs(
         &self,
         request: coordinator::GetTvcDeploymentDebugLogsRequest,
@@ -5271,6 +6074,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get balances
     ///
     /// Get balances of supported assets for an address on the specified network. Only non-zero balances are returned.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_wallet_address_balances(
         &self,
         request: coordinator::GetWalletAddressBalancesRequest,
@@ -5284,6 +6091,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List supported assets
     ///
     /// List supported assets for the specified network.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_supported_assets(
         &self,
         request: coordinator::ListSupportedAssetsRequest,
@@ -5297,6 +6108,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Set IP Allowlist
     ///
     /// Create or update IP allowlist and rules for organization or API key. The IP allowlist restricts API access to specific CIDR blocks. Organization-level allowlists apply to all API keys unless overridden by a key-specific allowlist.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn set_ip_allowlist(
         &self,
         organization_id: String,
@@ -5336,6 +6152,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Remove IP Allowlist
     ///
     /// Delete IP allowlist and all associated rules for organization or API key. After removal, access will be determined by organization-level allowlist (for API keys) or allowed from all IPs (for organizations).
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn remove_ip_allowlist(
         &self,
         organization_id: String,
@@ -5379,6 +6200,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Init import secrets
     ///
     /// Initialize secret imports by generating Ingress Encryption Target Keys.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn init_import_secrets(
         &self,
         organization_id: String,
@@ -5421,6 +6247,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Import secrets
     ///
     /// Import secrets encrypted to target keys returned from InitImportSecrets.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn import_secrets(
         &self,
         organization_id: String,
@@ -5459,6 +6290,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Mint JWT
     ///
     /// Mint a Turnkey-signed JWT with a given profile. JWT semantics switch on profile.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn mint_jwt(
         &self,
         organization_id: String,
@@ -5497,6 +6333,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete secrets
     ///
     /// Delete secrets by their unique identifiers. All secrets must belong to the organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_secrets(
         &self,
         organization_id: String,
@@ -5535,6 +6376,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create external signer
     ///
     /// Register an external signer with the organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_external_signer(
         &self,
         organization_id: String,
@@ -5577,6 +6423,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete external signer
     ///
     /// Remove an external signer from the organization by its public key.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_external_signer(
         &self,
         organization_id: String,
@@ -5619,6 +6470,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Export secrets
     ///
     /// Export secrets encrypted to client-provided target public keys.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn export_secrets(
         &self,
         organization_id: String,
@@ -5657,6 +6513,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List secrets
     ///
     /// List secret metadata for an organization. The returned metadata, including static properties, is for display only. For efficiency, the enclave does not authenticate it in this view, so do not use it for security-sensitive decisions.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_secrets(
         &self,
         request: coordinator::ListSecretsRequest,
@@ -5667,6 +6527,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get IP Allowlist
     ///
     /// Get one IP allowlist policy. public_key is required for an API key policy and absent for an organization policy.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_ip_allowlist(
         &self,
         request: coordinator::GetIpAllowlistRequest,
@@ -5677,6 +6541,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Sign Frost Spark
     ///
     /// Perform pure FROST partial signing for a Spark wallet. Produces partial signatures without constructing operator packages.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn spark_sign_frost(
         &self,
         organization_id: String,
@@ -5715,6 +6584,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Prepare Spark transfer
     ///
     /// Construct sender-side encrypted operator packages for a Spark BTC transfer. Does not perform FROST signing.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn spark_prepare_transfer(
         &self,
         organization_id: String,
@@ -5757,6 +6631,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Claim Spark transfer
     ///
     /// Construct receiver-side encrypted operator packages to claim a Spark transfer. Does not perform FROST signing.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn spark_claim_transfer(
         &self,
         organization_id: String,
@@ -5799,6 +6678,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Spark prepare Lightning receive
     ///
     /// Generate a Lightning preimage and distribute Feldman shares to operators for a Spark Lightning receive. Does not perform FROST signing.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn spark_prepare_lightning_receive(
         &self,
         organization_id: String,
@@ -5843,6 +6727,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create MFA policy
     ///
     /// Create a new MFA policy for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_mfa_policy(
         &self,
         organization_id: String,
@@ -5881,6 +6770,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update MFA policy
     ///
     /// Update an MFA policy for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_mfa_policy(
         &self,
         organization_id: String,
@@ -5919,6 +6813,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete MFA policy
     ///
     /// Delete an MFA policy for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_mfa_policy(
         &self,
         organization_id: String,
@@ -5957,6 +6856,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get MFA policy
     ///
     /// Get a single MFA policy for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_mfa_policy(
         &self,
         request: coordinator::GetMfaPolicyRequest,
@@ -5967,6 +6870,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get MFA policies
     ///
     /// Get all MFA policies for a user.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_mfa_policies(
         &self,
         request: coordinator::GetMfaPoliciesRequest,
@@ -5977,6 +6884,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create session profile
     ///
     /// Create a new session profile for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_session_profile(
         &self,
         organization_id: String,
@@ -6019,6 +6931,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get session profile
     ///
     /// Get a single session profile for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_session_profile(
         &self,
         request: coordinator::GetSessionProfileRequest,
@@ -6029,6 +6945,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get session profiles
     ///
     /// Get all session profiles for an organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_session_profiles(
         &self,
         request: coordinator::GetSessionProfilesRequest,
@@ -6042,6 +6962,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Get MFA status
     ///
     /// Get the MFA status of an activity for a specific user or all voting users.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn get_mfa_status(
         &self,
         request: coordinator::GetMfaStatusRequest,
@@ -6052,6 +6976,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List email events
     ///
     /// List email events for the organization.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_email_events(
         &self,
         request: coordinator::ListEmailEventsRequest,
@@ -6062,6 +6990,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List Eth transaction history
     ///
     /// List Ethereum transaction history for a wallet address on the specified network.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_eth_transaction_history(
         &self,
         request: coordinator::ListEthTransactionHistoryRequest,
@@ -6075,6 +7007,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List Sol transaction history
     ///
     /// List Solana transaction history for a wallet address on the specified network.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_sol_transaction_history(
         &self,
         request: coordinator::ListSolTransactionHistoryRequest,
@@ -6088,6 +7024,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Undelegate an EVM account
     ///
     /// Submit an EIP-7702 undelegation transaction.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn eth_undelegate7702(
         &self,
         organization_id: String,
@@ -6131,6 +7072,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Create IP Allowlists
     ///
     /// Create IP allowlist policies. An API key policy replaces the organization policy for that key.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn create_ip_allowlists(
         &self,
         organization_id: String,
@@ -6174,6 +7120,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Update IP Allowlist Rules
     ///
     /// Add and remove CIDRs on an IP allowlist policy.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn update_ip_allowlist_rules(
         &self,
         organization_id: String,
@@ -6217,6 +7168,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Set IP Allowlist Enforcement
     ///
     /// Set whether an IP allowlist policy is enforced.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn set_ip_allowlist_enforcement(
         &self,
         organization_id: String,
@@ -6262,6 +7218,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// Delete IP Allowlists
     ///
     /// Delete IP allowlist policies and their CIDRs.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_activity`]. Also returns an error
+    /// if the activity result is missing or has an unexpected type.
     pub async fn delete_ip_allowlists(
         &self,
         organization_id: String,
@@ -6305,6 +7266,10 @@ impl<S: Stamp> TurnkeyClient<S> {
     /// List IP Allowlists
     ///
     /// List IP allowlist policies. An omitted type returns both.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from [`Self::process_request`].
     pub async fn list_ip_allowlists(
         &self,
         request: coordinator::ListIpAllowlistsRequest,
@@ -6318,6 +7283,12 @@ impl<S: UniqueStamp> TurnkeyClient<S> {
     ///
     /// The callback must durably save the checkpoint before succeeding.
     /// Pending hints require caller persistence. Returned proofs remain unverified.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ReceiptCreationError::CheckpointSave`] if the save callback fails.
+    /// Also returns an error if submission fails or the completed result is
+    /// missing or has an unexpected type.
     pub async fn create_tvc_operator_with_receipt<E>(
         &self,
         organization_id: uuid::Uuid,
@@ -6347,6 +7318,12 @@ impl<S: UniqueStamp> TurnkeyClient<S> {
     ///
     /// The callback must durably save the checkpoint before succeeding.
     /// Pending hints require caller persistence. Returned proofs remain unverified.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ReceiptCreationError::CheckpointSave`] if the save callback fails.
+    /// Also returns an error if submission fails or the completed result is
+    /// missing or has an unexpected type.
     pub async fn create_tvc_quorum_key_with_receipt<E>(
         &self,
         organization_id: uuid::Uuid,
