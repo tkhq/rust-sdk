@@ -200,6 +200,140 @@ fn approve_bails_when_user_rejects_pivot() {
     session.exp_eof().unwrap();
 }
 
+#[tokio::test]
+async fn provision_does_not_submit_a_share_when_the_operator_declines() {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use qos_core::protocol::services::boot::VersionedManifestEnvelope;
+    use serde_json::json;
+    use wiremock::{
+        Mock, MockServer, ResponseTemplate,
+        matchers::{method, path},
+    };
+
+    const DEPLOYMENT_ID: &str = "33333333-3333-4333-8333-333333333333";
+    const OPERATOR_ID: &str = "11111111-1111-4111-8111-111111111111";
+
+    let fixture = serde_json::from_str::<serde_json::Value>(include_str!(
+        "../fixtures/valid_provisioning_details.json"
+    ))
+    .unwrap();
+    let manifest_envelope_bytes = serde_json::to_vec(&fixture["manifest_envelope"]).unwrap();
+    let manifest = VersionedManifestEnvelope::try_from_slice_compat(&manifest_envelope_bytes)
+        .unwrap()
+        .manifest();
+    let (encrypt_key, sign_key) = manifest.share_set().members[0].pub_key.split_at(65);
+
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/public/v1/query/get_tvc_deployment"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "tvcDeployment": {
+                "id": DEPLOYMENT_ID,
+                "organizationId": ORG_HOSTED,
+                "appId": "app-test",
+                "qosVersion": "0.17.0",
+                "manifest": {
+                    "id": "manifest-test",
+                    "manifest": STANDARD.encode(manifest.to_storage_vec().unwrap())
+                }
+            }
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(
+            "/public/v1/query/get_tvc_deployment_provisioning_details",
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "attestationDocument": fixture["attestation_document_cose_sign1_base64"],
+            "manifestEnvelope": STANDARD.encode(manifest_envelope_bytes),
+            "provisioningState": "PROVISIONING_STATE_AWAITING_PROVISION"
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(path("/public/v1/submit/re_encrypt_tvc_quorum_key_share"))
+        .respond_with(ResponseTemplate::new(500))
+        .expect(0)
+        .mount(&server)
+        .await;
+
+    let home = tempfile::TempDir::new().unwrap();
+    let config_dir = home.path().join(".config/turnkey");
+    std::fs::create_dir_all(&config_dir).unwrap();
+    let config = Config {
+        active_org: Some("hosted".to_string()),
+        orgs: BTreeMap::from([(
+            "hosted".to_string(),
+            OrgConfig {
+                id: ORG_HOSTED.to_string(),
+                api_key_path: config_dir.join("api_key.json"),
+                api_base_url: server.uri(),
+                default_operator_kind: OperatorKind::Hosted,
+                operators: vec![OperatorRecord {
+                    name: "share holder".to_string(),
+                    kind: OperatorRecordKind::Hosted(HostedOperatorRecord {
+                        operator_id: OPERATOR_ID.parse().unwrap(),
+                        wallet_id: "22222222-2222-4222-8222-222222222222".parse().unwrap(),
+                        path: "m/5527107'/0'/0'".to_string(),
+                        encrypt_public_key: hex::encode(encrypt_key),
+                        sign_public_key: hex::encode(sign_key),
+                        extra: toml::Table::new(),
+                    }),
+                }],
+                extra: toml::Table::new(),
+            },
+        )]),
+        ..Config::default()
+    };
+    std::fs::write(
+        config_dir.join("tvc.config.toml"),
+        format!("version = 1\n{}", toml::to_string_pretty(&config).unwrap()),
+    )
+    .unwrap();
+    let stamper = TurnkeyP256ApiKey::generate();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_tvc"));
+    command
+        .env_clear()
+        .env("HOME", home.path())
+        .env("TVC_ORG_ID", ORG_HOSTED)
+        .env("TVC_API_BASE_URL", server.uri())
+        .env(
+            "TVC_API_KEY_PUBLIC",
+            hex::encode(stamper.compressed_public_key()),
+        )
+        .env("TVC_API_KEY_PRIVATE", hex::encode(stamper.private_key()))
+        // The recorded attestation expires. Its verification has separate fixture tests.
+        .args([
+            "deploy",
+            "provision",
+            "--deploy-id",
+            DEPLOYMENT_ID,
+            "--operator-id",
+            OPERATOR_ID,
+            "--dangerous-skip-verification",
+        ]);
+    let mut session = rexpect::session::spawn_command(command, Some(TIMEOUT_MS)).unwrap();
+
+    session.exp_string("MANIFEST SCHEMA").unwrap();
+    answer_confirmation(&mut session, "Approve manifest schema and DNS?", "y");
+    session.exp_string("NAMESPACE").unwrap();
+    answer_confirmation(&mut session, "Approve namespace?", "y");
+    session.exp_string("ENCLAVE (AWS Nitro)").unwrap();
+    answer_confirmation(&mut session, "Approve enclave configuration?", "y");
+    session.exp_string("PIVOT BINARY").unwrap();
+    answer_confirmation(&mut session, "Approve pivot binary?", "y");
+    session.exp_string("MANIFEST SET").unwrap();
+    answer_confirmation(&mut session, "Approve manifest set?", "y");
+    session.exp_string("SHARE SET").unwrap();
+    answer_confirmation(&mut session, "Approve share set?", "");
+
+    session
+        .exp_string("operation cancelled by user: approval")
+        .unwrap();
+    session.exp_eof().unwrap();
+    server.verify().await;
+}
+
 /// Submitting an empty Organization ID at the new-org prompt errors with the
 /// exact bail string.
 ///
