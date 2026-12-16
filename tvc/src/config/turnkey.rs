@@ -659,16 +659,12 @@ impl Config {
     ///
     /// # Errors
     /// Returns an error if the default key paths cannot be resolved.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "Keep the existing public signature for selecting the initial operator"
-    )]
     pub fn add_org(
         &mut self,
         alias: &str,
         org_id: String,
         api_base_url: String,
-        operator: NewOrgOperator,
+        operator: &NewOrgOperator,
     ) -> Result<()> {
         debug!(org_alias = alias, %api_base_url, "adding organization config");
 
@@ -677,9 +673,10 @@ impl Config {
                 OperatorKind::Local,
                 vec![OperatorRecord::local(default_operator_key_path(alias)?)],
             ),
-            NewOrgOperator::Yubikey(serial) => {
-                (OperatorKind::Yubikey, vec![OperatorRecord::yubikey(serial)])
-            }
+            NewOrgOperator::Yubikey(serial) => (
+                OperatorKind::Yubikey,
+                vec![OperatorRecord::yubikey(*serial)],
+            ),
         };
 
         let org_config = OrgConfig {
@@ -1079,7 +1076,7 @@ serial = "01c95c1f"
                 "default",
                 "org-123".to_string(),
                 API_BASE_URL_PROD.to_string(),
-                NewOrgOperator::Yubikey(YubiKeySerial::from(0x01c9_5c1f)),
+                &NewOrgOperator::Yubikey(YubiKeySerial::from(0x01c9_5c1f)),
             )
             .unwrap();
 

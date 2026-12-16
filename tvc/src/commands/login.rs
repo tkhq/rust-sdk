@@ -472,7 +472,8 @@ async fn execute_login(ctx: &mut StdCtx, mut config: Config, plan: LoginPlan) ->
                 }
             };
 
-            let (alias, org_config) = generate_org(&mut config, id, alias, api_base_url, operator)?;
+            let (alias, org_config) =
+                generate_org(&mut config, id, alias, api_base_url, &operator)?;
             (alias, org_config, yubikey)
         }
     };
@@ -761,7 +762,7 @@ fn generate_org(
     id: String,
     alias: String,
     api_base_url: String,
-    operator: NewOrgOperator,
+    operator: &NewOrgOperator,
 ) -> Result<(String, OrgConfig)> {
     debug!(org_alias = %alias, %api_base_url, "adding organization");
     config.add_org(&alias, id, api_base_url, operator)?;
