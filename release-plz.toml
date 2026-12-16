@@ -48,3 +48,6 @@ version_group = "rust-sdk"
 name = "tvc"
 changelog_update = true
 version_group = "rust-sdk"
+# Releases are immutable once published, so tvc-binaries-release.yml uploads the
+# binaries to the draft and then publishes it.
+git_release_draft = true

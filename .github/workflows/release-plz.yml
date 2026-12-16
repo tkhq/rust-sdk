@@ -1,13 +1,7 @@
-name: Release-plz
-
-permissions:
-  pull-requests: write
-  issues: write # needed for labels
-  contents: write
+name: Release-plz Publish
 
 on:
-  pull_request:
-    types: [ closed ]
+  push:
     branches: [ main ]
 
 jobs:
@@ -16,65 +10,73 @@ jobs:
     name: Release-plz release
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # This environment releases crates on crates.io, requires approval
+    # Publishes to crates.io through trusted publishing in this environment.
     environment: release
-    # only trigger this job if the push to main is from a merged PR with a "release" label
-    if: >
-      github.repository_owner == 'tkhq' &&
-      github.event.pull_request.merged == true &&
-      contains(github.event.pull_request.labels.*.name, 'release')
+    # release_always = false in release-plz.toml limits publishing to release PR merges.
+    if: github.repository_owner == 'tkhq'
+    outputs:
+      tvc_tag: ${{ steps.tvc.outputs.tag }}
+      tvc_sha: ${{ steps.tvc.outputs.sha }}
     permissions:
       contents: write
+      pull-requests: read
       # Required for trusted publishing, see https://release-plz.dev/docs/github/quickstart#2-set-the-cargo_registry_token-secret
       id-token: write
     steps:
       - name: git checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          # `fetch-depth: 0` is needed to clone all the git history, which is necessary to
-          # release from the latest commit of the release PR.
+          # Release-plz needs the full history to resolve tags.
           fetch-depth: 0
       - name: install Rust
-        uses: dtolnay/rust-toolchain@v1
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
-          toolchain: stable
+          toolchain: "1.97"
           components: clippy,rustfmt
       - name: install PC/SC headers (linked by the yubikey crate)
         run: sudo apt-get update && sudo apt-get install -y libpcsclite-dev
       - name: Run release-plz
+        id: release-plz
         uses: release-plz/action@f708778669256143d984cce4b23592637532e040 # v0.5.127
         with:
           command: release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Log the associated PRs and the resulting publish decision.
+          RELEASE_PLZ_LOG: info,release_plz_core::git::forge=debug,release_plz_core::command::release=debug
 
-  # Create a PR with the new versions and changelog, preparing the next release.
-  release-plz-pr:
-    name: Release-plz PR
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    if: ${{ github.repository_owner == 'tkhq' }}
+      - name: Resolve TVC release tag
+        id: tvc
+        if: steps.release-plz.outputs.releases_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES: ${{ steps.release-plz.outputs.releases }}
+        run: |
+          tag=$(jq -r '.[] | select(.package_name == "tvc") | .tag' <<< "${RELEASES}")
+          if [[ -z "${tag}" ]]; then exit 0; fi
+          sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/refs/tags/${tag}" --jq .sha)
+          if [[ "${sha}" != "${GITHUB_SHA}" ]]; then
+            pulls=$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls")
+            if ! jq -e --arg sha "${sha}" 'any(.[][]; .merged_at and .merge_commit_sha == env.GITHUB_SHA and
+              .base.ref == env.GITHUB_REF_NAME and .head.repo.full_name == env.GITHUB_REPOSITORY and
+              (.head.ref | startswith("release-plz-")) and .head.sha == $sha)' <<< "${pulls}" > /dev/null; then
+              echo "::error::Could not verify ${tag} at ${sha} as the release PR head merged at ${GITHUB_SHA}."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "${sha}" "${GITHUB_SHA}"; then
+              echo "::error::${tag} points to ${sha}, which was not merged into ${GITHUB_SHA}."
+              exit 1
+            fi
+          fi
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+
+  tvc-binaries:
+    needs: release-plz-release
+    if: needs.release-plz-release.outputs.tvc_tag != ''
+    uses: ./.github/workflows/tvc-binaries-release.yml
+    with:
+      release_tag: ${{ needs.release-plz-release.outputs.tvc_tag }}
+      tvc_sha: ${{ needs.release-plz-release.outputs.tvc_sha }}
     permissions:
       contents: write
-      pull-requests: write
-    concurrency:
-      group: release-plz-${{ github.ref }}
-      cancel-in-progress: false
-    steps:
-      - name: git checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          # `fetch-depth: 0` is needed to clone all the git history, which is necessary to
-          # determine the next version and build the changelog.
-          fetch-depth: 0
-      - name: install Rust
-        uses: dtolnay/rust-toolchain@v1
-        with:
-          toolchain: stable
-          components: clippy,rustfmt
-      - name: Run release-plz
-        uses: release-plz/action@f708778669256143d984cce4b23592637532e040 # v0.5.127
-        with:
-          command: release-pr
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

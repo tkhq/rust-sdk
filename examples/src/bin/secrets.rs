@@ -71,10 +71,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .result;
 
     // What came back out is what went in, in the order the IDs were given.
-    assert_eq!(plaintexts, vec![api_token, webhook_secret]);
+    assert_eq!(*plaintexts[0], api_token);
+    assert_eq!(*plaintexts[1], webhook_secret);
 
     for (secret_id, plaintext) in [&api_token_id, &webhook_secret_id].iter().zip(&plaintexts) {
-        println!("Exported {secret_id}: {plaintext}");
+        println!("Exported {secret_id}: {}", plaintext.as_str());
     }
 
     Ok(())

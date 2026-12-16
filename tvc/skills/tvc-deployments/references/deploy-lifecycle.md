@@ -40,9 +40,10 @@ Fill the remaining `<FILL_IN_*>` sentinels (app name, manifest set name; leave t
 tvc app create --config-file app.json --message-format json   # reason: app_created
 ```
 
-`app create` output carries `appId`, `region`, `manifestSetId`, and `manifestSetOperatorIds`. Save the `appId` **and** the `manifestSetOperatorIds`: the latter are the operator ids allowed to approve this app's deployments, this output is the only place that returns them, and step 4 needs one.
+`app create` output carries `appId`, `region`, `enableStaticEgressIps`, `manifestSetId`, and `manifestSetOperatorIds`. Save the `appId` **and** the `manifestSetOperatorIds`: the latter are the operator ids allowed to approve this app's deployments, this output is the only place that returns them, and step 4 needs one.
 
 - `--config-file` / `-c` is **required** for `app create` (env `TVC_APP_CONFIG`).
+- `--enable-static-egress-ips` (env `TVC_ENABLE_STATIC_EGRESS_IPS=true`) enables static outbound IPs, overriding `enableStaticEgressIps` in `app.json`. Defaults to false, requires `enableEgress: true`, and is fixed at creation. See [config-files.md](config-files.md#static-egress-ips).
 - `--region <REGION>` (env `TVC_APP_REGION`) overrides `region` in `app.json`: `us-east-1` (default) or `ap-southeast-1`, the latter only for organizations Turnkey has enabled. The region is decided at `app create` and can never be changed afterward. See [config-files.md](config-files.md#region).
 - `app create` needs a `tvc login` profile even when the three `TVC_*` env vars are set: with env-only auth it creates the app at the API and then fails with `command_error` "no active organization set" while saving the last app id, so `appId` and `manifestSetOperatorIds` are never printed. Do not retry; recover the id with `tvc app list -n <name>`, and approve with `--operator-seed-path` since the operator ids are gone. Observed on tvc 0.17.1 (2026-11-04).
 - `--no-operator-reuse` stops the CLI from swapping an existing operator id into the config before sending it. The backend still returns the existing operator when the key *and* operator name match, and reuses an operator set with identical members, threshold, and name; a new operator record appears only when the operator name differs.
@@ -135,6 +136,7 @@ tvc app list --message-format json
       "quorumPublicKey": "04cdff...",
       "liveDeploymentId": "<DEPLOY_ID>",
       "egressEnabled": false,
+      "staticEgressIpsEnabled": false,
       "debugModeDeploymentsEnabled": false,
       "region": "us-east-1",
       "publicDomain": "app-<APP_ID>.<environment-specific-domain>"
@@ -181,6 +183,45 @@ The hosted path above lets Turnkey hold the operator quorum key. For the self-pr
 
 `quorum_key_metadata` and share files contain sensitive material, keep them out of source control.
 
+## Verify a hosted creation result
+
+```bash
+tvc operator create verify-result <LOCAL_OPERATION_UUID> --activity-id <ACTIVITY_ID>
+tvc keys create-quorum-key verify-result <LOCAL_OPERATION_UUID> --activity-id <ACTIVITY_ID>
+```
+
+Use the IDs printed by the original command. If the activity ID was missing
+from the output, find it in Turnkey and pass it explicitly. Add
+`--verbose-proofs` to either command to see the Signer and AWS checks, the
+match to the original request, and the binding to the returned keys. The
+activity ID in the report identifies which activity was queried.
+
+Pending creation returns `creation_pending` with `operationId`, nullable
+`activityId`, and `status` (`processing`, `consensus_needed`, or
+`authenticators_needed`). No keys have been accepted. Use the same organization
+and API environment as the original submission. Approval happens outside this
+command. On completion, `verify-result` returns `operator_created` or
+`quorum_key_created` only after proof acceptance against the saved request.
+A rejected or failed activity returns an error. A candidate activity ID is an
+untrusted lookup hint and does not replace the saved request fingerprints.
+
+For unsigned test results, add `--dangerous-skip-verification` to hosted
+creation. For a lost checkpoint, omit the operation ID and query the existing
+activity in the original organization:
+
+```bash
+tvc operator create verify-result --dangerous-skip-verification --activity-id <ACTIVITY_ID>
+tvc keys create-quorum-key verify-result --dangerous-skip-verification --activity-id <ACTIVITY_ID>
+```
+
+These lookups never resubmit creation. Human output shows `Proof verification: SKIPPED`.
+With `--verbose-proofs`, it lists the omitted checks. In JSON, `verificationStatus` is `"unverified"`
+on `unverified_operator_result` or `unverified_quorum_key_result`.
+While approval is pending, the command returns `unverified_creation_pending`
+without keys. Treat completed results as values supplied by the API. An unverified
+hosted operator is not saved or made the default. The existing
+`TVC_DANGEROUS_SKIP_VERIFICATION` environment setting also enables this mode.
+
 ## Quick reference: outcome reasons you will see
 
-`operator_created`, `app_config_created`, `app_created`, `deployment_config_created`, `deployment_created`, `manifest_approval_posted` (carries nullable `quorumReached`) / `manifest_approval_generated` / `manifest_approval_dry_run` / `manifest_approval_already_posted`, `live_deployment_set`, `deployment_runtime_status`, `deployment_status`, `app_status`, `apps_listed`, `debug_logs_fetched` (+ streamed `debug_log_line`), `deployment_deleted`, `deployment_restored`, `app_deleted`, `version`.
+`operator_created`, `creation_pending`, `quorum_key_created`, `app_config_created`, `app_created`, `deployment_config_created`, `deployment_created`, `manifest_approval_posted` (carries nullable `quorumReached`) / `manifest_approval_generated` / `manifest_approval_dry_run` / `manifest_approval_already_posted`, `live_deployment_set`, `deployment_runtime_status`, `deployment_status`, `app_status`, `apps_listed`, `debug_logs_fetched` (+ streamed `debug_log_line`), `deployment_deleted`, `deployment_restored`, `app_deleted`, `version`.

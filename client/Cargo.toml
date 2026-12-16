@@ -1,7 +1,8 @@
 [package]
 name = "turnkey_client"
-version = "0.18.0"
+version = "0.24.0"
 edition = "2024"
+rust-version.workspace = true
 license = "Apache-2.0"
 description = "A Rust client to interact with the Turnkey API."
 repository = "https://github.com/tkhq/rust-sdk"
@@ -12,6 +13,9 @@ keywords = ["turnkey", "api", "client", "cryptography"]
 categories = ["api-bindings"]
 
 [dependencies]
+base64.workspace = true
+borsh.workspace = true
+sha2.workspace = true
 hex.workspace = true
 mime.workspace = true
 chrono.workspace = true
@@ -25,6 +29,8 @@ thiserror.workspace = true
 tokio.workspace = true
 turnkey_api_key_stamper.workspace = true
 turnkey_enclave_encrypt.workspace = true
+uuid.workspace = true
+zeroize.workspace = true
 
 [features]
 reqwest_native_tls = ["reqwest/native-tls-vendored", "reqwest/native-tls-alpn"]

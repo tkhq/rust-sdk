@@ -24,7 +24,10 @@ use crate::{
 };
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use hosted::HostedSigner;
-use p256::{PublicKey, elliptic_curve::sec1::ToEncodedPoint};
+use p256::{
+    PublicKey,
+    elliptic_curve::sec1::{Tag, ToSec1Point},
+};
 use qos_core::protocol::services::boot::Approval;
 use std::{
     fmt::{self, Debug, Display, Formatter},
@@ -33,6 +36,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 use thiserror::Error;
+use turnkey_proofs::tvc::P256PublicKey;
 use uuid::Uuid;
 
 /// A validated, uncompressed P-256 operator public key.
@@ -70,7 +74,8 @@ impl FromStr for OperatorPublicKey {
         }
 
         let bytes = hex::decode(value).map_err(|_| OperatorPublicKeyParseError::InvalidHex)?;
-        if bytes.len() != 65 || bytes.first() != Some(&0x04) {
+        const SEC1_UNCOMPRESSED_POINT_TAG: u8 = Tag::Uncompressed as u8;
+        if bytes.len() != 65 || bytes.first() != Some(&SEC1_UNCOMPRESSED_POINT_TAG) {
             return Err(OperatorPublicKeyParseError::InvalidEncoding);
         }
 
@@ -82,7 +87,13 @@ impl FromStr for OperatorPublicKey {
 
 impl Display for OperatorPublicKey {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&hex::encode(self.0.to_encoded_point(false).as_bytes()))
+        formatter.write_str(&hex::encode(self.0.to_sec1_point(false).as_bytes()))
+    }
+}
+
+impl From<OperatorPublicKey> for P256PublicKey {
+    fn from(key: OperatorPublicKey) -> Self {
+        key.0.into()
     }
 }
 
@@ -146,9 +157,9 @@ impl ResolvedOperator {
     }
 }
 
-pub(crate) fn ensure_authenticated_org(
-    authenticated_org_id: &str,
-    configured_org_id: &str,
+pub(crate) fn ensure_authenticated_org<Id: PartialEq + Display>(
+    authenticated_org_id: Id,
+    configured_org_id: Id,
 ) -> Result<()> {
     ensure!(
         authenticated_org_id == configured_org_id,
@@ -361,7 +372,7 @@ impl Config {
                 }
 
                 let auth = build_client(self).await?;
-                ensure_authenticated_org(&auth.org_id, hosted.organization_id())?;
+                ensure_authenticated_org(auth.org_id.as_str(), hosted.organization_id())?;
 
                 Ok(ResolvedOperator {
                     name: Some(hosted.name().to_string()),
@@ -958,7 +969,7 @@ mod tests {
 
         let (uncompressed, _) = public_keys();
         let public_key = PublicKey::from_sec1_bytes(&hex::decode(uncompressed).unwrap()).unwrap();
-        let compressed = hex::encode(public_key.to_encoded_point(true).as_bytes());
+        let compressed = hex::encode(public_key.to_sec1_point(true).as_bytes());
         assert_eq!(
             compressed.parse::<OperatorPublicKey>().unwrap_err(),
             OperatorPublicKeyParseError::InvalidEncoding

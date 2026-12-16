@@ -3,7 +3,11 @@
 use crate::generated::external::activity::v1 as external_activity;
 use crate::generated::immutable::activity::v1 as immutable_activity;
 use crate::generated::services::coordinator::public::v1 as coordinator;
-use crate::{ActivityResult, Stamp, TurnkeyClient, TurnkeyClientError};
+use crate::receipts::SubmissionKind;
+use crate::{
+    ActivityResult, ReceiptCreationError, Stamp, SubmissionCheckpoint, SubmissionOutcome,
+    SubmittedActivityResult, TurnkeyClient, TurnkeyClientError, UniqueStamp,
+};
 impl<S: Stamp> TurnkeyClient<S> {
     /// Who am I?
     ///
@@ -745,6 +749,64 @@ impl<S: Stamp> TurnkeyClient<S> {
     ) -> Result<coordinator::GetApiKeysResponse, TurnkeyClientError> {
         self.process_request(&request, "/public/v1/query/get_api_keys".to_string())
             .await
+    }
+    /// List Fiat Off Ramp quotes
+    ///
+    /// Quote enabled fiat off-ramp providers for a sell. Returns one quote per payment method the provider can offer for this route. Providers and methods that cannot serve the route are omitted.
+    pub async fn get_fiat_off_ramp_quotes(
+        &self,
+        request: coordinator::GetFiatOffRampQuotesRequest,
+    ) -> Result<coordinator::GetFiatOffRampQuotesResponse, TurnkeyClientError> {
+        self.process_request(
+            &request,
+            "/public/v1/query/list_fiat_off_ramp_quotes".to_string(),
+        )
+        .await
+    }
+    /// Create Fiat Off Ramp Session
+    ///
+    /// Open a fiat off-ramp session for a saved quote.
+    pub async fn create_fiat_off_ramp_session(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::CreateFiatOffRampSessionIntent,
+    ) -> Result<
+        ActivityResult<immutable_activity::CreateFiatOffRampSessionResult>,
+        TurnkeyClientError,
+    > {
+        let request = external_activity::CreateFiatOffRampSessionRequest {
+            r#type: "ACTIVITY_TYPE_CREATE_FIAT_OFF_RAMP_SESSION".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/create_fiat_off_ramp_session".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::CreateFiatOffRampSessionResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
     }
     /// Get On Ramp transaction status
     ///
@@ -2356,7 +2418,7 @@ impl<S: Stamp> TurnkeyClient<S> {
     }
     /// Init Fiat On Ramp
     ///
-    /// Initiate a fiat on ramp flow.
+    /// Deprecated: use CreateFiatOnRampSession with a quote from GetFiatOnRampQuotes.
     pub async fn init_fiat_on_ramp(
         &self,
         organization_id: String,
@@ -2380,6 +2442,49 @@ impl<S: Stamp> TurnkeyClient<S> {
             .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::InitFiatOnRampResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// Create Fiat On Ramp Session
+    ///
+    /// Open a fiat on-ramp session for a saved quote.
+    pub async fn create_fiat_on_ramp_session(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::CreateFiatOnRampSessionIntent,
+    ) -> Result<ActivityResult<immutable_activity::CreateFiatOnRampSessionResult>, TurnkeyClientError>
+    {
+        let request = external_activity::CreateFiatOnRampSessionRequest {
+            r#type: "ACTIVITY_TYPE_CREATE_FIAT_ON_RAMP_SESSION".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/create_fiat_on_ramp_session".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::CreateFiatOnRampSessionResult(res) => res,
             other => {
                 return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
@@ -3401,6 +3506,49 @@ impl<S: Stamp> TurnkeyClient<S> {
         )
         .await
     }
+    /// Initialize OAuth 2.0 authentication
+    ///
+    /// Create an encryption target for confidential OAuth 2.0 authentication inputs.
+    pub async fn init_oauth2_authenticate(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::InitOauth2AuthenticateIntent,
+    ) -> Result<ActivityResult<immutable_activity::InitOauth2AuthenticateResult>, TurnkeyClientError>
+    {
+        let request = external_activity::InitOauth2AuthenticateRequest {
+            r#type: "ACTIVITY_TYPE_INIT_OAUTH2_AUTHENTICATE".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/init_oauth2_authenticate".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::InitOauth2AuthenticateResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
     /// OAuth 2.0 authentication
     ///
     /// Authenticate a user with an OAuth 2.0 provider and receive an OIDC token to use with the LoginWithOAuth or CreateSubOrganization activities.
@@ -3408,11 +3556,11 @@ impl<S: Stamp> TurnkeyClient<S> {
         &self,
         organization_id: String,
         timestamp_ms: u128,
-        params: immutable_activity::Oauth2AuthenticateIntent,
+        params: immutable_activity::Oauth2AuthenticateIntentV2,
     ) -> Result<ActivityResult<immutable_activity::Oauth2AuthenticateResult>, TurnkeyClientError>
     {
         let request = external_activity::Oauth2AuthenticateRequest {
-            r#type: "ACTIVITY_TYPE_OAUTH2_AUTHENTICATE".to_string(),
+            r#type: "ACTIVITY_TYPE_OAUTH2_AUTHENTICATE_V2".to_string(),
             timestamp_ms: timestamp_ms.to_string(),
             parameters: Some(params),
             organization_id,
@@ -3489,7 +3637,7 @@ impl<S: Stamp> TurnkeyClient<S> {
     }
     /// Create a Fiat On Ramp credential
     ///
-    /// Create a fiat on ramp provider credential.
+    /// Deprecated: use CreateFiatRampCredential.
     pub async fn create_fiat_on_ramp_credential(
         &self,
         organization_id: String,
@@ -3534,7 +3682,7 @@ impl<S: Stamp> TurnkeyClient<S> {
     }
     /// Update a Fiat On Ramp credential
     ///
-    /// Update a fiat on ramp provider credential.
+    /// Deprecated: use UpdateFiatRampCredential.
     pub async fn update_fiat_on_ramp_credential(
         &self,
         organization_id: String,
@@ -3564,6 +3712,96 @@ impl<S: Stamp> TurnkeyClient<S> {
             .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::UpdateFiatOnRampCredentialResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// Create a Fiat Ramp credential
+    ///
+    /// Create a fiat ramp provider credential.
+    pub async fn create_fiat_ramp_credential(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::CreateFiatRampCredentialIntent,
+    ) -> Result<
+        ActivityResult<immutable_activity::CreateFiatRampCredentialResult>,
+        TurnkeyClientError,
+    > {
+        let request = external_activity::CreateFiatRampCredentialRequest {
+            r#type: "ACTIVITY_TYPE_CREATE_FIAT_RAMP_CREDENTIAL".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/create_fiat_ramp_credential".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::CreateFiatRampCredentialResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// Update a Fiat Ramp credential
+    ///
+    /// Update a fiat ramp provider credential.
+    pub async fn update_fiat_ramp_credential(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::UpdateFiatRampCredentialIntent,
+    ) -> Result<
+        ActivityResult<immutable_activity::UpdateFiatRampCredentialResult>,
+        TurnkeyClientError,
+    > {
+        let request = external_activity::UpdateFiatRampCredentialRequest {
+            r#type: "ACTIVITY_TYPE_UPDATE_FIAT_RAMP_CREDENTIAL".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/update_fiat_ramp_credential".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::UpdateFiatRampCredentialResult(res) => res,
             other => {
                 return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
@@ -3632,6 +3870,19 @@ impl<S: Stamp> TurnkeyClient<S> {
         self.process_request(
             &request,
             "/public/v1/query/list_fiat_on_ramp_credentials".to_string(),
+        )
+        .await
+    }
+    /// List Fiat On Ramp quotes
+    ///
+    /// Quote enabled fiat on-ramp providers for a buy. Returns one quote per payment method the provider can offer for this route. Providers and methods that cannot serve the route are omitted.
+    pub async fn get_fiat_on_ramp_quotes(
+        &self,
+        request: coordinator::GetFiatOnRampQuotesRequest,
+    ) -> Result<coordinator::GetFiatOnRampQuotesResponse, TurnkeyClientError> {
+        self.process_request(
+            &request,
+            "/public/v1/query/list_fiat_on_ramp_quotes".to_string(),
         )
         .await
     }
@@ -4132,17 +4383,30 @@ impl<S: Stamp> TurnkeyClient<S> {
         self.process_request(&request, "/public/v1/query/get_swap_status".to_string())
             .await
     }
+    /// Get indicative swap quote
+    ///
+    /// Preview the provider's current price for a swap without creating an activity. The quote is not binding and has no quote ID: a market swap executed later fetches its own quote, so its price can differ.
+    pub async fn get_indicative_swap_quote(
+        &self,
+        request: coordinator::GetIndicativeSwapQuoteRequest,
+    ) -> Result<coordinator::GetIndicativeSwapQuoteResponse, TurnkeyClientError> {
+        self.process_request(
+            &request,
+            "/public/v1/query/get_indicative_swap_quote".to_string(),
+        )
+        .await
+    }
     /// Execute Swap
     ///
-    /// Execute the exact provider quote identified by quote_id through the activity pipeline and Turnkey broadcasting. Requests must use ACTIVITY_TYPE_EXECUTE_SWAP_V3.
+    /// Execute a swap through the activity pipeline and Turnkey broadcasting. With bound_quote, execution is bound to the quote create_swap_quote returned. With market, the swap executes at the provider's price when the activity is approved, within slippage_bps and min_output_amount; use get_indicative_swap_quote to preview that price. Requests must use ACTIVITY_TYPE_EXECUTE_SWAP_V4.
     pub async fn execute_swap(
         &self,
         organization_id: String,
         timestamp_ms: u128,
-        params: immutable_activity::ExecuteSwapIntentV3,
+        params: immutable_activity::ExecuteSwapIntentV4,
     ) -> Result<ActivityResult<immutable_activity::ExecuteSwapResult>, TurnkeyClientError> {
         let request = external_activity::ExecuteSwapRequest {
-            r#type: "ACTIVITY_TYPE_EXECUTE_SWAP_V3".to_string(),
+            r#type: "ACTIVITY_TYPE_EXECUTE_SWAP_V4".to_string(),
             timestamp_ms: timestamp_ms.to_string(),
             parameters: Some(params),
             organization_id,
@@ -4421,38 +4685,48 @@ impl<S: Stamp> TurnkeyClient<S> {
         params: immutable_activity::CreateTvcOperatorIntent,
     ) -> Result<ActivityResult<immutable_activity::CreateTvcOperatorResult>, TurnkeyClientError>
     {
-        let request = external_activity::CreateTvcOperatorRequest {
-            r#type: "ACTIVITY_TYPE_CREATE_TVC_OPERATOR".to_string(),
-            timestamp_ms: timestamp_ms.to_string(),
-            parameters: Some(params),
-            organization_id,
-            generate_app_proofs: self.generate_app_proofs(),
-        };
-        let activity: external_activity::Activity = self
+        let request = self.create_tvc_operator_request(organization_id, timestamp_ms, params);
+        let activity = self
             .process_activity(
                 &request,
                 "/public/v1/submit/create_tvc_operator".to_string(),
             )
             .await?;
-        let inner = activity
-            .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
-            .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
-        let result = match inner {
-            immutable_activity::result::Inner::CreateTvcOperatorResult(res) => res,
-            other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
-                    serde_json::to_string(&other)?,
-                ));
-            }
-        };
+        let result = Self::parse_create_tvc_operator_result(activity.result)?;
         Ok(ActivityResult {
             result,
             activity_id: activity.id,
             status: activity.status,
             app_proofs: activity.app_proofs,
         })
+    }
+    fn create_tvc_operator_request(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::CreateTvcOperatorIntent,
+    ) -> external_activity::CreateTvcOperatorRequest {
+        external_activity::CreateTvcOperatorRequest {
+            r#type: "ACTIVITY_TYPE_CREATE_TVC_OPERATOR".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        }
+    }
+    fn parse_create_tvc_operator_result(
+        result: Option<immutable_activity::Result>,
+    ) -> Result<immutable_activity::CreateTvcOperatorResult, TurnkeyClientError> {
+        let inner = result
+            .ok_or(TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or(TurnkeyClientError::MissingInnerResult)?;
+        match inner {
+            immutable_activity::result::Inner::CreateTvcOperatorResult(res) => Ok(res),
+            other => Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                serde_json::to_string(&other)?,
+            )),
+        }
     }
     /// Delete a TVC app and all of its deployments
     ///
@@ -4883,38 +5157,48 @@ impl<S: Stamp> TurnkeyClient<S> {
         params: immutable_activity::CreateTvcQuorumKeyIntent,
     ) -> Result<ActivityResult<immutable_activity::CreateTvcQuorumKeyResult>, TurnkeyClientError>
     {
-        let request = external_activity::CreateTvcQuorumKeyRequest {
-            r#type: "ACTIVITY_TYPE_CREATE_TVC_QUORUM_KEY".to_string(),
-            timestamp_ms: timestamp_ms.to_string(),
-            parameters: Some(params),
-            organization_id,
-            generate_app_proofs: self.generate_app_proofs(),
-        };
-        let activity: external_activity::Activity = self
+        let request = self.create_tvc_quorum_key_request(organization_id, timestamp_ms, params);
+        let activity = self
             .process_activity(
                 &request,
                 "/public/v1/submit/create_tvc_quorum_key".to_string(),
             )
             .await?;
-        let inner = activity
-            .result
-            .ok_or_else(|| TurnkeyClientError::MissingResult)?
-            .inner
-            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
-        let result = match inner {
-            immutable_activity::result::Inner::CreateTvcQuorumKeyResult(res) => res,
-            other => {
-                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
-                    serde_json::to_string(&other)?,
-                ));
-            }
-        };
+        let result = Self::parse_create_tvc_quorum_key_result(activity.result)?;
         Ok(ActivityResult {
             result,
             activity_id: activity.id,
             status: activity.status,
             app_proofs: activity.app_proofs,
         })
+    }
+    fn create_tvc_quorum_key_request(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::CreateTvcQuorumKeyIntent,
+    ) -> external_activity::CreateTvcQuorumKeyRequest {
+        external_activity::CreateTvcQuorumKeyRequest {
+            r#type: "ACTIVITY_TYPE_CREATE_TVC_QUORUM_KEY".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        }
+    }
+    fn parse_create_tvc_quorum_key_result(
+        result: Option<immutable_activity::Result>,
+    ) -> Result<immutable_activity::CreateTvcQuorumKeyResult, TurnkeyClientError> {
+        let inner = result
+            .ok_or(TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or(TurnkeyClientError::MissingInnerResult)?;
+        match inner {
+            immutable_activity::result::Inner::CreateTvcQuorumKeyResult(res) => Ok(res),
+            other => Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                serde_json::to_string(&other)?,
+            )),
+        }
     }
     /// Re-encrypt TVC Quorum Key share
     ///
@@ -5172,6 +5456,44 @@ impl<S: Stamp> TurnkeyClient<S> {
             app_proofs: activity.app_proofs,
         })
     }
+    /// Mint JWT
+    ///
+    /// Mint a Turnkey-signed JWT with a given profile. JWT semantics switch on profile.
+    pub async fn mint_jwt(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::MintJwtIntent,
+    ) -> Result<ActivityResult<immutable_activity::MintJwtResult>, TurnkeyClientError> {
+        let request = external_activity::MintJwtRequest {
+            r#type: "ACTIVITY_TYPE_MINT_JWT".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(&request, "/public/v1/submit/mint_jwt".to_string())
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::MintJwtResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
     /// Delete secrets
     ///
     /// Delete secrets by their unique identifiers. All secrets must belong to the organization.
@@ -5197,6 +5519,90 @@ impl<S: Stamp> TurnkeyClient<S> {
             .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
         let result = match inner {
             immutable_activity::result::Inner::DeleteSecretsResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// Create external signer
+    ///
+    /// Register an external signer with the organization.
+    pub async fn create_external_signer(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::CreateExternalSignerIntentV1,
+    ) -> Result<ActivityResult<immutable_activity::CreateExternalSignerResultV1>, TurnkeyClientError>
+    {
+        let request = external_activity::CreateExternalSignerRequest {
+            r#type: "ACTIVITY_TYPE_CREATE_EXTERNAL_SIGNER_V1".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/create_external_signer".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::CreateExternalSignerResultV1(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// Delete external signer
+    ///
+    /// Remove an external signer from the organization by its public key.
+    pub async fn delete_external_signer(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::DeleteExternalSignerIntentV1,
+    ) -> Result<ActivityResult<immutable_activity::DeleteExternalSignerResultV1>, TurnkeyClientError>
+    {
+        let request = external_activity::DeleteExternalSignerRequest {
+            r#type: "ACTIVITY_TYPE_DELETE_EXTERNAL_SIGNER_V1".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/delete_external_signer".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::DeleteExternalSignerResultV1(res) => res,
             other => {
                 return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
                     serde_json::to_string(&other)?,
@@ -5250,7 +5656,7 @@ impl<S: Stamp> TurnkeyClient<S> {
     }
     /// List secrets
     ///
-    /// List secret metadata for an organization.
+    /// List secret metadata for an organization. The returned metadata, including static properties, is for display only. For efficiency, the enclave does not authenticate it in this view, so do not use it for security-sensitive decisions.
     pub async fn list_secrets(
         &self,
         request: coordinator::ListSecretsRequest,
@@ -5260,7 +5666,7 @@ impl<S: Stamp> TurnkeyClient<S> {
     }
     /// Get IP Allowlist
     ///
-    /// Get IP allowlist and rules for an organization.
+    /// Get one IP allowlist policy. public_key is required for an API key policy and absent for an organization policy.
     pub async fn get_ip_allowlist(
         &self,
         request: coordinator::GetIpAllowlistRequest,
@@ -5721,5 +6127,249 @@ impl<S: Stamp> TurnkeyClient<S> {
             status: activity.status,
             app_proofs: activity.app_proofs,
         })
+    }
+    /// Create IP Allowlists
+    ///
+    /// Create IP allowlist policies. An API key policy replaces the organization policy for that key.
+    pub async fn create_ip_allowlists(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::CreateIpAllowlistsIntent,
+    ) -> Result<ActivityResult<immutable_activity::CreateIpAllowlistsResult>, TurnkeyClientError>
+    {
+        let request = external_activity::CreateIpAllowlistsRequest {
+            r#type: "ACTIVITY_TYPE_CREATE_IP_ALLOWLISTS".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/create_ip_allowlists".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::CreateIpAllowlistsResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// Update IP Allowlist Rules
+    ///
+    /// Add and remove CIDRs on an IP allowlist policy.
+    pub async fn update_ip_allowlist_rules(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::UpdateIpAllowlistRulesIntent,
+    ) -> Result<ActivityResult<immutable_activity::UpdateIpAllowlistRulesResult>, TurnkeyClientError>
+    {
+        let request = external_activity::UpdateIpAllowlistRulesRequest {
+            r#type: "ACTIVITY_TYPE_UPDATE_IP_ALLOWLIST_RULES".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/update_ip_allowlist_rules".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::UpdateIpAllowlistRulesResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// Set IP Allowlist Enforcement
+    ///
+    /// Set whether an IP allowlist policy is enforced.
+    pub async fn set_ip_allowlist_enforcement(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::SetIpAllowlistEnforcementIntent,
+    ) -> Result<
+        ActivityResult<immutable_activity::SetIpAllowlistEnforcementResult>,
+        TurnkeyClientError,
+    > {
+        let request = external_activity::SetIpAllowlistEnforcementRequest {
+            r#type: "ACTIVITY_TYPE_SET_IP_ALLOWLIST_ENFORCEMENT".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/set_ip_allowlist_enforcement".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::SetIpAllowlistEnforcementResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// Delete IP Allowlists
+    ///
+    /// Delete IP allowlist policies and their CIDRs.
+    pub async fn delete_ip_allowlists(
+        &self,
+        organization_id: String,
+        timestamp_ms: u128,
+        params: immutable_activity::DeleteIpAllowlistsIntent,
+    ) -> Result<ActivityResult<immutable_activity::DeleteIpAllowlistsResult>, TurnkeyClientError>
+    {
+        let request = external_activity::DeleteIpAllowlistsRequest {
+            r#type: "ACTIVITY_TYPE_DELETE_IP_ALLOWLISTS".to_string(),
+            timestamp_ms: timestamp_ms.to_string(),
+            parameters: Some(params),
+            organization_id,
+            generate_app_proofs: self.generate_app_proofs(),
+        };
+        let activity: external_activity::Activity = self
+            .process_activity(
+                &request,
+                "/public/v1/submit/delete_ip_allowlists".to_string(),
+            )
+            .await?;
+        let inner = activity
+            .result
+            .ok_or_else(|| TurnkeyClientError::MissingResult)?
+            .inner
+            .ok_or_else(|| TurnkeyClientError::MissingInnerResult)?;
+        let result = match inner {
+            immutable_activity::result::Inner::DeleteIpAllowlistsResult(res) => res,
+            other => {
+                return Err(TurnkeyClientError::UnexpectedInnerActivityResult(
+                    serde_json::to_string(&other)?,
+                ));
+            }
+        };
+        Ok(ActivityResult {
+            result,
+            activity_id: activity.id,
+            status: activity.status,
+            app_proofs: activity.app_proofs,
+        })
+    }
+    /// List IP Allowlists
+    ///
+    /// List IP allowlist policies. An omitted type returns both.
+    pub async fn list_ip_allowlists(
+        &self,
+        request: coordinator::ListIpAllowlistsRequest,
+    ) -> Result<coordinator::ListIpAllowlistsResponse, TurnkeyClientError> {
+        self.process_request(&request, "/public/v1/query/list_ip_allowlists".to_string())
+            .await
+    }
+}
+impl<S: UniqueStamp> TurnkeyClient<S> {
+    /// Create TVC operator. Persists local origin evidence before each signed POST.
+    ///
+    /// The callback must durably save the checkpoint before succeeding.
+    /// Pending hints require caller persistence. Returned proofs remain unverified.
+    pub async fn create_tvc_operator_with_receipt<E>(
+        &self,
+        organization_id: uuid::Uuid,
+        timestamp_ms: u128,
+        params: immutable_activity::CreateTvcOperatorIntent,
+        save: impl AsyncFnMut(&SubmissionCheckpoint) -> Result<(), E>,
+    ) -> Result<
+        SubmissionOutcome<SubmittedActivityResult<immutable_activity::CreateTvcOperatorResult>>,
+        ReceiptCreationError<E>,
+    > {
+        let request =
+            self.create_tvc_operator_request(organization_id.to_string(), timestamp_ms, params);
+        self.process_activity_with_receipt(
+            &request,
+            "/public/v1/submit/create_tvc_operator".to_string(),
+            organization_id,
+            SubmissionKind::CreateTvcOperator,
+            save,
+        )
+        .await?
+        .try_map_completed(|receipt| {
+            SubmittedActivityResult::from_receipt(receipt, Self::parse_create_tvc_operator_result)
+        })
+        .map_err(ReceiptCreationError::Client)
+    }
+    /// Create TVC Quorum Key. Persists local origin evidence before each signed POST.
+    ///
+    /// The callback must durably save the checkpoint before succeeding.
+    /// Pending hints require caller persistence. Returned proofs remain unverified.
+    pub async fn create_tvc_quorum_key_with_receipt<E>(
+        &self,
+        organization_id: uuid::Uuid,
+        timestamp_ms: u128,
+        params: immutable_activity::CreateTvcQuorumKeyIntent,
+        save: impl AsyncFnMut(&SubmissionCheckpoint) -> Result<(), E>,
+    ) -> Result<
+        SubmissionOutcome<SubmittedActivityResult<immutable_activity::CreateTvcQuorumKeyResult>>,
+        ReceiptCreationError<E>,
+    > {
+        let request =
+            self.create_tvc_quorum_key_request(organization_id.to_string(), timestamp_ms, params);
+        self.process_activity_with_receipt(
+            &request,
+            "/public/v1/submit/create_tvc_quorum_key".to_string(),
+            organization_id,
+            SubmissionKind::CreateTvcQuorumKey,
+            save,
+        )
+        .await?
+        .try_map_completed(|receipt| {
+            SubmittedActivityResult::from_receipt(receipt, Self::parse_create_tvc_quorum_key_result)
+        })
+        .map_err(ReceiptCreationError::Client)
     }
 }

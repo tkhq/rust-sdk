@@ -7,6 +7,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.23.0](https://github.com/tkhq/rust-sdk/compare/turnkey_client-v0.22.0...turnkey_client-v0.23.0) - 2026-12-09
+
+### ⚠ Breaking changes
+
+- MSRV is now 1.97.
+- `export_secret` returns `Vec<Zeroizing<String>>`.
+- `QuorumPublicKey` and `TurnkeyClientError::EnclaveEncrypt` use `turnkey_enclave_encrypt` 0.23 types.
+
+### Added
+
+- Introduce ML-KEM into `enclave_encrypt` ([#365](https://github.com/tkhq/rust-sdk/pull/365))
+
+### Changed
+
+- Bump qos crates to 0.17.0 and move the workspace to p256 0.14 ([#367](https://github.com/tkhq/rust-sdk/pull/367))
+
+## [0.22.0](https://github.com/tkhq/rust-sdk/compare/turnkey_client-v0.21.0...turnkey_client-v0.22.0) - 2026-12-07
+
+### Other
+
+- *(tvc)* sync protos 12.4.26
+
+## [0.21.0](https://github.com/tkhq/rust-sdk/compare/turnkey_client-v0.20.0...turnkey_client-v0.21.0) - 2026-12-01
+
+### Breaking changes
+
+- Update exhaustive matches on `TurnkeyClientError` to handle three new variants:
+  `InvalidReceiptStamp`, `InvalidSubmissionActivity`, and `SubmissionFailed`.
+
+### Added
+
+- *(client)* support resumable TVC submission receipts
+- *(client)* return request receipts for TVC creation
+
+### Fixed
+
+- *(client)* return the original checkpoint save error with recovery state
+
+### Other
+
+- *(client)* rm table tests from Rust code
+- *(client)* address TVC receipt review feedback
+- *(client)* cover receipt binding, retries and compatibility
+
+## [0.20.0](https://github.com/tkhq/rust-sdk/compare/turnkey_client-v0.19.0...turnkey_client-v0.20.0) - 2026-11-19
+
+### Fixed
+
+- *(client)* use standard JSON for absent proof fields
+
+### Other
+
+- *(client)* sync TKMS protocol definitions for TVC-572
+
+### Changed
+
+- **Breaking generated Rust API:** import request-bound TVC proof schema from the
+  frozen producer. `AppProofPayload` gains optional `request_context`, its oneof
+  gains `TvcQuorumKeyCreateProof`, and `AppProofType` gains `TvcQuorumKeyCreate`.
+  Exhaustive struct literals and enum matches must be updated. The request
+  context and boot endorsement accept missing and null JSON fields and
+  serialize absent values as null. Release/semver treatment must account for
+  these source breaks before publication.
+
+## [0.19.0](https://github.com/tkhq/rust-sdk/compare/turnkey_client-v0.18.0...turnkey_client-v0.19.0) - 2026-11-18
+
+### Other
+
+- Import secrets with enclave_encrypt_v2 only.
+
 ## [0.17.1](https://github.com/tkhq/rust-sdk/compare/turnkey_client-v0.17.0...turnkey_client-v0.17.1) - 2026-10-30
 
 ### Other

@@ -328,7 +328,7 @@ mod tests {
     use crate::jwks::VerificationKey;
     use p256::ecdsa::SigningKey;
     use p256::ecdsa::signature::Signer;
-    use rand_core::OsRng;
+    use p256::elliptic_curve::Generate as _;
     use serde_json::json;
 
     const TYP: &str = "application/example+jwt";
@@ -341,8 +341,8 @@ mod tests {
 
     impl Key {
         fn new() -> Self {
-            let signing = SigningKey::random(&mut OsRng);
-            let point = signing.verifying_key().to_encoded_point(false);
+            let signing = SigningKey::generate();
+            let point = signing.verifying_key().to_sec1_point(false);
             let (Some(x), Some(y)) = (point.x(), point.y()) else {
                 panic!("an uncompressed point has both coordinates");
             };

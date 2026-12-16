@@ -1,7 +1,8 @@
 [package]
 name = "turnkey_proofs"
-version = "0.18.0"
+version = "0.24.0"
 edition = "2024"
+rust-version.workspace = true
 license = "Apache-2.0"
 description = "Utilities to parse and verify Turnkey secure enclave proofs"
 repository = "https://github.com/tkhq/rust-sdk"
@@ -32,10 +33,18 @@ x509-parser.workspace = true
 hex.workspace = true
 qos_core.workspace = true
 qos_nsm.workspace = true
+qos_p256.workspace = true
 turnkey_client.workspace = true
+turnkey_enclave_encrypt.workspace = true
 turnkey_api_key_stamper.workspace = true
 
+thiserror.workspace = true
+uuid.workspace = true
+
 [dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+wiremock.workspace = true
+
 hex.workspace = true
 hex-literal.workspace = true
 rand.workspace = true

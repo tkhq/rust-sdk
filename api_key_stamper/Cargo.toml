@@ -1,24 +1,28 @@
 [package]
 name = "turnkey_api_key_stamper"
-version = "0.18.0"
+version = "0.24.0"
 edition = "2024"
+rust-version.workspace = true
 license = "Apache-2.0"
-description = "Generate signatures over Turnkey API requests using a P-256 key."
+description = "Generate signatures over Turnkey API requests using P-256, secp256k1, or ML-DSA-44 keys."
 readme = "README.md"
 repository = "https://github.com/tkhq/rust-sdk"
 documentation = "https://docs.rs/turnkey_api_key_stamper"
-keywords = ["turnkey", "api-key", "stamp", "signature", "p256"]
+keywords = ["turnkey", "api-key", "stamp", "p256", "ml-dsa"]
 categories = ["cryptography", "authentication", "api-bindings"]
 
 [dependencies]
 base64.workspace = true
 hex.workspace = true
-p256.workspace = true
+p256 = { workspace = true, features = ["getrandom"] }
 k256.workspace = true
+ml-dsa = { workspace = true, features = ["alloc", "getrandom", "zeroize"] }
 rand_core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
+zeroize = { workspace = true, features = ["alloc"] }
 
 [dev-dependencies]
 tempfile.workspace = true

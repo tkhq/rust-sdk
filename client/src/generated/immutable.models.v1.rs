@@ -349,6 +349,50 @@ pub struct IngressTargetKeyPayloadV1 {
     pub target_public_key: ::prost::alloc::string::String,
 }
 #[derive(Debug)]
+#[serde_with::serde_as]
+/// Signed, purpose-bound ingress target issued by an Enclave application.
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct IngressTargetKeyPayloadV2 {
+    pub ingress_target_key_id: ::prost::alloc::string::String,
+    pub organization_id: ::prost::alloc::string::String,
+    pub purpose: EncryptedIngressPurpose,
+    pub enclave_application: EnclaveApplication,
+    pub quorum_public_key: ::prost::alloc::string::String,
+    #[serde(default)]
+    pub purpose_binding: ::prost::alloc::vec::Vec<u8>,
+    pub enclave_target_message: ::prost::alloc::string::String,
+    #[serde(default)]
+    pub ciphertext: ::prost::alloc::vec::Vec<u8>,
+    pub encryption_suite: TransportEncryptionSuite,
+    pub at_rest_encryption_suite: AtRestEncryptionSuite,
+    #[serde(default)]
+    #[serde_as(as = "serde_with::DisplayFromStr")]
+    pub created_at_unix_ms: u64,
+    #[serde(default)]
+    #[serde_as(as = "serde_with::DisplayFromStr")]
+    pub expires_at_unix_ms: u64,
+    #[serde(default)]
+    pub derivation_salt: ::prost::alloc::vec::Vec<u8>,
+    #[serde(default)]
+    pub nonce: ::prost::alloc::vec::Vec<u8>,
+    pub target_public_key: ::prost::alloc::string::String,
+    #[serde(default)]
+    pub version: u32,
+}
+#[derive(Debug)]
+/// Quorum signature over IngressTargetKeyPayloadV2.
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[derive(Clone, PartialEq)]
+pub struct SignedIngressTargetKeyV2 {
+    #[serde(default)]
+    pub payload: ::core::option::Option<IngressTargetKeyPayloadV2>,
+    #[serde(default)]
+    pub signature: ::core::option::Option<Signature>,
+}
+#[derive(Debug)]
 /// Type to represent arbitrary key-value pairs evaluated in the policy engine.
 #[derive(::serde::Serialize, ::serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -412,10 +456,25 @@ pub enum SignatureScheme {
     TkAttestedP256 = 7,
     /// Scheme used by enclave applications when the public key is only the SEC1 uncompressed signing
     /// half of the quorum key (e.g. external signer proofs), not the combined encryption+signing key.
-    /// The message is the hex-encoded borsh serialization of the signed payload, and the signature is
-    /// an ECDSA-P256-SHA256 signature over those bytes
+    /// The message is the hex-encoded signed payload bytes (protobuf for external signer proofs),
+    /// and the signature is an ECDSA-P256-SHA256 signature over those bytes.
     #[serde(rename = "SIGNATURE_SCHEME_TK_QUORUM_P256_SIGNING_KEY")]
     TkQuorumP256SigningKey = 8,
+    /// ECDSA-P256-SHA256 with ASN.1 DER signatures, hex-encoded in Signature.signature.
+    /// Signature.message is hex of the exact blob bytes; public_key is hex SEC1.
+    /// The signed input is a per-type domain prefix followed by the blob bytes.
+    /// The verifier supplies the expected prefix. A new blob type gets a new prefix, not a new scheme.
+    /// First blob type: external signer key records use "TURNKEY_EXTERNAL_SIGNER_KEY_RECORD_V1\n".
+    /// External signer task results use "TURNKEY_EXTERNAL_SIGNER_TASK_RESULT_V1\n".
+    #[serde(rename = "SIGNATURE_SCHEME_TK_SIGNED_BLOB_P256")]
+    TkSignedBlobP256 = 9,
+    /// Scheme used for Turnkey's public API: FIPS 204 ML-DSA-44 (pure, empty context) over the request body.
+    /// public_key is the key ID (SHA-256 of the full public key, hex-encoded), and `signature` is base64url encoded.
+    #[serde(rename = "SIGNATURE_SCHEME_TK_API_ML_DSA_44")]
+    TkApiMlDsa44 = 10,
+    /// Same as used for public api but meant for external 3rd party signers
+    #[serde(rename = "SIGNATURE_SCHEME_EXTERNAL_SIGNER_P256")]
+    ExternalSignerP256 = 11,
 }
 impl SignatureScheme {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -433,6 +492,9 @@ impl SignatureScheme {
             Self::TkApiSecp256k1Eip191 => "SIGNATURE_SCHEME_TK_API_SECP256K1_EIP191",
             Self::TkAttestedP256 => "SIGNATURE_SCHEME_TK_ATTESTED_P256",
             Self::TkQuorumP256SigningKey => "SIGNATURE_SCHEME_TK_QUORUM_P256_SIGNING_KEY",
+            Self::TkSignedBlobP256 => "SIGNATURE_SCHEME_TK_SIGNED_BLOB_P256",
+            Self::TkApiMlDsa44 => "SIGNATURE_SCHEME_TK_API_ML_DSA_44",
+            Self::ExternalSignerP256 => "SIGNATURE_SCHEME_EXTERNAL_SIGNER_P256",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -451,6 +513,9 @@ impl SignatureScheme {
             "SIGNATURE_SCHEME_TK_QUORUM_P256_SIGNING_KEY" => {
                 Some(Self::TkQuorumP256SigningKey)
             }
+            "SIGNATURE_SCHEME_TK_SIGNED_BLOB_P256" => Some(Self::TkSignedBlobP256),
+            "SIGNATURE_SCHEME_TK_API_ML_DSA_44" => Some(Self::TkApiMlDsa44),
+            "SIGNATURE_SCHEME_EXTERNAL_SIGNER_P256" => Some(Self::ExternalSignerP256),
             _ => None,
         }
     }
@@ -512,6 +577,8 @@ pub enum AtRestResourceType {
     IngressTargetKeyPayloadV1 = 1,
     #[serde(rename = "AT_REST_RESOURCE_TYPE_SECRET_PAYLOAD_V1")]
     SecretPayloadV1 = 2,
+    #[serde(rename = "AT_REST_RESOURCE_TYPE_INGRESS_TARGET_KEY_PAYLOAD_V2")]
+    IngressTargetKeyPayloadV2 = 3,
 }
 impl AtRestResourceType {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -525,6 +592,9 @@ impl AtRestResourceType {
                 "AT_REST_RESOURCE_TYPE_INGRESS_TARGET_KEY_PAYLOAD_V1"
             }
             Self::SecretPayloadV1 => "AT_REST_RESOURCE_TYPE_SECRET_PAYLOAD_V1",
+            Self::IngressTargetKeyPayloadV2 => {
+                "AT_REST_RESOURCE_TYPE_INGRESS_TARGET_KEY_PAYLOAD_V2"
+            }
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -535,6 +605,81 @@ impl AtRestResourceType {
                 Some(Self::IngressTargetKeyPayloadV1)
             }
             "AT_REST_RESOURCE_TYPE_SECRET_PAYLOAD_V1" => Some(Self::SecretPayloadV1),
+            "AT_REST_RESOURCE_TYPE_INGRESS_TARGET_KEY_PAYLOAD_V2" => {
+                Some(Self::IngressTargetKeyPayloadV2)
+            }
+            _ => None,
+        }
+    }
+}
+/// Identifies the Enclave application whose quorum-key domain issued an ingress target.
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum EnclaveApplication {
+    #[serde(rename = "ENCLAVE_APPLICATION_UNSPECIFIED")]
+    Unspecified = 0,
+    #[serde(rename = "ENCLAVE_APPLICATION_SIGNER")]
+    Signer = 1,
+    #[serde(rename = "ENCLAVE_APPLICATION_TLS_FETCHER")]
+    TlsFetcher = 2,
+    #[serde(rename = "ENCLAVE_APPLICATION_UMP")]
+    Ump = 3,
+}
+impl EnclaveApplication {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "ENCLAVE_APPLICATION_UNSPECIFIED",
+            Self::Signer => "ENCLAVE_APPLICATION_SIGNER",
+            Self::TlsFetcher => "ENCLAVE_APPLICATION_TLS_FETCHER",
+            Self::Ump => "ENCLAVE_APPLICATION_UMP",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "ENCLAVE_APPLICATION_UNSPECIFIED" => Some(Self::Unspecified),
+            "ENCLAVE_APPLICATION_SIGNER" => Some(Self::Signer),
+            "ENCLAVE_APPLICATION_TLS_FETCHER" => Some(Self::TlsFetcher),
+            "ENCLAVE_APPLICATION_UMP" => Some(Self::Ump),
+            _ => None,
+        }
+    }
+}
+/// Restricts an ingress target to one consuming flow.
+#[derive(::serde::Serialize, ::serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum EncryptedIngressPurpose {
+    #[serde(rename = "ENCRYPTED_INGRESS_PURPOSE_UNSPECIFIED")]
+    Unspecified = 0,
+    #[serde(rename = "ENCRYPTED_INGRESS_PURPOSE_OAUTH2_AUTHENTICATE")]
+    Oauth2Authenticate = 1,
+    #[serde(rename = "ENCRYPTED_INGRESS_PURPOSE_IMPORT_SECRETS")]
+    ImportSecrets = 2,
+}
+impl EncryptedIngressPurpose {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "ENCRYPTED_INGRESS_PURPOSE_UNSPECIFIED",
+            Self::Oauth2Authenticate => "ENCRYPTED_INGRESS_PURPOSE_OAUTH2_AUTHENTICATE",
+            Self::ImportSecrets => "ENCRYPTED_INGRESS_PURPOSE_IMPORT_SECRETS",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "ENCRYPTED_INGRESS_PURPOSE_UNSPECIFIED" => Some(Self::Unspecified),
+            "ENCRYPTED_INGRESS_PURPOSE_OAUTH2_AUTHENTICATE" => {
+                Some(Self::Oauth2Authenticate)
+            }
+            "ENCRYPTED_INGRESS_PURPOSE_IMPORT_SECRETS" => Some(Self::ImportSecrets),
             _ => None,
         }
     }
@@ -558,7 +703,7 @@ pub enum TransportEncryptionSuite {
     #[serde(rename = "TRANSPORT_ENCRYPTION_SUITE_ENCLAVE_ENCRYPT_V1")]
     EnclaveEncryptV1 = 1,
     /// Same as TRANSPORT_ENCRYPTION_SUITE_ENCLAVE_ENCRYPT_V1, with a purpose binding of the
-    /// request fields appended to the HPKE AAD.
+    /// request fields appended to the HPKE AAD. See src/rust/secret/SPEC.md (ingress_aad_v2).
     #[serde(rename = "TRANSPORT_ENCRYPTION_SUITE_ENCLAVE_ENCRYPT_V2")]
     EnclaveEncryptV2 = 2,
 }

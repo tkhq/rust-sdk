@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.23.0](https://github.com/tkhq/rust-sdk/compare/tvc-v0.22.0...tvc-v0.23.0) - 2026-12-09
+
+### ⚠ Breaking changes
+
+- MSRV is now 1.97.
+
+### Changed
+
+- Bump qos crates to 0.17.0 and move the workspace to p256 0.14 ([#367](https://github.com/tkhq/rust-sdk/pull/367))
+
+## [0.22.0](https://github.com/tkhq/rust-sdk/compare/tvc-v0.21.0...tvc-v0.22.0) - 2026-12-07
+
+### Other
+
+- *(tvc)* display expected static IPs
+- *(tvc)* move hosted key notes into their own section
+
+## [0.21.0](https://github.com/tkhq/rust-sdk/compare/tvc-v0.20.0...tvc-v0.21.0) - 2026-12-01
+
+### Added
+
+- *(tvc)* add optional verbose proof presentation
+- *(tvc)* verify-result subcommand on hosted operator and quorum key creation
+- *(client)* support resumable TVC submission receipts
+- *(client)* return request receipts for TVC creation
+
+### Fixed
+
+- *(client)* return the original checkpoint save error with recovery state
+
+### Other
+
+- *(proofs)* address PR comments
+- *(client)* rm table tests from Rust code
+- *(client)* address TVC receipt review feedback
+
+### Added
+
+- Hosted creation and `verify-result` accept `--verbose-proofs` to explain proof checks in human output.
+  When verification is skipped, both commands warn before displaying the activity result.
+
+### Changed
+
+- **Breaking:** By default, TVC verifies that the Signer produced the returned hosted operator
+  or quorum public keys for your exact creation request before accepting them.
+- Hosted creation and `verify-result` accept `--dangerous-skip-verification`
+  for explicitly unverified results. With just the activity ID and this flag,
+  `verify-result` can recover the API result after a local receipt is lost.
+
 ## [0.18.0](https://github.com/tkhq/rust-sdk/compare/tvc-v0.17.2...tvc-v0.18.0) - 2026-11-11
 
 ### Added
