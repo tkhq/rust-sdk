@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.25.0](https://github.com/tkhq/rust-sdk/compare/tvc-v0.24.0...tvc-v0.25.0) - 2026-12-17
+
+### Fixed
+
+- *(tvc)* render instance-size error from supported sizes and derive tests from them
+- *(tvc)* name real camelCase config keys in instance-size validation error
+
+### Other
+
+- *(clippy)* enable workspace pedantic lints
+- merge main into am/TVC-656/instance-size-error-keys
+- *(tvc)* tell skill readers to omit instance-size keys for the default size
+- *(tvc)* tie instance-size message test to serialized keys and drop redundant omitted-size test
+- *(tvc)* add no-table-tests rule to AGENTS.md
+
 ## [0.23.0](https://github.com/tkhq/rust-sdk/compare/tvc-v0.22.0...tvc-v0.23.0) - 2026-12-09
 
 ### ⚠ Breaking changes

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.25.0](https://github.com/tkhq/rust-sdk/compare/turnkey_api_key_stamper-v0.24.0...turnkey_api_key_stamper-v0.25.0) - 2026-12-17
+
+### Fixed
+
+- *(api_key_stamper)* zeroize P-256 and secp256k1 private key buffers
+
+### Other
+
+- *(clippy)* enable workspace pedantic lints
+- standardize ApiKeyAlgorithm
+- Add generic ML-DSA and TurnkeyApiKey stamp type
+
 ## [0.23.0](https://github.com/tkhq/rust-sdk/compare/turnkey_api_key_stamper-v0.22.0...turnkey_api_key_stamper-v0.23.0) - 2026-12-09
 
 ### ⚠ Breaking changes
