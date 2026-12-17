@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.24.1](https://github.com/tkhq/rust-sdk/compare/turnkey_client-v0.24.0...turnkey_client-v0.24.1) - 2026-12-17
+
+### Other
+
+- *(clippy)* enable workspace pedantic lints
+- standardize ApiKeyAlgorithm
+- fingerprint ml-dsa-44 stamps
+- Add generic ML-DSA and TurnkeyApiKey stamp type
+- Sync protos and keep ML_DSA_44 serde names
+
 ## [0.23.0](https://github.com/tkhq/rust-sdk/compare/turnkey_client-v0.22.0...turnkey_client-v0.23.0) - 2026-12-09
 
 ### ⚠ Breaking changes
