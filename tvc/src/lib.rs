@@ -5,6 +5,7 @@
     clippy::print_stderr,
     reason = "direct print macros bypass TVC's output protocol; use shell_println!, shell_print!, or shell_eprintln! for presentation output, Shell::emit for structured output, and tracing for diagnostics"
 )]
+#![deny(clippy::mod_module_files)]
 
 pub(crate) mod approvals;
 /// Components of CLI for building with Turnkey Verifiable Cloud.

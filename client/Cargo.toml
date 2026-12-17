@@ -12,6 +12,9 @@ documentation = "https://docs.rs/turnkey_client"
 keywords = ["turnkey", "api", "client", "cryptography"]
 categories = ["api-bindings"]
 
+[lints]
+workspace = true
+
 [dependencies]
 base64.workspace = true
 borsh.workspace = true

@@ -5,7 +5,7 @@ use predicates::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use tempfile::TempDir;
-use tvc::config::turnkey::{Config, OperatorKind, OperatorRecord, OrgConfig};
+use tvc::config::turnkey::{Config, OperatorKind, OperatorRecord, OrgConfig, YubiKeyRegistry};
 
 const NON_INTERACTIVE_ENV: &str = "TVC_NON_INTERACTIVE";
 
@@ -29,7 +29,7 @@ fn write_login_config(
                 extra: toml::Table::new(),
             },
         )]),
-        yubikeys: Default::default(),
+        yubikeys: YubiKeyRegistry::default(),
         last_created_app_id: HashMap::from([("test".to_string(), "app-1".to_string())]),
         last_operator_ids: HashMap::from([("test".to_string(), vec!["operator-1".to_string()])]),
         extra: toml::Table::new(),

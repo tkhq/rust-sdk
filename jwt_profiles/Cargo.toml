@@ -15,6 +15,9 @@ categories = ["cryptography", "authentication", "web-programming::http-server"]
 [package.metadata.docs.rs]
 all-features = true
 
+[lints]
+workspace = true
+
 [features]
 default = ["http-authz"]
 # The http-authz/v1 profile: the verifier and the request binding helpers.

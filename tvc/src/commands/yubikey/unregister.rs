@@ -134,8 +134,8 @@ impl Display for YubiKeyUnregistered {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"YubiKey {} was removed from the local TVC configuration.
-The device was not modified and no organization operator was revoked."#,
+            r"YubiKey {} was removed from the local TVC configuration.
+The device was not modified and no organization operator was revoked.",
             self.serial
         )
     }

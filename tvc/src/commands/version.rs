@@ -16,6 +16,8 @@ impl Display for CliVersion {
     }
 }
 
+/// # Errors
+/// Always returns `Ok`.
 pub fn run() -> anyhow::Result<Outcome> {
     Ok(Outcome::Version(CliVersion {
         version: env!("CARGO_PKG_VERSION"),

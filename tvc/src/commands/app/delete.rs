@@ -23,6 +23,9 @@ pub struct Args {
 }
 
 /// Run the app delete command.
+///
+/// # Errors
+/// Returns an error if authentication or deletion fails, or if the clock is before the Unix epoch.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     let auth = build_client(&config).await?;
@@ -74,12 +77,12 @@ impl Display for AppDeleted {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"App delete accepted.
+            r"App delete accepted.
 App and deployments marked for deletion.
 
 App ID: {}
 Activity ID: {}
-Activity Status: {}"#,
+Activity Status: {}",
             self.app_id,
             self.activity_id,
             self.activity_status.as_str_name()

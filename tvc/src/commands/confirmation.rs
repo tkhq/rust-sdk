@@ -9,6 +9,8 @@ use std::io::{BufRead, Write};
 
 const CANCELLED: &str = "operation cancelled by user";
 
+/// # Errors
+/// Returns an error if the user declines, input ends, or reading or writing the prompt fails.
 pub fn confirm_yes_no(prompt: &str) -> Result<()> {
     let stdin = std::io::stdin();
     let mut stdin = stdin.lock();
@@ -18,6 +20,9 @@ pub fn confirm_yes_no(prompt: &str) -> Result<()> {
     confirm_yes_no_with_io(prompt, &mut stdin, &mut stdout)
 }
 
+/// # Errors
+/// Returns an error if the input differs from the expected text, ends, or cannot be read, or if
+/// writing the prompt fails.
 pub fn confirm_typed(prompt: &str, expected: &str) -> Result<()> {
     let stdin = std::io::stdin();
     let mut stdin = stdin.lock();

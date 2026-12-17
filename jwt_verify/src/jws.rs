@@ -413,6 +413,13 @@ mod tests {
 
     #[test]
     fn claims_must_be_a_strict_object() {
+        #[derive(Debug, Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Outer {
+            #[serde(deserialize_with = "object")]
+            inner: Claims,
+        }
+
         let k = Key::new();
         let claims = |payload: &str| {
             verify(&k.sign(&k.header().to_string(), payload), &RULES, &k)
@@ -442,12 +449,6 @@ mod tests {
             Err(Error::BadClaim(_))
         ));
 
-        #[derive(Debug, Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct Outer {
-            #[serde(deserialize_with = "object")]
-            inner: Claims,
-        }
         let nested = |payload: &str| {
             verify(&k.sign(&k.header().to_string(), payload), &RULES, &k)
                 .unwrap()

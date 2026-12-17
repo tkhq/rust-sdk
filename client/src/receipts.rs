@@ -596,6 +596,11 @@ impl<S: Stamp> TurnkeyClient<S> {
     ///
     /// A candidate ID overrides the untrusted saved hint. The returned receipt and
     /// proofs remain unverified. Persist updated hints from Pending outcomes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error with the checkpoint if no valid activity ID is
+    /// available, the lookup fails, or the response is invalid or failed.
     pub async fn resume_submission(
         &self,
         checkpoint: SubmissionCheckpoint,
@@ -709,7 +714,7 @@ mod tests {
         fn completed(self) -> T {
             match self {
                 Self::Completed(value) => value,
-                other => panic!("expected completion, got {other:?}"),
+                Self::Pending { .. } => panic!("expected completion, got {self:?}"),
             }
         }
     }
@@ -1557,7 +1562,7 @@ mod tests {
         Mock::given(path("/submit"))
             .respond_with(move |_: &Request| {
                 signal.notify_one();
-                completed().set_delay(Duration::from_secs(60))
+                completed().set_delay(Duration::from_mins(1))
             })
             .expect(1)
             .mount(&server)
@@ -1696,28 +1701,28 @@ mod tests {
         assert_wire_stamp_matches_digest_vector("captured-2");
     }
 
-    fn stamp_header(value: Value) -> StampHeader {
+    fn stamp_header(value: &Value) -> StampHeader {
         StampHeader {
             name: "x-sTaMp".into(),
-            value: BASE64_URL_SAFE_NO_PAD.encode(serde_json::to_vec(&value).unwrap()),
+            value: BASE64_URL_SAFE_NO_PAD.encode(serde_json::to_vec(value).unwrap()),
         }
     }
 
     #[test]
     fn fingerprint_rejects_empty_stamp_json() {
-        let stamp = stamp_header(json!({}));
+        let stamp = stamp_header(&json!({}));
         assert!(RequestFingerprint::from_stamp(&stamp, "").is_err());
     }
 
     #[test]
     fn fingerprint_rejects_unsupported_stamp_scheme() {
-        let stamp = stamp_header(json!({"scheme":"OTHER","publicKey":"00","signature":"00"}));
+        let stamp = stamp_header(&json!({"scheme":"OTHER","publicKey":"00","signature":"00"}));
         assert!(RequestFingerprint::from_stamp(&stamp, "").is_err());
     }
 
     #[test]
     fn fingerprint_rejects_null_stamp_scheme() {
-        let stamp = stamp_header(json!({"scheme":null,"publicKey":"00","signature":"00"}));
+        let stamp = stamp_header(&json!({"scheme":null,"publicKey":"00","signature":"00"}));
         assert!(RequestFingerprint::from_stamp(&stamp, "").is_err());
     }
 

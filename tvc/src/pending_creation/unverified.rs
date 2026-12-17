@@ -145,13 +145,13 @@ impl Display for UnverifiedOperatorResult {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Unverified hosted operator result. No operator was saved.
+            r"Unverified hosted operator result. No operator was saved.
 Activity ID: {}
 Operator ID: {}
 Wallet ID: {}
 Encryption public key: {}
 Signing public key: {}
-Composite public key: {}"#,
+Composite public key: {}",
             TerminalText(&self.activity_id).single_line(),
             self.operator_id,
             self.wallet_id,
@@ -180,11 +180,11 @@ impl Display for UnverifiedQuorumKeyResult {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Unverified quorum key result.
+            r"Unverified quorum key result.
 Activity ID: {}
 Quorum Key ID: {}
 Quorum Public Key: {}
-Share IDs: {}"#,
+Share IDs: {}",
             TerminalText(&self.activity_id).single_line(),
             self.quorum_key_id,
             self.quorum_public_key,
@@ -231,8 +231,8 @@ impl Display for UnverifiedCreationPending {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Creation is pending ({}). No keys are available.
-Look up the unverified result with: {} {} --dangerous-skip-verification"#,
+            r"Creation is pending ({}). No keys are available.
+Look up the unverified result with: {} {} --dangerous-skip-verification",
             self.status,
             self.kind.verify_result_command(),
             activity_id_argument(self.activity_id.as_deref())
@@ -251,7 +251,7 @@ mod tests {
     const QUORUM_ID: Uuid = Uuid::from_u128(1);
     const ORG: Uuid = Uuid::from_u128(2);
 
-    fn quorum(status: ActivityStatus, result: Value) -> Result<Outcome> {
+    fn quorum(status: ActivityStatus, result: &Value) -> Result<Outcome> {
         let activity = serde_json::from_value(json!({
             "id": ACTIVITY_ID,
             "organizationId": ORG,
@@ -264,7 +264,7 @@ mod tests {
         super::result(activity, CreationKind::QuorumKey, ORG, ACTIVITY_ID)
     }
 
-    fn quorum_result(key: String, share_ids: Value) -> Value {
+    fn quorum_result(key: &str, share_ids: &Value) -> Value {
         json!({"createTvcQuorumKeyResult": {
             "quorumKeyId": QUORUM_ID, "quorumPublicKey": key, "shareIds": share_ids
         }})
@@ -272,8 +272,8 @@ mod tests {
 
     fn assert_pending(status: ActivityStatus, expected: &str) {
         let key = hex::encode(QuorumPublicKey::dev_signer().as_ref());
-        let result = quorum_result(key, json!([Uuid::from_u128(3), Uuid::from_u128(4)]));
-        let outcome = quorum(status, result).unwrap();
+        let result = quorum_result(&key, &json!([Uuid::from_u128(3), Uuid::from_u128(4)]));
+        let outcome = quorum(status, &result).unwrap();
         assert_eq!(
             serde_json::to_value(&outcome).unwrap(),
             json!({
@@ -286,8 +286,8 @@ mod tests {
         assert_eq!(
             outcome.to_string(),
             format!(
-                r#"Creation is pending ({expected}). No keys are available.
-Look up the unverified result with: tvc keys create-quorum-key verify-result --activity-id {ACTIVITY_ID} --dangerous-skip-verification"#
+                r"Creation is pending ({expected}). No keys are available.
+Look up the unverified result with: tvc keys create-quorum-key verify-result --activity-id {ACTIVITY_ID} --dangerous-skip-verification"
             )
         );
     }
@@ -317,12 +317,12 @@ Look up the unverified result with: tvc keys create-quorum-key verify-result --a
 
     #[test]
     fn rejected_activity_returns_an_error() {
-        assert!(quorum(ActivityStatus::Rejected, Value::Null).is_err());
+        assert!(quorum(ActivityStatus::Rejected, &Value::Null).is_err());
     }
 
     #[test]
     fn unspecified_status_returns_an_error() {
-        assert!(quorum(ActivityStatus::Unspecified, Value::Null).is_err());
+        assert!(quorum(ActivityStatus::Unspecified, &Value::Null).is_err());
     }
 
     #[test]
@@ -330,24 +330,24 @@ Look up the unverified result with: tvc keys create-quorum-key verify-result --a
         let result = json!({"createTvcOperatorResult": {
             "walletId": "", "operatorId": "", "encryptPublicKey": "", "signPublicKey": ""
         }});
-        assert!(quorum(ActivityStatus::Completed, result).is_err());
+        assert!(quorum(ActivityStatus::Completed, &result).is_err());
     }
 
     #[test]
     fn invalid_composite_point_fails_before_display() {
         let result = quorum_result(
-            "00".repeat(130),
-            json!([Uuid::from_u128(3), Uuid::from_u128(4)]),
+            &"00".repeat(130),
+            &json!([Uuid::from_u128(3), Uuid::from_u128(4)]),
         );
-        let error = quorum(ActivityStatus::Completed, result).err().unwrap();
+        let error = quorum(ActivityStatus::Completed, &result).err().unwrap();
         assert_eq!(error.to_string(), "invalid quorum encryption public key");
     }
 
     #[test]
     fn invalid_share_id_fails_before_display() {
         let key = hex::encode(QuorumPublicKey::dev_signer().as_ref());
-        let result = quorum_result(key, json!([Uuid::from_u128(3), "bad"]));
-        let error = quorum(ActivityStatus::Completed, result).err().unwrap();
+        let result = quorum_result(&key, &json!([Uuid::from_u128(3), "bad"]));
+        let error = quorum(ActivityStatus::Completed, &result).err().unwrap();
         assert_eq!(error.to_string(), "invalid quorum share ID");
     }
 }

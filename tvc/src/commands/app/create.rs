@@ -66,6 +66,9 @@ struct Overrides {
     enable_static_egress_ips: bool,
 }
 
+/// # Errors
+/// Returns an error if input resolution, configuration validation, app creation, terminal
+/// output, or saving the local configuration fails. The app can already exist if saving fails.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: turnkey::Config) -> Result<Outcome> {
     let app_config = if ctx.is_non_interactive() {
@@ -76,7 +79,7 @@ pub async fn run(ctx: &mut StdCtx, args: Args, config: turnkey::Config) -> Resul
 
     let mut app_config = apply_overrides(app_config, &args.overrides);
     if let Err(errors) = app_config.validate() {
-        return Err(invalid_app_config_error(&args.config_file, errors));
+        return Err(invalid_app_config_error(&args.config_file, &errors));
     }
 
     // Reuse a known operator only when its key proves it is the identity the
@@ -203,7 +206,7 @@ async fn build_app_config_interactive(
         match app_config.validate() {
             Ok(()) => break,
             Err(errors) if errors.has_non_placeholder_error() => {
-                return Err(invalid_app_config_error(&args.config_file, errors));
+                return Err(invalid_app_config_error(&args.config_file, &errors));
             }
             _ => {
                 changed = true;
@@ -225,7 +228,7 @@ async fn build_app_config_non_interactive(args: &Args) -> Result<AppConfig> {
     let config = parse_app_config(&bytes, &args.config_file)?;
 
     if let Err(errors) = config.validate() {
-        return Err(invalid_app_config_error(&args.config_file, errors));
+        return Err(invalid_app_config_error(&args.config_file, &errors));
     }
 
     Ok(config)
@@ -242,7 +245,7 @@ fn parse_app_config(content: &str, path: &Path) -> Result<AppConfig> {
         .with_context(|| format!("failed to parse config file: {}", path.display()))
 }
 
-fn invalid_app_config_error(path: &Path, errors: AppConfigValidationErrors) -> anyhow::Error {
+fn invalid_app_config_error(path: &Path, errors: &AppConfigValidationErrors) -> anyhow::Error {
     anyhow!("invalid config file: {}: {}", path.display(), errors)
 }
 
@@ -317,14 +320,14 @@ impl Display for AppCreated {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 App created successfully!
 
 App ID: {}
 Name: {}
 Region: {}
 Static Egress IPs: {}
-Manifest Set ID: {}"#,
+Manifest Set ID: {}",
             self.app_id,
             self.name,
             self.region,
@@ -342,10 +345,10 @@ Manifest Set ID: {}"#,
 
         write!(
             f,
-            r#"
+            r"
 Config: {}
 
-Use one of the Manifest Set Operator IDs above with `tvc deploy approve --operator-id`"#,
+Use one of the Manifest Set Operator IDs above with `tvc deploy approve --operator-id`",
             self.config_path
         )
     }
@@ -760,7 +763,7 @@ mod tests {
         );
     }
 
-    /// No manifest_set_params (e.g. reusing a whole set via manifestSetId) -> nothing to do.
+    /// No `manifest_set_params` (e.g. reusing a whole set via manifestSetId) -> nothing to do.
     #[test]
     fn decide_reuse_keeps_config_without_manifest_params() {
         assert_eq!(

@@ -186,7 +186,7 @@ impl ProvisionBundle {
             unsafe_attestation_doc
                 .public_key
                 .as_ref()
-                .map(|public_key| public_key.as_ref()),
+                .map(AsRef::as_ref),
         )?;
 
         if attested_public_key != bundled_public_key.to_bytes() {
@@ -507,10 +507,7 @@ mod tests {
         let attestation_doc =
             qos_nsm::nitro::unsafe_attestation_doc_from_der(&attestation_document).unwrap();
         let valid_ephemeral_key = extract_ephemeral_public_key_bytes(
-            attestation_doc
-                .public_key
-                .as_ref()
-                .map(|public_key| public_key.as_ref()),
+            attestation_doc.public_key.as_ref().map(AsRef::as_ref),
         )
         .unwrap();
         let mut bundle = ProvisionBundle::new(
@@ -523,11 +520,10 @@ mod tests {
         bundle.ephemeral_public_key_hex =
             hex::encode(P256Pair::generate().unwrap().public_key().to_bytes());
 
-        let err = match bundle
+        let Err(err) = bundle
             .ephemeral_public_key_with_validation_time(false, Some(fixture.validation_time_secs))
-        {
-            Ok(_) => panic!("mismatched bundle key should be rejected"),
-            Err(err) => err,
+        else {
+            panic!("mismatched bundle key should be rejected")
         };
 
         assert!(
