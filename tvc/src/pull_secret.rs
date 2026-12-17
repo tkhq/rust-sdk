@@ -55,14 +55,10 @@ pub struct PullSecretMeta {
 /// # Errors
 /// Returns an error if the expiry is in the past, the API URL has no supported encryption key, or
 /// serialization or encryption fails.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Keep the existing public signature for pull secret metadata"
-)]
 pub fn encrypt_pivot_pull_secret(
     pull_secret: &RawValue,
     api_base_url: &str,
-    metadata: PullSecretMeta,
+    metadata: &PullSecretMeta,
 ) -> Result<String> {
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
@@ -82,9 +78,12 @@ pub fn encrypt_pivot_pull_secret(
         organization_id,
         expires_at,
     } = metadata;
-    if expires_at <= Utc::now() {
+    if *expires_at <= Utc::now() {
         anyhow::bail!("pull secret expiry must be in the future");
     }
+
+    let user_id = *user_id;
+    let organization_id = *organization_id;
 
     let envelope = Envelope {
         version: 1,
@@ -139,7 +138,7 @@ mod tests {
         let encrypted = encrypt_pivot_pull_secret(
             serde_json::from_str(fake_pull_secret).unwrap(),
             API_BASE_URL_LOCAL,
-            PullSecretMeta {
+            &PullSecretMeta {
                 user_id: Uuid::from_u128(1),
                 organization_id: Uuid::from_u128(2),
                 expires_at: "2100-01-01T00:00:00Z".parse().unwrap(),
@@ -189,7 +188,7 @@ mod tests {
             serde_json::from_str(r#"{"auths":{"ghcr.io":{"username":"user","password":"pass"}}}"#)
                 .unwrap(),
             API_BASE_URL_LOCAL,
-            PullSecretMeta {
+            &PullSecretMeta {
                 user_id: Uuid::from_u128(1),
                 organization_id: Uuid::from_u128(2),
                 expires_at: "2020-01-01T00:00:00Z".parse().unwrap(),

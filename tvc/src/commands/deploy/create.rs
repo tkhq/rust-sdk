@@ -479,7 +479,7 @@ async fn run_with_resolved_inputs(
             Some(encrypt_pivot_pull_secret(
                 pull_secret,
                 &auth.api_base_url,
-                PullSecretMeta {
+                &PullSecretMeta {
                     user_id,
                     organization_id,
                     expires_at,
