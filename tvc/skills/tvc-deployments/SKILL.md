@@ -139,7 +139,7 @@ If any are missing, **ask before step 2**: `app init` is local, but `app create`
 3. `tvc deploy init --output deploy.json` → set image, digest, path, ports → `tvc deploy create --config-file deploy.json --app-id <APP_ID> --message-format json`. Save `deploymentId`.
 4. `tvc deploy approve --deploy-id <DEPLOY_ID> --operator-id <OPERATOR_ID> --dangerous-skip-interactive --message-format json`, with one of step 2's `manifestSetOperatorIds`. Operators are deduped on public key **plus operator name**, so an id from an earlier app is rejected even when the key matches; the error names the id to pass, so retry with it. A **hosted** operator's id is fixed in the profile, so that retry fails: create the app under the operator name the profile already uses. `quorumReached` is tri-state: `true` poll, `false` more approvals, `null` unknown, poll anyway.
 5. Poll `tvc deploy get-status --deploy-id <DEPLOY_ID> --message-format json`. Live means `isTargeted == true` and `replicas.ready == replicas.desired`. The first deployment auto-targets on approval.
-6. **Only if `isTargeted == false`** (an older deployment is live): `tvc app set-live-deploy --deploy-id <DEPLOY_ID> --message-format json`, then poll again.
+6. **Only if `isTargeted == false` with `replicas` present** (an older deployment is live): `tvc app set-live-deploy --deploy-id <DEPLOY_ID> --message-format json` once, then poll again.
 
 Hostname: read `publicDomain` from `tvc app list --message-format json`. It is assigned at `app create`, independent of deployments, normally one hostname but possibly several comma-separated (use the first). **Never construct it or write one out from the app id**, not even as a guess. The patterns exist so you can recognize a value, not produce one: `app-<APP_ID>.app.turnkey.cloud` (`us-east-1`), `app-<APP_ID>.app-sin.turnkey.cloud` (`ap-southeast-1`), something else entirely in dev.
 
@@ -156,7 +156,7 @@ Hostname: read `publicDomain` from `tvc app list --message-format json`. It is a
 
 1. **Always `--message-format json`** in scripts and agents: NDJSON out, no prompts, no hangs.
 2. **`deploy approve` needs `--dangerous-skip-interactive` in JSON mode.** The approval is blind; only approve deployments whose inputs you control, and say so to the human when it matters.
-3. **Liveness is a poll, set-live is conditional.** Poll `get-status` with backoff (5s) and a timeout. Right after approval, `replicas: null`, a 404 `not_found`, or a run of HTTP 500 `api_error`s all mean "not ready yet" (the 500 is a known backend gap for apps with no live deployment). Call `set-live-deploy` only when `isTargeted == false`; on an already-targeted deployment it fails with HTTP 400 "already set as the live deployment".
+3. **Liveness is a poll, set-live is conditional.** Poll `get-status` with backoff (5s) and a timeout. Right after approval, a 404 `not_found` and `replicas: null` both mean "no state yet": keep polling, and do not read `isTargeted` until `replicas` is present (a first deployment reports `isTargeted: false` in that window although it is already the live one). Call `set-live-deploy` only when `isTargeted == false` with `replicas` present, and only once: `isTargeted` takes about 30 seconds to flip afterwards. On a deployment that is already live it fails with HTTP 400 "already set as the live deployment".
 4. **Deletes need explicit human confirmation.** `deploy delete` is reversible with `deploy restore`; `app delete` removes the app and every deployment and is not.
 5. **Branch on `code`, never on `message`.**
 6. **Bound every streaming command.** `debug-logs --poll` runs until killed.
@@ -172,7 +172,6 @@ Inventing these fails with `usage_error`. Each names the `--help` check for your
 - **No `--wait` / phase flag on `deploy get-status`** (check: `tvc deploy get-status --help`). Poll (Rule 3).
 - **No `--version` flag** (check: `tvc --help`). Use `tvc version`.
 - **No command lists supported QOS versions** (check: `tvc deploy --help`). The API endpoint exists (`get_tvc_qos_versions`) but the CLI does not call it. Keep the `qosVersion` that `deploy init` scaffolds; if `deploy create` rejects one, the `api_error` message lists the accepted releases.
-- **`app status` and `deploy get-status` answer HTTP 500 for an app with no live deployment yet.** A backend gap, not an outage: keep polling after approve (observed 25 to 50 seconds of 500s before the first real status), and do not read a 500 from `app status` on a never-deployed app as a failure.
 
 ## Troubleshooting
 

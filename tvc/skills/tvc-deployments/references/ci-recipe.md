@@ -82,22 +82,24 @@ jobs:
       - name: Wait until live (bounded)
         run: |
           ID="${{ steps.create.outputs.deploy_id }}"
+          SWITCHED=false
           deadline=$((SECONDS + 600))
           while [ $SECONDS -lt $deadline ]; do
             LINE=$(tvc deploy get-status --deploy-id "$ID" --message-format json || true)
             echo "$LINE"
-            REASON=$(echo "$LINE" | jq -r '.reason // empty')
-            if [ "$REASON" = "deployment_runtime_status" ]; then
+            # not_found and replicas: null right after approval both mean "no state yet": keep polling
+            HAS_STATE=$(echo "$LINE" | jq -r '.reason == "deployment_runtime_status" and .replicas != null')
+            if [ "$HAS_STATE" = "true" ]; then
               TARGETED=$(echo "$LINE" | jq -r '.isTargeted')
-              READY=$(echo "$LINE" | jq -r '.replicas.ready // 0')
-              DESIRED=$(echo "$LINE" | jq -r '.replicas.desired // -1')
-              if [ "$TARGETED" = "false" ]; then
+              READY=$(echo "$LINE" | jq -r '.replicas.ready')
+              DESIRED=$(echo "$LINE" | jq -r '.replicas.desired')
+              if [ "$TARGETED" = "false" ] && [ "$SWITCHED" = "false" ]; then
                 tvc app set-live-deploy --deploy-id "$ID" --message-format json
-              elif [ "$READY" = "$DESIRED" ] && [ "$READY" != "0" ]; then
+                SWITCHED=true
+              elif [ "$TARGETED" = "true" ] && [ "$READY" = "$DESIRED" ] && [ "$READY" != "0" ]; then
                 echo "live: $READY/$DESIRED replicas"; exit 0
               fi
             fi
-            # not_found, replicas: null, and HTTP 500 api_error right after approval all mean "not ready yet"
             sleep 5
           done
           echo "::error::deployment $ID not live after 10 minutes; see references/failure-diagnosis.md"; exit 1
@@ -116,8 +118,8 @@ jobs:
 - **Pivot digest from the pushed image**, never from a local build artifact. The pull-by-digest before extraction guarantees you hash what you pinned.
 - **Flags instead of `deploy.json`.** `deploy create` accepts every field as a flag or `TVC_*` env var, so CI needs no config file. `healthCheckType` defaults to HTTP on this path; set it in a config file only if you need gRPC.
 - **Approval with an explicit seed.** `TVC_OPERATOR_SEED` is read by `--operator-seed`; `--operator-seed-path` reads the same hex from a file. The CLI matches the seed's public key against the manifest set and posts under the matching operator id, so `--operator-id` is unnecessary. `--dangerous-skip-interactive` is required in JSON mode; the approval is blind, which is acceptable only because the pipeline built the inputs it approves.
-- **Conditional set-live.** The first deployment of an app auto-targets on approval. Later ones report `isTargeted == false` until `app set-live-deploy` runs, which this loop does once it sees that state. Calling set-live on an already-targeted deployment fails with HTTP 400, which the gate avoids.
-- **Bounded wait.** Ten minutes leaves headroom: the verified run took about 5.5 minutes from approval to 3/3 replicas, with the first 45 seconds answering HTTP 500. On timeout, fail the job and leave the deployment in place for diagnosis rather than deleting it.
+- **Conditional set-live, called once.** The first deployment of an app auto-targets on approval, but until the cluster has state for it `get-status` reports `isTargeted: false` with `replicas: null`, and set-live in that window fails with HTTP 400 "already set as the live deployment". The loop therefore reads `isTargeted` only once `replicas` is present. A later deployment reports `isTargeted == false` with real replica counts until `app set-live-deploy` runs. After that call `isTargeted` takes about 30 seconds to flip, and a second call fails with the same HTTP 400, so the loop calls set-live once and keeps polling.
+- **Bounded wait.** Ten minutes leaves headroom: verified runs took between about 65 seconds and 5.5 minutes from approval to 3/3 replicas. On timeout, fail the job and leave the deployment in place for diagnosis rather than deleting it.
 
 ## Variations
 
@@ -132,8 +134,13 @@ The `tvc` steps were run end to end against a TVC dev organization on 2026-11-04
 
 - `app list` worked env-only. `deploy create` from flags alone (including `--pivot-args=--host` style values that start with dashes) returned `deployment_created`.
 - `deploy approve` without a seed failed with `No active organization. Run tvc login first or provide --operator-seed or --operator-seed-path.`, as the recipe says. With `--operator-seed-path` it returned `manifest_approval_posted` with `quorumReached: true` and the operator id the manifest set assigned to that key, without `--operator-id`.
-- `get-status` returned HTTP 500 `api_error` for about 45 seconds after approval, then `isTargeted: true` with 1/3 replicas ready at about 50 seconds, 2/3 at about 2 minutes, and 3/3 at about 5.5 minutes. `set-live-deploy` was never needed, since the first deployment auto-targeted.
+- `get-status` returned HTTP 500 `api_error` for about 45 seconds after approval (the backend has since stopped answering 500 here; see the re-check below), then `isTargeted: true` with 1/3 replicas ready at about 50 seconds, 2/3 at about 2 minutes, and 3/3 at about 5.5 minutes. `set-live-deploy` was never needed, since the first deployment auto-targeted.
 - `publicDomain` from `app list` resolved and `/health` returned 200.
 - The image was an already-public package, so no pull secret was exercised.
 
-The image build step was not part of that run; it is the pattern from `tkhq/tvc-examples` and your toolchain will differ. `app create` under env-only auth failed in that run after creating the app, a tvc 0.17.1 bug that is fixed in this version; app creation is listed under human setup above because it happens once per app.
+The wait step's `get-status` and `set-live-deploy` calls were re-checked by hand against the same dev organization on 2026-12-16 with tvc 0.24.0 and profile auth:
+
+- First deployment of a new app (two runs): `get-status` returned 404 `not_found` for 20 to 35 seconds after approval, then `isTargeted: false` with `replicas: null` for about 20 seconds, then `isTargeted: true`, reaching 3/3 replicas 65 to 75 seconds after approval. No HTTP 500. `set-live-deploy` during the `replicas: null` window failed with HTTP 400 "already set as the live deployment".
+- Second deployment of the same app: `isTargeted: false` with `replicas: null` for about 20 seconds after approval, then real counts up to 3/3 with `isTargeted` still `false`. `set-live-deploy` returned `live_deployment_set`, and `get-status` kept reporting `isTargeted: false` for about 30 seconds before it flipped to `true`. A second `set-live-deploy` then failed with the same HTTP 400.
+
+The image build step was not part of either run; it is the pattern from `tkhq/tvc-examples` and your toolchain will differ. `app create` under env-only auth failed in the 2026-11-04 run after creating the app, a tvc 0.17.1 bug that is fixed in this version (on 2026-12-16 it returned `app_created` with no profile on the machine); app creation is listed under human setup above because it happens once per app.
