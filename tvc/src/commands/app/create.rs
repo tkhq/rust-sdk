@@ -281,7 +281,7 @@ async fn run_with_app_config(
     // only when the active profile is the organization the app is created in.
     // Env auth can run with no profile, or with one logged into another
     // organization.
-    let active_profile_owns_app = config
+    let active_profile_is_auth_org = config
         .active_org_config()
         .is_some_and(|(_, org)| org.id == auth.org_id);
 
@@ -294,7 +294,7 @@ async fn run_with_app_config(
     let app_id = result.result.app_id;
     let operator_ids = result.result.manifest_set_operator_ids;
 
-    if active_profile_owns_app {
+    if active_profile_is_auth_org {
         config.set_last_app_id(&app_id)?;
         config.set_last_operator_ids(&operator_ids)?;
         config.save().await?;
