@@ -28,7 +28,7 @@ impl From<DateTime<Utc>> for Timestamp {
     fn from(value: DateTime<Utc>) -> Self {
         Self {
             seconds: value.timestamp(),
-            nanos: value.timestamp_subsec_nanos() as i32,
+            nanos: value.timestamp_subsec_nanos().cast_signed(),
         }
     }
 }
@@ -77,7 +77,7 @@ mod tests {
     #[test]
     fn serializes_as_rfc3339_string() {
         let ts = Timestamp {
-            seconds: 1478621229,
+            seconds: 1_478_621_229,
             nanos: 500_000_000,
         };
         let encoded = serde_json::to_string(&ts).unwrap();
@@ -92,7 +92,7 @@ mod tests {
             "\"2016-11-08T16:07:09+00:00\"",
         ] {
             let ts: Timestamp = serde_json::from_str(input).unwrap();
-            assert_eq!(ts.seconds, 1478621229, "{input}");
+            assert_eq!(ts.seconds, 1_478_621_229, "{input}");
             assert_eq!(ts.nanos, 0, "{input}");
         }
     }
@@ -100,7 +100,7 @@ mod tests {
     #[test]
     fn roundtrips_with_fractional_seconds() {
         let ts = Timestamp {
-            seconds: 1478621229,
+            seconds: 1_478_621_229,
             nanos: 123_456_789,
         };
         let encoded = serde_json::to_string(&ts).unwrap();

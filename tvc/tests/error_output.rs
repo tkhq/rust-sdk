@@ -136,28 +136,28 @@ fn json_usage_errors_are_single_ndjson_objects_on_stdout() {
     let cases = [
         (
             vec!["deploy", "status", "--message-format", "json"],
-            r#"error: the following required arguments were not provided:
+            r"error: the following required arguments were not provided:
   --deploy-id <DEPLOY_ID>
 
 Usage: tvc deploy status --deploy-id <DEPLOY_ID> --message-format <MESSAGE_FORMAT>
 
-For more information, try '--help'."#,
+For more information, try '--help'.",
         ),
         (
             vec!["app", "list", "--message-format=json", "--bogus-flag"],
-            r#"error: unexpected argument '--bogus-flag' found
+            r"error: unexpected argument '--bogus-flag' found
 
 Usage: tvc app list --message-format <MESSAGE_FORMAT>
 
-For more information, try '--help'."#,
+For more information, try '--help'.",
         ),
         (
             vec!["badcommand", "--message-format", "json"],
-            r#"error: unrecognized subcommand 'badcommand'
+            r"error: unrecognized subcommand 'badcommand'
 
 Usage: tvc [OPTIONS] <COMMAND>
 
-For more information, try '--help'."#,
+For more information, try '--help'.",
         ),
     ];
 
@@ -306,8 +306,8 @@ fn human_and_json_runtime_errors_render_identical_message_text() {
     assert_eq!(
         String::from_utf8(human_output.stderr).unwrap(),
         format!(
-            r#"error: {}
-"#,
+            r"error: {}
+",
             json_message["message"].as_str().unwrap()
         )
     );

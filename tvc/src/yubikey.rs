@@ -293,14 +293,14 @@ impl CertificateSlot {
             .build::<DerSignature>()
             .map_err(|source| DeviceError::BuildCertificate { slot, source })?;
 
-        let signed = certificate
+        let tbs_der = certificate
             .tbs_certificate
             .to_der()
             .map_err(|source| DeviceError::EncodeCertificate { slot, source })?;
         let signature = DerSignature::from_bytes(certificate.signature.raw_bytes())
             .map_err(|source| DeviceError::InvalidCertificateSignature { slot, source })?;
         verifying_key
-            .verify(&signed, &signature)
+            .verify(&tbs_der, &signature)
             .map_err(|source| DeviceError::InvalidCertificateSignature { slot, source })?;
 
         Ok(certificate)

@@ -29,6 +29,10 @@ pub struct Args {
 }
 
 /// Run the deploy status command.
+///
+/// # Errors
+/// Returns an error if authentication fails, required deployment or app data is unavailable, or the
+/// manifest approvals cannot be decoded or validated.
 #[instrument(skip_all)]
 pub async fn run(ctx: &mut StdCtx, args: Args, config: Config) -> anyhow::Result<Outcome> {
     let auth = crate::client::build_client(&config).await?;
@@ -135,13 +139,13 @@ impl Display for DeploymentStatusReport {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"Deployment: {}
+            r"Deployment: {}
 App ID: {}
 {}
 Manifest ID: {}
 QOS Version: {}
 {}
-Debug Mode: {}"#,
+Debug Mode: {}",
             self.deployment_id,
             self.app_id,
             format_egress_enabled(self.egress_enabled),
@@ -154,11 +158,11 @@ Debug Mode: {}"#,
         if let Some(pivot) = &self.pivot_container {
             write!(
                 f,
-                r#"
+                r"
 
 Pivot Container:
   URL: {}
-  Path: {}"#,
+  Path: {}",
                 pivot.url, pivot.path
             )?;
             if !pivot.args.is_empty() {
@@ -241,10 +245,10 @@ mod tests {
         };
 
         let expected = format!(
-            r#"Manifest Approvals: 1/2 valid
+            r"Manifest Approvals: 1/2 valid
   operator-alice ({}): valid
   operator-bob ({}): invalid signature
-Quorum reached: no"#,
+Quorum reached: no",
             test_uuid("op-1"),
             test_uuid("op-2"),
         );

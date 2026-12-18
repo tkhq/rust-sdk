@@ -1,4 +1,4 @@
-# turnkey_api_key_stamper
+# `turnkey_api_key_stamper`
 
 This crate contains structs and utilities to work with Turnkey API keys (P-256, secp256k1, and ML-DSA-44), which [Turnkey](https://docs.turnkey.com/) uses as a primary way of authentication.
 

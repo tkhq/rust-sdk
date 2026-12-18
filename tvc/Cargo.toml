@@ -1,6 +1,6 @@
 [package]
 name = "tvc"
-version = "0.24.0"
+version = "0.25.0"
 edition = "2024"
 rust-version.workspace = true
 license = "Apache-2.0"
@@ -12,8 +12,8 @@ documentation = "https://docs.rs/tvc"
 keywords = ["turnkey", "tvc", "enclaves", "cli"]
 categories = ["command-line-utilities", "cryptography"]
 
-[lints.clippy]
-mod_module_files = "deny"
+[lints]
+workspace = true
 
 [dependencies]
 qos_client = { workspace = true }

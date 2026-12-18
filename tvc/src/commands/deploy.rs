@@ -14,13 +14,13 @@ pub mod provisioning_details;
 pub mod restore;
 pub mod status;
 
-pub(crate) const PORT_GUIDANCE: &str = r#"Port guidance:
+pub(crate) const PORT_GUIDANCE: &str = r"Port guidance:
   publicIngressPort is the port inside your container that receives public app
   traffic.
   healthCheckPort is the port TVC probes to decide whether the deployment is
   healthy.
   Use the same port for both unless your binary exposes health checks on a
-  separate listener. Generated configs default both to 3000."#;
+  separate listener. Generated configs default both to 3000.";
 
 pub(crate) fn format_port_summary(config: &DeployConfig) -> String {
     let public_port = config.public_ingress_port;
@@ -28,17 +28,17 @@ pub(crate) fn format_port_summary(config: &DeployConfig) -> String {
 
     if public_port == health_port {
         return format!(
-            r#"Ports:
+            r"Ports:
   Public ingress and health checks both use container port {public_port}.
-  This is the common case when one listener serves app traffic and health checks."#
+  This is the common case when one listener serves app traffic and health checks."
         );
     }
 
     format!(
-        r#"Ports:
+        r"Ports:
   Public ingress uses container port {public_port}.
   Health checks use container port {health_port}.
-  Separate ports are for binaries that expose health checks on a separate listener."#
+  Separate ports are for binaries that expose health checks on a separate listener."
     )
 }
 

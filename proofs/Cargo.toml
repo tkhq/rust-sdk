@@ -1,6 +1,6 @@
 [package]
 name = "turnkey_proofs"
-version = "0.24.0"
+version = "0.25.0"
 edition = "2024"
 rust-version.workspace = true
 license = "Apache-2.0"
@@ -11,6 +11,9 @@ readme = "README.md"
 documentation = "https://docs.rs/turnkey_proofs"
 keywords = ["turnkey", "nitro", "enclaves", "attestation", "cryptography"]
 categories = ["cryptography", "hardware-support"]
+
+[lints]
+workspace = true
 
 [dependencies]
 attestation-doc-validation.workspace = true

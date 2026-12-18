@@ -51,19 +51,15 @@ pub struct PullSecretMeta {
 }
 
 /// Encrypt the pivot container pull secret with the appropriate public key for the environment.
+///
+/// # Errors
+/// Returns an error if the expiry is in the past, the API URL has no supported encryption key, or
+/// serialization or encryption fails.
 pub fn encrypt_pivot_pull_secret(
     pull_secret: &RawValue,
     api_base_url: &str,
-    metadata: PullSecretMeta,
+    metadata: &PullSecretMeta,
 ) -> Result<String> {
-    let PullSecretMeta {
-        user_id,
-        organization_id,
-        expires_at,
-    } = metadata;
-    if expires_at <= Utc::now() {
-        anyhow::bail!("pull secret expiry must be in the future");
-    }
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct Envelope<'a> {
@@ -77,10 +73,19 @@ pub fn encrypt_pivot_pull_secret(
     // Revisit if the envelope changes: growth can leave unwiped plaintext in old allocations.
     const ENVELOPE_METADATA_CAPACITY: usize = 512;
 
-    let envelope = Envelope {
-        version: 1,
+    let PullSecretMeta {
         user_id,
         organization_id,
+        expires_at,
+    } = metadata;
+    if *expires_at <= Utc::now() {
+        anyhow::bail!("pull secret expiry must be in the future");
+    }
+
+    let envelope = Envelope {
+        version: 1,
+        user_id: *user_id,
+        organization_id: *organization_id,
         expires_at: expires_at.to_rfc3339_opts(SecondsFormat::AutoSi, true),
         pull_secret,
     };
@@ -130,7 +135,7 @@ mod tests {
         let encrypted = encrypt_pivot_pull_secret(
             serde_json::from_str(fake_pull_secret).unwrap(),
             API_BASE_URL_LOCAL,
-            PullSecretMeta {
+            &PullSecretMeta {
                 user_id: Uuid::from_u128(1),
                 organization_id: Uuid::from_u128(2),
                 expires_at: "2100-01-01T00:00:00Z".parse().unwrap(),
@@ -180,7 +185,7 @@ mod tests {
             serde_json::from_str(r#"{"auths":{"ghcr.io":{"username":"user","password":"pass"}}}"#)
                 .unwrap(),
             API_BASE_URL_LOCAL,
-            PullSecretMeta {
+            &PullSecretMeta {
                 user_id: Uuid::from_u128(1),
                 organization_id: Uuid::from_u128(2),
                 expires_at: "2020-01-01T00:00:00Z".parse().unwrap(),

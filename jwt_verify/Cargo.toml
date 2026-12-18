@@ -1,6 +1,6 @@
 [package]
 name = "turnkey_jwt_verify"
-version = "0.24.0"
+version = "0.25.0"
 edition = "2024"
 rust-version.workspace = true
 license = "Apache-2.0"
@@ -11,6 +11,9 @@ readme = "README.md"
 documentation = "https://docs.rs/turnkey_jwt_verify"
 keywords = ["turnkey", "jwt", "jws", "es256", "p256"]
 categories = ["cryptography", "authentication"]
+
+[lints]
+workspace = true
 
 [dependencies]
 base64.workspace = true

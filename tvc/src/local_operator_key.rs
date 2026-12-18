@@ -48,20 +48,19 @@ pub async fn resolve_local_operator(
     config: &Config,
     explicit: Option<LocalOperatorSeedSource>,
 ) -> anyhow::Result<LocalPair> {
-    let source = match explicit {
-        Some(source) => LocalCredentialSource::Explicit(source),
-        None => {
-            let (alias, org_config) = config.active_org_config().ok_or_else(|| {
-                anyhow!(
-                    "No active organization. Run `tvc login` first or provide \
-                     --operator-seed or --operator-seed-path."
-                )
-            })?;
-            let (_, local) = org_config
-                .select_local_operator()
-                .with_context(|| format!("org '{alias}'"))?;
-            return resolve_registered_local_operator(local.key_path.clone()).await;
-        }
+    let source = if let Some(source) = explicit {
+        LocalCredentialSource::Explicit(source)
+    } else {
+        let (alias, org_config) = config.active_org_config().ok_or_else(|| {
+            anyhow!(
+                "No active organization. Run `tvc login` first or provide \
+                 --operator-seed or --operator-seed-path."
+            )
+        })?;
+        let (_, local) = org_config
+            .select_local_operator()
+            .with_context(|| format!("org '{alias}'"))?;
+        return resolve_registered_local_operator(local.key_path.clone()).await;
     };
 
     resolve_local_credential(source).await

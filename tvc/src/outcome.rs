@@ -11,7 +11,7 @@
 //! terminal shapes (e.g. `deploy approve`) owns a command-local enum plus a
 //! `From` impl mapping it onto these variants.
 //!
-//! `reason` strings are stable snake_case discriminators; renaming a variant
+//! `reason` strings are stable `snake_case` discriminators; renaming a variant
 //! is a breaking change to the JSON contract.
 
 use crate::commands::deploy::approve::{

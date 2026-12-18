@@ -154,6 +154,10 @@ impl DeployConfig {
     /// Non-placeholder fields are preserved unchanged so partial edits work.
     ///
     /// `saved_app_id` is offered as the default for the App ID prompt when set.
+    ///
+    /// # Errors
+    /// Returns an error if prompting fails, a required value is blank, or the pull-secret
+    /// instructions cannot be written.
     pub fn fill_interactively<W: Write, W2: Write>(
         &mut self,
         ctx: &mut Ctx<W, W2>,
@@ -227,6 +231,9 @@ impl DeployConfig {
         self.pivot_container_encrypted_pull_secret.as_deref() == Some(PULL_SECRET_PLACEHOLDER)
     }
 
+    /// # Errors
+    /// Returns the collected validation errors for placeholders, an invalid app ID, or an
+    /// unsupported instance size.
     pub fn validate(&self) -> Result<(), DeployConfigValidationErrors> {
         let mut errors = Vec::new();
         if self.app_id.starts_with("<FILL_IN") {
@@ -269,24 +276,25 @@ impl DeployConfig {
             });
         }
         if !valid_instance_size(self.instance_size_cpus, self.instance_size_ram) {
-            errors.push(DeployConfigValidationError::InvalidInstanceSize)
+            errors.push(DeployConfigValidationError::InvalidInstanceSize);
         }
 
         DeployConfigValidationErrors::ok_or_errors(errors)
     }
 }
 
+/// Supported enclave instance sizes as `(cpus, ram in Gi)`: small, medium, large.
+const INSTANCE_SIZES: [(u32, u32); 3] = [(2, 1), (6, 24), (14, 48)];
+
 fn valid_instance_size(cpus: Option<u32>, ram: Option<u32>) -> bool {
     match (cpus, ram) {
-        (None, None) => true,         // defaults
-        (Some(2), Some(1)) => true,   // small
-        (Some(6), Some(24)) => true,  // medium
-        (Some(14), Some(48)) => true, // large
-        (_, _) => false,
+        (None, None) => true, // backend default
+        (Some(cpus), Some(ram)) => INSTANCE_SIZES.contains(&(cpus, ram)),
+        (Some(_), None) | (None, Some(_)) => false,
     }
 }
 
-#[derive(Debug, Clone, Error)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum DeployConfigValidationError {
     #[error("{field} contains placeholder value {placeholder}")]
     Placeholder {
@@ -301,7 +309,9 @@ pub enum DeployConfigValidationError {
     )]
     PullSecretPlaceholder { placeholder: String },
     #[error(
-        "instance_size_cpu and instance_size_ram need to be empty or one of\n\tinstanceSizeCPU: 2, instanceSizeRam: 1\n\tinstanceSizeCPU: 6, instanceSizeRam: 24\n\tinstanceSizeCPU: 14, instanceSizeRam: 48"
+        "instanceSizeCpus and instanceSizeRam must both be omitted or match a supported size \
+         (instanceSizeCpus/instanceSizeRam): {}",
+        INSTANCE_SIZES.map(|(cpus, ram)| format!("{cpus}/{ram}")).join(", ")
     )]
     InvalidInstanceSize,
 }
@@ -596,5 +606,86 @@ mod tests {
         assert!(msg.contains("placeholder"), "{msg}");
         assert!(!msg.contains("not a valid UUID"), "{msg}");
         assert!(!errors.has_non_placeholder_error());
+    }
+
+    #[test]
+    fn validate_accepts_supported_instance_size() {
+        let [(cpus, ram), ..] = INSTANCE_SIZES;
+        let mut config = valid_config();
+        config.instance_size_cpus = Some(cpus);
+        config.instance_size_ram = Some(ram);
+        assert!(config.validate().is_ok());
+    }
+
+    /// The pair is derived from the supported set, so it stays outside the set
+    /// when sizes are added or changed.
+    #[test]
+    fn validate_rejects_instance_size_outside_supported_set() {
+        let max_cpus = INSTANCE_SIZES.iter().map(|(cpus, _)| *cpus).max().unwrap();
+        let max_ram = INSTANCE_SIZES.iter().map(|(_, ram)| *ram).max().unwrap();
+        let mut config = valid_config();
+        config.instance_size_cpus = Some(max_cpus + 1);
+        config.instance_size_ram = Some(max_ram + 1);
+        let errors = config.validate().unwrap_err();
+        assert_eq!(errors.0, [DeployConfigValidationError::InvalidInstanceSize]);
+        assert!(errors.has_non_placeholder_error());
+    }
+
+    /// CPUs and RAM that each belong to a supported size are still rejected
+    /// when they come from different sizes.
+    #[test]
+    fn validate_rejects_instance_size_mixing_supported_sizes() {
+        let [(cpus, _), (_, ram), ..] = INSTANCE_SIZES;
+        assert!(
+            !INSTANCE_SIZES.contains(&(cpus, ram)),
+            "{cpus}/{ram} is a supported size; mix two other sizes"
+        );
+        let mut config = valid_config();
+        config.instance_size_cpus = Some(cpus);
+        config.instance_size_ram = Some(ram);
+        let errors = config.validate().unwrap_err();
+        assert_eq!(errors.0, [DeployConfigValidationError::InvalidInstanceSize]);
+    }
+
+    /// Both keys or neither: half of a supported size is rejected.
+    #[test]
+    fn validate_rejects_supported_instance_size_cpus_without_ram() {
+        let [(cpus, _), ..] = INSTANCE_SIZES;
+        let mut config = valid_config();
+        config.instance_size_cpus = Some(cpus);
+        config.instance_size_ram = None;
+        let errors = config.validate().unwrap_err();
+        assert_eq!(errors.0, [DeployConfigValidationError::InvalidInstanceSize]);
+    }
+
+    #[test]
+    fn validate_rejects_supported_instance_size_ram_without_cpus() {
+        let [(_, ram), ..] = INSTANCE_SIZES;
+        let mut config = valid_config();
+        config.instance_size_cpus = None;
+        config.instance_size_ram = Some(ram);
+        let errors = config.validate().unwrap_err();
+        assert_eq!(errors.0, [DeployConfigValidationError::InvalidInstanceSize]);
+    }
+
+    /// The message must name the keys the parser actually accepts (the
+    /// `camelCase` serde names), not the Rust field names. The key names are
+    /// checked against the serialized config first, so if a key is renamed
+    /// this test fails until the message is updated to the new name.
+    #[test]
+    fn invalid_instance_size_message_names_real_config_keys() {
+        let (cpus_key, ram_key) = ("instanceSizeCpus", "instanceSizeRam");
+
+        let [(cpus, ram), ..] = INSTANCE_SIZES;
+        let mut config = valid_config();
+        config.instance_size_cpus = Some(cpus);
+        config.instance_size_ram = Some(ram);
+        let json = serde_json::to_value(&config).unwrap();
+        assert_eq!(json[cpus_key], cpus);
+        assert_eq!(json[ram_key], ram);
+
+        let msg = DeployConfigValidationError::InvalidInstanceSize.to_string();
+        assert!(msg.contains(cpus_key), "{msg}");
+        assert!(msg.contains(ram_key), "{msg}");
     }
 }

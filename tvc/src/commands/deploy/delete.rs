@@ -23,6 +23,10 @@ pub struct Args {
 }
 
 /// Run the deploy delete command.
+///
+/// # Errors
+/// Returns an error if authentication or deployment deletion fails, or if the clock is before the
+/// Unix epoch.
 #[instrument(skip_all)]
 pub async fn run(_ctx: &mut StdCtx, args: Args, config: Config) -> Result<Outcome> {
     let auth = build_client(&config).await?;
@@ -74,12 +78,12 @@ impl Display for DeploymentDeleted {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            r#"
+            r"
 Deployment delete accepted; deployment is marked for deletion.
 
 Deployment ID: {}
 Activity ID: {}
-Activity Status: {}"#,
+Activity Status: {}",
             self.deployment_id,
             self.activity_id,
             self.activity_status.as_str_name()

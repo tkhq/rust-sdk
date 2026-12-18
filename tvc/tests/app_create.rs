@@ -14,7 +14,7 @@ use turnkey_api_key_stamper::TurnkeyP256ApiKey;
 use tvc::config::app::KNOWN_QUORUM_KEY;
 use tvc::config::turnkey::{
     CONFIG_FILE, Config, HostedOperatorRecord, OperatorKind, OperatorRecord, OperatorRecordKind,
-    OrgConfig,
+    OrgConfig, YubiKeyRegistry,
 };
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
@@ -76,7 +76,7 @@ fn write_two_candidate_config(home: &Path) -> String {
                 extra: toml::Table::new(),
             },
         )]),
-        yubikeys: Default::default(),
+        yubikeys: YubiKeyRegistry::default(),
         last_created_app_id: HashMap::new(),
         last_operator_ids: HashMap::from([(
             "hosted-org".to_string(),
