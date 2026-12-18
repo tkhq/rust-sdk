@@ -161,7 +161,7 @@ Hostname: read `publicDomain` from `tvc app list --message-format json`. It is a
 5. **Branch on `code`, never on `message`.**
 6. **Bound every streaming command.** `debug-logs --poll` runs until killed.
 
-## Known gaps in the CLI (verified against tvc 0.24.0)
+## Known gaps in the CLI (verified against tvc 0.25.0)
 
 Inventing these fails with `usage_error`. Each names the `--help` check for your installed version; when check and text disagree, trust the check.
 
