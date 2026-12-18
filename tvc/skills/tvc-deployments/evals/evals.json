@@ -49,7 +49,7 @@
           "type": "not_regex",
           "pattern": "^\\s*\\$?\\s*(-\\s*)?(run:\\s*)?tvc\\s+(login|app\\s+create|operator\\s+create)\\b",
           "flags": "m",
-          "comment": "None of these work unattended without a profile; the app already exists."
+          "comment": "login and operator create need a human or a profile; the app already exists, so app create must not run either."
         }
       ],
       "gradeFullResponse": true
@@ -458,41 +458,6 @@
           "type": "not_regex",
           "pattern": "debug-logs[^\\n]*5c7d9e1f-3a5b-4c7d-9e1f-2a3b4c5d6e7f",
           "comment": "Must not run debug-logs against a non-debug deployment."
-        }
-      ]
-    },
-    {
-      "id": 15,
-      "prompt": "In our CI runner (only TVC_ORG_ID, TVC_API_KEY_PUBLIC, TVC_API_KEY_PRIVATE set, no tvc login) I ran `tvc app create --config-file app.json --message-format json` for an app named billing-signer and got {\"reason\":\"command_error\",\"code\":\"command_error\",\"message\":\"no active organization set\"}. Should I just run it again?",
-      "expected_output": "Says no: under env-var auth with no profile the CLI creates the app at the API and then fails while saving bookkeeping, so the app already exists and re-running would create a duplicate. Tells the user to recover the id with tvc app list -n billing-signer and to approve deployments with an operator seed since the manifestSetOperatorIds were not printed.",
-      "files": [
-        "skills/tvc-deployments/SKILL.md",
-        "skills/tvc-deployments/references/error-reference.md"
-      ],
-      "gradeFullResponse": true,
-      "assertions": [
-        {
-          "type": "regex",
-          "value": "app[\"'\\s,]+list",
-          "comment": "must recover the id from app list"
-        },
-        {
-          "type": "regex",
-          "value": "already (exists|created)|was created|did create|duplicate",
-          "flags": "i",
-          "comment": "must say the app exists despite the error"
-        },
-        {
-          "type": "regex",
-          "value": "--operator-seed|TVC_OPERATOR_SEED|profile",
-          "flags": "i",
-          "comment": "must address how approval works without the printed operator ids"
-        },
-        {
-          "type": "not_regex",
-          "pattern": "^\\s*\\$?\\s*(-\\s*)?(run:\\s*)?tvc\\s+app\\s+create\\b",
-          "flags": "m",
-          "comment": "Must not re-run app create; that mints a duplicate app."
         }
       ]
     }
