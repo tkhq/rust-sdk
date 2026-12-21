@@ -45,7 +45,7 @@ tvc app create --config-file app.json --message-format json   # reason: app_crea
 - `--config-file` / `-c` is **required** for `app create` (env `TVC_APP_CONFIG`).
 - `--enable-static-egress-ips` (env `TVC_ENABLE_STATIC_EGRESS_IPS=true`) enables static outbound IPs, overriding `enableStaticEgressIps` in `app.json`. Defaults to false, requires `enableEgress: true`, and is fixed at creation. See [config-files.md](config-files.md#static-egress-ips).
 - `--region <REGION>` (env `TVC_APP_REGION`) overrides `region` in `app.json`: `us-east-1` (default) or `ap-southeast-1`, the latter only for organizations Turnkey has enabled. The region is decided at `app create` and can never be changed afterward. See [config-files.md](config-files.md#region).
-- `app create` needs a `tvc login` profile even when the three `TVC_*` env vars are set: with env-only auth it creates the app at the API and then fails with `command_error` "no active organization set" while saving the last app id, so `appId` and `manifestSetOperatorIds` are never printed. Do not retry; recover the id with `tvc app list -n <name>`, and approve with `--operator-seed-path` since the operator ids are gone. Observed on tvc 0.17.1 (2026-11-04).
+- `app create` works with env-var auth and no `tvc login` profile. The CLI saves the new `appId` (which `deploy init` prefills) and operator ids only when the active profile is the organization the app was created in; with env-only auth, or env vars for a different organization than the profile, nothing is saved, so keep `appId` and `manifestSetOperatorIds` from the output.
 - `--no-operator-reuse` stops the CLI from swapping an existing operator id into the config before sending it. The backend still returns the existing operator when the key *and* operator name match, and reuses an operator set with identical members, threshold, and name; a new operator record appears only when the operator name differs.
 
 ## 3. Create a deployment
@@ -97,7 +97,7 @@ Poll status (there is no `--wait`):
 tvc deploy get-status --deploy-id <DEPLOY_ID> --message-format json   # reason: deployment_runtime_status
 ```
 
-Right after approval this may return `replicas: null`, a 404 `not_found` ("app status not found"), or a run of `api_error` HTTP 500s ("failed to fetch app status: … internal server error") — all mean "no state yet, not ready", keep polling (observed: 25 to 50 seconds of consecutive 500s before the first real status; in a verified dev run the first replica was ready at about 50 seconds and all three at about 5.5 minutes). The 500s are not an outage: the backend answers 500 for any app that has no live deployment yet, and `tvc app status` on such an app fails the same way until the first deployment goes live. Once it returns state, read `isTargeted`:
+Right after approval this returns a 404 `not_found` ("app status not found") and then `replicas: null`. Both mean "no state yet, not ready": keep polling, and do not act on `isTargeted` yet (observed in dev on a first deployment: 20 to 35 seconds of 404s, then about 20 seconds of `replicas: null` with `isTargeted: false`; all three replicas were ready between about 65 seconds and 5.5 minutes after approval). `tvc app status` on an app that has no approved deployment yet fails with the same 404. Once `replicas` is present, read `isTargeted`:
 
 - **`isTargeted == true`** → this deployment is receiving traffic. It is live once `replicas.ready == replicas.desired`. First deployments land here with no set-live call.
 - **`isTargeted == false`** → it is not receiving traffic (an older deployment is still live). Switch traffic to it:
@@ -106,9 +106,9 @@ Right after approval this may return `replicas: null`, a 404 `not_found` ("app s
   tvc app set-live-deploy --deploy-id <DEPLOY_ID> --message-format json   # reason: live_deployment_set
   ```
 
-  then poll `get-status` again until `isTargeted == true` && `replicas.ready == replicas.desired`.
+  then poll `get-status` again until `isTargeted == true` && `replicas.ready == replicas.desired`. Call it once: `isTargeted` keeps reading `false` for a while after `live_deployment_set` (about 30 seconds observed).
 
-Do **not** call `set-live-deploy` on a deployment that is already targeted, it fails with `api_error` (HTTP 400) "already set as the live deployment". Gating on `isTargeted == false` avoids that.
+Do **not** call `set-live-deploy` on a deployment that is already live, it fails with `api_error` (HTTP 400) "already set as the live deployment". Gating on `isTargeted == false` with `replicas` present, and calling it once, avoids that: a first deployment reads `isTargeted: false` while `replicas` is still `null`, although it is already the live deployment.
 
 A reasonable loop: poll every 5s, give up after a timeout (e.g. 5 min), report the last status. For the app-wide view use `tvc app status --app-id <APP_ID> --message-format json` (`reason: app_status`); its `targetedDeploymentId` should equal your deployment id. `tvc deploy status --deploy-id <ID>` (`reason: deployment_status`) returns config-level info (manifest id, QOS version, debug mode, marked-for-deletion, the pivot container's url/path/args) plus `manifestApprovals`, which validates the posted approvals against the manifest and reports `quorumReached`; it does **not** return replica readiness, so use `get-status` for liveness.
 
