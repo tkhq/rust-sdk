@@ -28,6 +28,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use thiserror::Error;
 use tracing::debug;
+use turnkey_client::TurnkeyEnvironment;
 use uuid::Uuid;
 
 pub const CONFIG_DIR: &str = ".config/turnkey";
@@ -246,27 +247,20 @@ mod disk {
     }
 }
 
-/// Known API base URLs for different environments.
-pub const API_BASE_URL_PROD: &str = "https://api.turnkey.com";
-pub const API_BASE_URL_PREPROD: &str = "https://api.preprod.turnkey.engineering";
-pub const API_BASE_URL_DEV: &str = "https://api.dev.turnkey.engineering";
-pub const API_BASE_URL_LOCAL: &str = "http://localhost:8081";
+pub const API_BASE_URL_PROD: &str = TurnkeyEnvironment::Production.api_base_url();
+pub const API_BASE_URL_PREPROD: &str = TurnkeyEnvironment::Preproduction.api_base_url();
+pub const API_BASE_URL_DEV: &str = TurnkeyEnvironment::Development.api_base_url();
+pub const API_BASE_URL_LOCAL: &str = TurnkeyEnvironment::Local.api_base_url();
 
-/// Dashboard base URLs corresponding to each environment.
-pub const DASHBOARD_URL_PROD: &str = "https://app.turnkey.com";
-pub const DASHBOARD_URL_PREPROD: &str = "https://app.preprod.turnkey.engineering";
-pub const DASHBOARD_URL_DEV: &str = "https://app.dev.turnkey.engineering";
+pub const DASHBOARD_URL_PROD: &str = TurnkeyEnvironment::Production.dashboard_base_url();
+pub const DASHBOARD_URL_PREPROD: &str = TurnkeyEnvironment::Preproduction.dashboard_base_url();
+pub const DASHBOARD_URL_DEV: &str = TurnkeyEnvironment::Development.dashboard_base_url();
 
-/// Maps an API base URL to the dashboard base URL for the same environment.
-///
-/// Any URL that isn't a known Turnkey environment (e.g. a local API) falls back
-/// to the production dashboard.
+/// Maps an API base URL to its dashboard. Custom endpoints use production.
 pub fn dashboard_base_url(api_base_url: &str) -> &'static str {
-    match api_base_url {
-        API_BASE_URL_PREPROD => DASHBOARD_URL_PREPROD,
-        API_BASE_URL_DEV => DASHBOARD_URL_DEV,
-        _ => DASHBOARD_URL_PROD,
-    }
+    TurnkeyEnvironment::from_api_base_url(api_base_url)
+        .unwrap_or(TurnkeyEnvironment::Production)
+        .dashboard_base_url()
 }
 
 /// The active operator backend for an organization.
@@ -550,7 +544,7 @@ impl OrgConfig {
 }
 
 fn default_api_base_url() -> String {
-    API_BASE_URL_PROD.to_string()
+    TurnkeyEnvironment::Production.api_base_url().to_string()
 }
 
 /// Returns the base config directory: `~/.config/turnkey/`
