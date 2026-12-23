@@ -29,7 +29,7 @@ use tokio::task::spawn_blocking;
 use turnkey_client::{
     ActivityReceipt, ReceiptCreationError, SubmissionCheckpoint, SubmissionFailureCause,
     SubmissionOutcome, SubmissionPendingReason, SubmissionState, SubmittedActivityResult,
-    TurnkeyClient, TurnkeyClientError, TurnkeyP256ApiKey,
+    TurnkeyClient, TurnkeyClientError, TurnkeyClientErrorKind, TurnkeyP256ApiKey,
     generated::{CreateTvcOperatorIntent, CreateTvcQuorumKeyIntent, GetActivityRequest},
 };
 use turnkey_proofs::tvc::{
@@ -620,7 +620,10 @@ pub(crate) struct CreationFailure {
 impl Display for CreationFailure {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let (state, activity_failed) = match &self.source {
-            ReceiptCreationError::Client(TurnkeyClientError::SubmissionFailed(failure)) => {
+            ReceiptCreationError::Client(TurnkeyClientError {
+                kind: TurnkeyClientErrorKind::SubmissionFailed(failure),
+                ..
+            }) => {
                 write!(f, "{}.", failure.cause())?;
                 (
                     failure.submission_state(),
@@ -1497,6 +1500,8 @@ mod tests {
 
     #[tokio::test]
     async fn lookup_failure_reports_one_cause_and_keeps_the_explicit_candidate() {
+        const REQUEST_ID: &str = "0123456789abcdef-YYZ";
+
         let directory = tempfile::tempdir().unwrap();
         let operation = Operation::at(directory.path(), ID.parse().unwrap());
         operation.save(&saved(Operator)).await.unwrap();
@@ -1504,7 +1509,11 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/public/v1/query/get_activity"))
-            .respond_with(ResponseTemplate::new(503).set_body_string("private coordinator detail"))
+            .respond_with(
+                ResponseTemplate::new(503)
+                    .insert_header("Cf-Ray", REQUEST_ID)
+                    .set_body_string("private coordinator detail"),
+            )
             .expect(1)
             .mount(&server)
             .await;
@@ -1526,6 +1535,7 @@ mod tests {
             .unwrap();
         let output = serde_json::to_value(ErrorMessage::from_error(&error)).unwrap();
         assert_eq!(output["httpStatus"], 503);
+        assert_eq!(output["requestId"], REQUEST_ID);
         assert_eq!(output["code"], "api_error");
         let message = output["message"].as_str().unwrap();
         assert_eq!(message.matches("HTTP status 503").count(), 1);
@@ -1564,6 +1574,9 @@ mod tests {
     }
 
     async fn assert_verbose_lookup_preserves_rejection(kind: CreationKind, format: MessageFormat) {
+        const REQUEST_ID: &str = "0123456789abcdef-YYZ";
+        const BODY_MARKER: &str = "private-boot-proof-detail";
+
         let original = serde_json::to_value(saved(kind)).unwrap();
         let ephemeral_key = hex::encode(
             qos_p256::P256Pair::generate()
@@ -1591,7 +1604,11 @@ mod tests {
                     }}))).expect(1).mount(&server).await;
             Mock::given(method("POST"))
                 .and(path("/public/v1/query/get_boot_proof"))
-                .respond_with(ResponseTemplate::new(503))
+                .respond_with(
+                    ResponseTemplate::new(503)
+                        .insert_header("Cf-Ray", REQUEST_ID)
+                        .set_body_string(BODY_MARKER),
+                )
                 .expect(1)
                 .mount(&server)
                 .await;
@@ -1646,6 +1663,11 @@ mod tests {
             );
             let mut shell = TestShell::with_json_formatter();
             shell.emit(&ErrorMessage::from_error(&error)).unwrap();
+            let stdout = String::from_utf8(shell.into_stdout()).unwrap();
+            let output = serde_json::from_str::<serde_json::Value>(&stdout).unwrap();
+            assert_eq!(output["requestId"], REQUEST_ID);
+            assert!(!stdout.contains(BODY_MARKER));
+
             let saved_bytes = std::fs::read(&operation.path).unwrap();
             assert_eq!(
                 serde_json::from_slice::<serde_json::Value>(&saved_bytes).unwrap(),
@@ -1653,12 +1675,7 @@ mod tests {
             );
             assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
             server.verify().await;
-            (
-                requests,
-                saved_bytes,
-                serde_json::to_value(ErrorMessage::from_error(&error)).unwrap(),
-                shell.into_stdout(),
-            )
+            (requests, saved_bytes, stdout)
         };
         assert_eq!(observe(false).await, observe(true).await);
     }
