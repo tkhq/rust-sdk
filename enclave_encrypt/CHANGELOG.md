@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.26.0](https://github.com/tkhq/rust-sdk/compare/turnkey_enclave_encrypt-v0.25.0...turnkey_enclave_encrypt-v0.26.0) - 2026-12-23
+
+### Fixed
+
+- *(proofs)* use standard conversions for QuorumPublicKey
+
+### Other
+
+- *(enclave_encrypt)* lazily initialize Signer quorum keys
+
 ## [0.25.0](https://github.com/tkhq/rust-sdk/compare/turnkey_enclave_encrypt-v0.24.0...turnkey_enclave_encrypt-v0.25.0) - 2026-12-17
 
 ### Other

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.26.0](https://github.com/tkhq/rust-sdk/compare/turnkey_proofs-v0.25.0...turnkey_proofs-v0.26.0) - 2026-12-23
+
+### Added
+
+- *(tvc)* include request IDs in JSON errors
+
+### Fixed
+
+- *(proofs)* use standard conversions for QuorumPublicKey
+
 ## [0.25.0](https://github.com/tkhq/rust-sdk/compare/turnkey_proofs-v0.24.0...turnkey_proofs-v0.25.0) - 2026-12-17
 
 ### Other
