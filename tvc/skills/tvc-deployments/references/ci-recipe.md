@@ -7,7 +7,7 @@ A GitHub Actions job that builds the image, pins both digests, creates and appro
 CI cannot create credentials or operators, and env-var auth alone carries no operator key. A human does this once:
 
 1. `tvc login`, choosing the **local key file** operator type. This writes an API key profile and a local operator key (`operator.json`, with `public_key` and a hex `private_key`) under `~/.config/turnkey/`.
-2. Create the app with that operator's key in the manifest set (`tvc app init` prefills it when the profile has exactly one operator; see [config-files.md](config-files.md)). Save `appId` from `app create`. Do this on the machine with the profile: under env-only auth, `app create` creates the app and then fails with `no active organization set`, and the printed ids are lost (recoverable only via `app list -n <name>`).
+2. Create the app with that operator's key in the manifest set (`tvc app init` prefills it when the profile has exactly one operator; see [config-files.md](config-files.md)). Save `appId` from `app create`.
 3. Export the operator seed for CI: `tvc keys backup-operator-key -o operator-backup.json`, then copy the `private_key` value (64 hex chars) into a CI secret. Delete the backup file. This seed signs approvals on behalf of that operator; treat it like the API private key.
 4. Store as repository secrets: `TVC_ORG_ID`, `TVC_API_KEY_PUBLIC`, `TVC_API_KEY_PRIVATE`, `TVC_OPERATOR_SEED`. Store `TVC_APP_ID` as a variable.
 5. Decide how TVC will pull the image. The job below assumes a **public** package. GHCR packages are private by default, even in public repositories, and the runner's `docker login` authenticates only the runner, not TVC's pull. Either publish once and set the package visibility to public, or follow **Private registry** under Variations and keep the pull-secret file in a CI secret.
@@ -136,4 +136,4 @@ The `tvc` steps were run end to end against a TVC dev organization on 2026-11-04
 - `publicDomain` from `app list` resolved and `/health` returned 200.
 - The image was an already-public package, so no pull secret was exercised.
 
-The image build step was not part of that run; it is the pattern from `tkhq/tvc-examples` and your toolchain will differ. The one-time setup also surfaced a CLI quirk: `app create` under env-only auth creates the app and then fails with `no active organization set`, losing the printed ids. That is why app creation is listed under human setup above, and why the recipe approves by seed rather than by `--operator-id`.
+The image build step was not part of that run; it is the pattern from `tkhq/tvc-examples` and your toolchain will differ. `app create` under env-only auth failed in that run after creating the app, a tvc 0.17.1 bug that is fixed in this version; app creation is listed under human setup above because it happens once per app.

@@ -1,19 +1,34 @@
-//! Integration tests for app creation validation and operator reuse.
+//! Integration tests for app creation validation, operator reuse, and the
+//! IDs saved to the login profile.
 
-use assert_cmd::{Command, cargo::cargo_bin_cmd};
+mod common;
+
+use assert_cmd::{Command, assert::Assert, cargo::cargo_bin_cmd};
 use predicates::prelude::*;
 use qos_p256::P256Pair;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tempfile::TempDir;
+use turnkey_api_key_stamper::TurnkeyP256ApiKey;
 use tvc::config::app::KNOWN_QUORUM_KEY;
 use tvc::config::turnkey::{
-    Config, HostedOperatorRecord, OperatorKind, OperatorRecord, OperatorRecordKind, OrgConfig,
-    YubiKeyRegistry,
+    CONFIG_FILE, Config, HostedOperatorRecord, OperatorKind, OperatorRecord, OperatorRecordKind,
+    OrgConfig, YubiKeyRegistry,
+};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
 };
 
 const NON_INTERACTIVE_ENV: &str = "TVC_NON_INTERACTIVE";
+/// The organization the env-auth credentials are scoped to.
+const ENV_AUTH_ORG_ID: &str = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CREATED_APP_ID: &str = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const CREATED_MANIFEST_SET_ID: &str = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const CREATED_OPERATOR_ID: &str = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+/// The app config file the env-auth runs write under their `HOME`.
+const APP_CONFIG_FILE: &str = "app.json";
 
 /// Write a config whose active org has two hosted identities proven to use
 /// the same key plus one saved ID with no persisted key association. Returns
@@ -327,4 +342,139 @@ fn static_egress_file_rejected_when_egress_is_disabled() {
     let (_temp, mut command) = static_egress_without_egress_command(true);
 
     command.assert().failure();
+}
+
+/// Where the login profile lives under a test's `HOME`.
+fn profile_path(home: &Path) -> PathBuf {
+    home.join(".config/turnkey").join(CONFIG_FILE)
+}
+
+/// Run `app create` under env auth for [`ENV_AUTH_ORG_ID`] against a mock API
+/// that accepts the create. `home` holds whatever login profile the test
+/// wrote, if any.
+async fn create_app_with_env_auth(home: &Path) -> Assert {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/public/v1/submit/create_tvc_app"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"activity": {
+                "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+                "organizationId": ENV_AUTH_ORG_ID,
+                "fingerprint": "fixture",
+                "type": "ACTIVITY_TYPE_CREATE_TVC_APP",
+                "status": "ACTIVITY_STATUS_COMPLETED",
+                "result": {"createTvcAppResult": {
+                    "appId": CREATED_APP_ID,
+                    "manifestSetId": CREATED_MANIFEST_SET_ID,
+                    "manifestSetOperatorIds": [CREATED_OPERATOR_ID],
+                    "manifestSetThreshold": 1,
+                    "shareSetId": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+                    "shareSetOperatorIds": ["11111111-1111-4111-8111-111111111111"],
+                    "shareSetThreshold": 1
+                }}
+            }})),
+        )
+        .mount(&server)
+        .await;
+
+    let composite = hex::encode(P256Pair::generate().unwrap().public_key().to_bytes());
+    let app_config_path = home.join(APP_CONFIG_FILE);
+    std::fs::write(
+        &app_config_path,
+        serde_json::to_vec(&json!({
+            "name": "test-app",
+            "quorumPublicKey": KNOWN_QUORUM_KEY,
+            "manifestSetParams": {
+                "name": "manifest-set",
+                "threshold": 1,
+                "newOperators": [{
+                    "name": "operator-1",
+                    "publicKey": composite
+                }]
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let api_key = TurnkeyP256ApiKey::generate();
+    cargo_bin_cmd!("tvc")
+        .env_clear()
+        .env("HOME", home)
+        .env("TVC_API_BASE_URL", server.uri())
+        .env("TVC_ORG_ID", ENV_AUTH_ORG_ID)
+        .env(
+            "TVC_API_KEY_PUBLIC",
+            hex::encode(api_key.compressed_public_key()),
+        )
+        .env("TVC_API_KEY_PRIVATE", hex::encode(api_key.private_key()))
+        .args(["--message-format", "json", "app", "create", "--config-file"])
+        .arg(&app_config_path)
+        .assert()
+}
+
+/// Env auth needs no login profile: the created app is reported even though
+/// there is no profile to record its IDs in.
+#[tokio::test]
+async fn env_auth_without_profile_reports_created_app() {
+    let home = TempDir::new().unwrap();
+
+    let created = create_app_with_env_auth(home.path()).await.success();
+
+    let outcome: Value = serde_json::from_slice(&created.get_output().stdout).unwrap();
+    assert_eq!(
+        outcome,
+        json!({
+            "reason": "app_created",
+            "appId": CREATED_APP_ID,
+            "name": "test-app",
+            "region": "us-east-1",
+            "enableStaticEgressIps": false,
+            "manifestSetId": CREATED_MANIFEST_SET_ID,
+            "manifestSetOperatorIds": [CREATED_OPERATOR_ID],
+            "configPath": home.path().join(APP_CONFIG_FILE)
+        })
+    );
+    assert!(!profile_path(home.path()).exists());
+}
+
+/// Saved IDs are per profile: an app created in the env-auth organization is
+/// not recorded under a profile logged into a different one.
+#[tokio::test]
+async fn env_auth_leaves_profile_for_another_organization_unchanged() {
+    let home = TempDir::new().unwrap();
+    common::write_profiles_config(
+        home.path(),
+        &[("other", "22222222-2222-4222-8222-222222222222")],
+        Some("other"),
+    );
+    let profile_before = std::fs::read_to_string(profile_path(home.path())).unwrap();
+
+    create_app_with_env_auth(home.path()).await.success();
+
+    assert_eq!(
+        std::fs::read_to_string(profile_path(home.path())).unwrap(),
+        profile_before
+    );
+}
+
+/// A profile logged into the organization the app was created in records
+/// the new IDs, whichever credentials sent the request.
+#[tokio::test]
+async fn env_auth_records_ids_in_profile_for_the_same_organization() {
+    let home = TempDir::new().unwrap();
+    common::write_profiles_config(home.path(), &[("same", ENV_AUTH_ORG_ID)], Some("same"));
+
+    create_app_with_env_auth(home.path()).await.success();
+
+    let profile =
+        Config::from_toml(&std::fs::read_to_string(profile_path(home.path())).unwrap()).unwrap();
+    assert_eq!(
+        profile.last_created_app_id,
+        HashMap::from([("same".to_string(), CREATED_APP_ID.to_string())])
+    );
+    assert_eq!(
+        profile.last_operator_ids,
+        HashMap::from([("same".to_string(), vec![CREATED_OPERATOR_ID.to_string()])])
+    );
 }
