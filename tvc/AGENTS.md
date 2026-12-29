@@ -25,16 +25,20 @@ Default guidance for coding-agent runs in this repository.
 
 ## Coding style
 
-- Prefer raw string literals (`r#"..."#`) over escaped quotation marks (`\"`) or
-  escaped newlines (`\n`) for any nontrivial string or multi-line output (e.g.
-  `human_message` bodies, help text, JSON fixtures, test goldens). Lay the text
+- Prefer raw string literals over escaped quotation marks (`\"`) or escaped
+  newlines (`\n`) for any nontrivial string or multi-line output (e.g.
+  `human_message` bodies, help text, JSON fixtures, test goldens). Write
+  `r"..."`, and add hashes only when the text contains a quotation mark: Clippy's
+  `needless_raw_string_hashes` rejects hashes the text does not need. Lay the text
   out on real lines so it reads as it renders. If a line ends in significant
   trailing whitespace, still use a raw literal but add a comment noting the
   trailing whitespace so editors/formatters don't silently strip it.
 - Prefer moving owned values over cloning them. If you already own a value and
   this is its last use (e.g. building the return value at the end of a
   function), move it out — use `.into_iter()` or partial field moves instead of
-  `.clone()`.
+  `.clone()`. Clippy's `needless_pass_by_value` catches only an owned parameter
+  that the function never moves. If it fires because you cloned the parameter,
+  move the value instead of changing the parameter to `&T`.
 - Don't hide clones inside functions. A function or `From`/`TryFrom` impl should
   take an owned value (`T`, not `&T`) rather than clone internally; prefer
   `From<T>` over `From<&T>`. When a clone is genuinely needed, make it explicit
@@ -120,11 +124,15 @@ Default guidance for coding-agent runs in this repository.
   block (`let approved = { … };`) names the result without adding a
   signature. A helper must earn its boundary: actual repeated callers
   (extract on the third occurrence, not in anticipation of reuse), a
-  genuinely generic unit, or an intentional `pub` surface. A `.clone()`
-  added only to satisfy an extracted signature means the boundary is
-  wrong — dissolve the helper rather than pay the clone.
-- Match enums exhaustively when variants require distinct behavior. Use a
-  wildcard only when all current and future non-target variants are
+  genuinely generic unit, or an intentional `pub` surface. Clippy's
+  `needless_pass_by_value` rejects a helper that takes ownership and only
+  reads the value. When the helper does consume the value, a `.clone()` added
+  only to satisfy its signature means the boundary is wrong — dissolve the
+  helper rather than pay the clone.
+- Match enums exhaustively when variants require distinct behavior. Clippy's
+  `match_wildcard_for_single_variants` rejects a wildcard that covers exactly
+  one remaining variant, except on an upstream `#[non_exhaustive]` enum. Use
+  any other wildcard only when all current and future non-target variants are
   intentionally handled alike.
 
 ## I/O, errors, and compatibility
@@ -135,7 +143,9 @@ Default guidance for coding-agent runs in this repository.
   This prevents data fields from forging rows or prompts in a review.
 - Use `TerminalText(value)` for complete human presentation whose newlines and
   tabs are intentional. The output shell, shell macros, and shared prompts
-  already provide terminal protection; prefer them over direct terminal writes.
+  already provide terminal protection; prefer them over writing to a `stdout()`
+  or `stderr()` handle. The crate roots deny `print_stdout` and `print_stderr`,
+  which reject the print macros but not writes to a handle.
   The shell preserves layout whitespace, so escape individual data fields with
   `single_line()` before interpolation. Add trusted styling after escaping data.
 - Escape only for display. Keep original values for validation, hashing,
